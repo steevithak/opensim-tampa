@@ -1309,3 +1309,9 @@ COMMIT;
 BEGIN;
 ALTER TABLE "prims" ADD COLUMN "StartStr" TEXT;
 COMMIT;
+
+:VERSION 59         #----- add keys to terrain tables
+BEGIN;
+ALTER TABLE "public"."bakedterrain" ALTER COLUMN "RegionUUID" SET NOT NULL, ADD PRIMARY KEY ("RegionUUID");
+ALTER TABLE "public"."terrain" ALTER COLUMN "RegionUUID" SET NOT NULL, ADD PRIMARY KEY ("RegionUUID");
+COMMIT;

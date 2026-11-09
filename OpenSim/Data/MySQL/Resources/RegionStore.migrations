@@ -572,3 +572,9 @@ COMMIT;
 BEGIN;
 ALTER TABLE `prims` ADD COLUMN `StartStr` text default NULL;
 COMMIT;
+
+:VERSION 68         #----- add primary key to terrain tables
+BEGIN;
+ALTER TABLE `terrain` ADD PRIMARY KEY (`RegionUUID`);
+ALTER TABLE `bakedterrain` ADD PRIMARY KEY (`RegionUUID`);
+COMMIT;

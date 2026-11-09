@@ -627,41 +627,26 @@ namespace OpenSim.Data.PGSQL
         /// <param name="regionID">regionID.</param>
         public void StoreTerrain(TerrainData terrData, UUID regionID)
         {
-            //Delete old terrain map
-            string sql = @"delete from terrain where ""RegionUUID""=:RegionUUID";
-            using (NpgsqlConnection conn = new NpgsqlConnection(m_connectionString))
-            {
-                using (NpgsqlCommand cmd = new NpgsqlCommand(sql, conn))
-                {
-                    cmd.Parameters.Add(_Database.CreateParameter("RegionUUID", regionID));
-                    conn.Open();
-                    cmd.ExecuteNonQuery();
+            terrData.GetDatabaseBlob(out int terrainDBRevision, out Array terrainDBblob);
 
-                    _Log.InfoFormat("{0} Deleted terrain revision id = {1}", LogHeader, regionID);
-                }
+            string query = "INSERT INTO \"terrain\" (\"RegionUUID\", \"Revision\", \"Heightfield\") VALUES (:RegionUUID, :Revision, :Heightfield) " +
+                           "ON CONFLICT (\"RegionUUID\") DO UPDATE SET \"terrain\".\"Revision\" = \"terrain\".\"Revision\" + 1, " +
+                           "\"Heightfield\" = EXCLUDED.\"Heightfield\"";
+
+            using NpgsqlConnection conn = new(m_connectionString);
+            conn.Open();
+            using NpgsqlTransaction transaction = conn.BeginTransaction();
+        
+            using (NpgsqlCommand cmd = new(query, conn, transaction))
+            {
+                cmd.Parameters.Add(_Database.CreateParameter("RegionUUID", regionID));
+                cmd.Parameters.Add(_Database.CreateParameter("Revision", terrainDBRevision));
+                cmd.Parameters.Add(_Database.CreateParameter("Heightfield", terrainDBblob));
+                cmd.ExecuteNonQuery();
             }
 
-            int terrainDBRevision;
-            Array terrainDBblob;
-            terrData.GetDatabaseBlob(out terrainDBRevision, out terrainDBblob);
-
-            sql = @"insert into terrain(""RegionUUID"", ""Revision"", ""Heightfield"") values(:RegionUUID, :Revision, :Heightfield)";
-
-            using (NpgsqlConnection conn = new NpgsqlConnection(m_connectionString))
-            {
-                using (NpgsqlCommand cmd = new NpgsqlCommand(sql, conn))
-                {
-                    cmd.Parameters.Add(_Database.CreateParameter("RegionUUID", regionID));
-                    cmd.Parameters.Add(_Database.CreateParameter("Revision", terrainDBRevision));
-                    cmd.Parameters.Add(_Database.CreateParameter("Heightfield", terrainDBblob));
-                    conn.Open();
-                    cmd.ExecuteNonQuery();
-
-                    _Log.InfoFormat("{0} Stored terrain id = {1}, terrainSize = <{2},{3}>",
-                                    LogHeader, regionID, terrData.SizeX, terrData.SizeY);
-                }
-            }
-
+            transaction.Commit();
+            m_Log.InfoFormat("[REGION DB PGSQL]: Stored terrain id = {0}, terrainSize = <{1},{2}>", regionID, terrData.SizeX, terrData.SizeY);
         }
 
         /// <summary>
@@ -671,37 +656,23 @@ namespace OpenSim.Data.PGSQL
         /// <param name="regionID">regionID.</param>
         public void StoreBakedTerrain(TerrainData terrData, UUID regionID)
         {
-            //Delete old terrain map
-            string sql = @"delete from bakedterrain where ""RegionUUID""=:RegionUUID";
-            using (NpgsqlConnection conn = new NpgsqlConnection(m_connectionString))
-            {
-                using (NpgsqlCommand cmd = new NpgsqlCommand(sql, conn))
-                {
-                    cmd.Parameters.Add(_Database.CreateParameter("RegionUUID", regionID));
-                    conn.Open();
-                    cmd.ExecuteNonQuery();
-
-                    _Log.InfoFormat("{0} Deleted bakedterrain id = {1}", LogHeader, regionID);
-                }
-            }
-
             terrData.GetDatabaseBlob(out int terrainDBRevision, out Array terrainDBblob);
 
-            sql = @"insert into bakedterrain(""RegionUUID"", ""Revision"", ""Heightfield"") values(:RegionUUID, :Revision, :Heightfield)";
+            string query = "INSERT INTO \"bakedterrain\" (\"RegionUUID\", \"Revision\", \"Heightfield\") VALUES (:RegionUUID, :Revision, :Heightfield) " +
+                           "ON CONFLICT (\"RegionUUID\") DO UPDATE SET \"bakedterrain\".\"Revision\" = \"bakedterrain\".\"Revision\" + 1, " +
+                           "\"Heightfield\" = EXCLUDED.\"Heightfield\"";
 
-            using (NpgsqlConnection conn = new NpgsqlConnection(m_connectionString))
+            using (NpgsqlConnection conn = new(m_connectionString))
             {
-                using (NpgsqlCommand cmd = new NpgsqlCommand(sql, conn))
-                {
-                    cmd.Parameters.Add(_Database.CreateParameter("RegionUUID", regionID));
-                    cmd.Parameters.Add(_Database.CreateParameter("Revision", terrainDBRevision));
-                    cmd.Parameters.Add(_Database.CreateParameter("Heightfield", terrainDBblob));
-                    conn.Open();
-                    cmd.ExecuteNonQuery();
+                using NpgsqlCommand cmd = new(query, conn);
 
-                    _Log.InfoFormat("{0} Stored bakedterrain id = {1}, terrainSize = <{2},{3}>",
-                                    LogHeader, regionID, terrData.SizeX, terrData.SizeY);
-                }
+                cmd.Parameters.Add(_Database.CreateParameter("RegionUUID", regionID));
+                cmd.Parameters.Add(_Database.CreateParameter("Revision", terrainDBRevision));
+                cmd.Parameters.Add(_Database.CreateParameter("Heightfield", terrainDBblob));
+                conn.Open();
+                cmd.ExecuteNonQuery();
+
+                m_Log.InfoFormat("[REGION DB PGSQL]: Stored bakedterrain id = {0}, terrainSize = <{1},{2}>", regionID, terrData.SizeX, terrData.SizeY);
             }
         }
 

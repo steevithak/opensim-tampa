@@ -760,24 +760,15 @@ namespace OpenSim.Data.SQLite
         {
             lock (ds)
             {
-                using (SQLiteCommand cmd = new SQLiteCommand("delete from terrain where RegionUUID=:RegionUUID", m_conn))
-                {
-                    cmd.Parameters.Add(new SQLiteParameter(":RegionUUID", regionID.ToString()));
-                    cmd.ExecuteNonQuery();
-                }
+                string query = "INSERT INTO `terrain` (`RegionUUID`, `Revision`, `Heightfield`) " +
+                               "VALUES (:RegionUUID, :Revision, :Heightfield) ON CONFLICT(`regionUUID`) DO UPDATE SET " +
+                               "`Revision` = `Revision` + 1, `Heightfield` = EXCLUDED.`Heightfield`";
 
-                // the following is an work around for .NET.  The perf
-                // issues associated with it aren't as bad as you think.
-                String sql = "insert into terrain(RegionUUID, Revision, Heightfield)" +
-                             " values(:RegionUUID, :Revision, :Heightfield)";
-
-                int terrainDBRevision;
-                Array terrainDBblob;
-                terrData.GetDatabaseBlob(out terrainDBRevision, out terrainDBblob);
+                terrData.GetDatabaseBlob(out int terrainDBRevision, out Array terrainDBblob);
 
                 m_log.DebugFormat("{0} Storing terrain format {1}", LogHeader, terrainDBRevision);
 
-                using (SQLiteCommand cmd = new SQLiteCommand(sql, m_conn))
+                using (SQLiteCommand cmd = new(query, m_conn))
                 {
                     cmd.Parameters.Add(new SQLiteParameter(":RegionUUID", regionID.ToString()));
                     cmd.Parameters.Add(new SQLiteParameter(":Revision", terrainDBRevision));
@@ -796,25 +787,15 @@ namespace OpenSim.Data.SQLite
         {
             lock (ds)
             {
-                using (
-                    SQLiteCommand cmd = new SQLiteCommand("delete from bakedterrain where RegionUUID=:RegionUUID", m_conn))
-                {
-                    cmd.Parameters.Add(new SQLiteParameter(":RegionUUID", regionID.ToString()));
-                    cmd.ExecuteNonQuery();
-                }
+                string query = "INSERT INTO `bakedterrain` (`RegionUUID`, `Revision`, `Heightfield`) " +
+                             "VALUES (:RegionUUID, :Revision, :Heightfield) ON CONFLICT (`RegionUUID`) DO UPDATE SET " +
+                             "`Revision` = `Revision` + 1, `Heightfield` = EXCLUDED.`Heightfield`";
 
-                // the following is an work around for .NET.  The perf
-                // issues associated with it aren't as bad as you think.
-                String sql = "insert into bakedterrain(RegionUUID, Revision, Heightfield)" +
-                             " values(:RegionUUID, :Revision, :Heightfield)";
-
-                int terrainDBRevision;
-                Array terrainDBblob;
-                terrData.GetDatabaseBlob(out terrainDBRevision, out terrainDBblob);
+                terrData.GetDatabaseBlob(out int terrainDBRevision, out Array terrainDBblob);
 
                 m_log.DebugFormat("{0} Storing bakedterrain format {1}", LogHeader, terrainDBRevision);
 
-                using (SQLiteCommand cmd = new SQLiteCommand(sql, m_conn))
+                using (SQLiteCommand cmd = new(query, m_conn))
                 {
                     cmd.Parameters.Add(new SQLiteParameter(":RegionUUID", regionID.ToString()));
                     cmd.Parameters.Add(new SQLiteParameter(":Revision", terrainDBRevision));

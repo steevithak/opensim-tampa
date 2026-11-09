@@ -424,3 +424,24 @@ COMMIT;
 BEGIN;
 ALTER TABLE `prims` ADD COLUMN `StartStr` TEXT;
 COMMIT;
+
+:VERSION 44         #----- add primary keys
+BEGIN;
+ALTER TABLE "main"."terrain" RENAME TO "_terrain_old";
+CREATE TABLE "main"."terrain" (
+  "RegionUUID" varchar NOT NULL,
+  "Revision" integer,
+  "Heightfield" blob,
+  PRIMARY KEY ("RegionUUID")
+);
+INSERT INTO "main"."terrain" ("RegionUUID", "Revision", "Heightfield") SELECT "RegionUUID", "Revision", "Heightfield" FROM "main"."_terrain_old";
+
+ALTER TABLE "main"."bakedterrain" RENAME TO "_bakedterrain_old";
+CREATE TABLE "main"."bakedterrain" (
+  "RegionUUID" varchar NOT NULL,
+  "Revision" integer,
+  "Heightfield" blob,
+  PRIMARY KEY ("RegionUUID")
+);
+INSERT INTO "main"."bakedterrain" ("RegionUUID", "Revision", "Heightfield") SELECT "RegionUUID", "Revision", "Heightfield" FROM "main"."_bakedterrain_old";
+COMMIT;

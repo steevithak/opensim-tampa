@@ -503,44 +503,34 @@ namespace OpenSim.Data.MySQL
             {
                 m_log.Info("[REGION DB]: Storing terrain");
 
-                int terrainDBRevision;
-                Array terrainDBblob;
-                terrData.GetDatabaseBlob(out terrainDBRevision, out terrainDBblob);
+                terrData.GetDatabaseBlob(out int terrainDBRevision, out Array terrainDBblob);
 
                 lock (m_dbLock)
                 {
-                    using (MySqlConnection dbcon = new MySqlConnection(m_connectionString))
+                    using MySqlConnection dbcon = new(m_connectionString);
+                    dbcon.Open();
+
+                    using (MySqlCommand cmd = dbcon.CreateCommand())
                     {
-                        dbcon.Open();
-
-                        using (MySqlCommand cmd = dbcon.CreateCommand())
+                        try
                         {
-                            cmd.CommandText = "delete from terrain where RegionUUID = ?RegionUUID";
+                            cmd.CommandText = "INSERT INTO `terrain` (`RegionUUID`, `Revision`, `Heightfield`) " +
+                                              "VALUES (?RegionUUID, ?Revision, ?Heightfield) ON DUPLICATE KEY UPDATE `Revision` = `Revision` + 1, " +
+                                              "`Heightfield = VALUES(`Heightfield`)`";
+
                             cmd.Parameters.AddWithValue("RegionUUID", regionID.ToString());
+                            cmd.Parameters.AddWithValue("Revision", terrainDBRevision);
+                            cmd.Parameters.AddWithValue("Heightfield", terrainDBblob);
 
-                            using (MySqlCommand cmd2 = dbcon.CreateCommand())
-                            {
-                                try
-                                {
-                                    cmd2.CommandText = "insert into terrain (RegionUUID, " +
-                                            "Revision, Heightfield) values (?RegionUUID, " +
-                                            "?Revision, ?Heightfield)";
-
-                                    cmd2.Parameters.AddWithValue("RegionUUID", regionID.ToString());
-                                    cmd2.Parameters.AddWithValue("Revision", terrainDBRevision);
-                                    cmd2.Parameters.AddWithValue("Heightfield", terrainDBblob);
-
-                                    ExecuteNonQuery(cmd);
-                                    ExecuteNonQuery(cmd2);
-                                }
-                                catch (Exception e)
-                                {
-                                    m_log.ErrorFormat(e.ToString());
-                                }
-                            }
+                            ExecuteNonQuery(cmd);
                         }
-                        dbcon.Close();
+                        catch (Exception e)
+                        {
+                            m_log.ErrorFormat("[REGION DB]: Terrain store failed {0}", e.ToString());
+                        }
                     }
+
+                    dbcon.Close();
                 }
             });
         }
@@ -551,44 +541,33 @@ namespace OpenSim.Data.MySQL
             {
                 m_log.Info("[REGION DB]: Storing Baked terrain");
 
-                int terrainDBRevision;
-                Array terrainDBblob;
-                terrData.GetDatabaseBlob(out terrainDBRevision, out terrainDBblob);
+                terrData.GetDatabaseBlob(out int terrainDBRevision, out Array terrainDBblob);
 
                 lock (m_dbLock)
                 {
-                    using (MySqlConnection dbcon = new MySqlConnection(m_connectionString))
+                    using MySqlConnection dbcon = new(m_connectionString);
+                    dbcon.Open();
+
+                    using (MySqlCommand cmd = dbcon.CreateCommand())
                     {
-                        dbcon.Open();
-
-                        using (MySqlCommand cmd = dbcon.CreateCommand())
+                        try
                         {
-                            cmd.CommandText = "delete from bakedterrain where RegionUUID = ?RegionUUID";
+                            cmd.CommandText = "INSERT INTO `bakedterrain` (`RegionUUID`, `Revision`, `Heightfield`) " +
+                                              "VALUES (?RegionUUID, ?Revision, ?Heightfield) ON DUPLICATE KEY UPDATE `Revision` = `Revision` + 1," +
+                                              "`Heightfield` = VALUES(`Heightfield`)";
+
                             cmd.Parameters.AddWithValue("RegionUUID", regionID.ToString());
+                            cmd.Parameters.AddWithValue("Revision", terrainDBRevision);
+                            cmd.Parameters.AddWithValue("Heightfield", terrainDBblob);
 
-                            using (MySqlCommand cmd2 = dbcon.CreateCommand())
-                            {
-                                try
-                                {
-                                    cmd2.CommandText = "insert into bakedterrain (RegionUUID, " +
-                                            "Revision, Heightfield) values (?RegionUUID, " +
-                                            "?Revision, ?Heightfield)";
-
-                                    cmd2.Parameters.AddWithValue("RegionUUID", regionID.ToString());
-                                    cmd2.Parameters.AddWithValue("Revision", terrainDBRevision);
-                                    cmd2.Parameters.AddWithValue("Heightfield", terrainDBblob);
-
-                                    ExecuteNonQuery(cmd);
-                                    ExecuteNonQuery(cmd2);
-                                }
-                                catch (Exception e)
-                                {
-                                    m_log.ErrorFormat(e.ToString());
-                                }
-                            }
+                            ExecuteNonQuery(cmd);
                         }
-                        dbcon.Close();
+                        catch (Exception e)
+                        {
+                            m_log.ErrorFormat("[REGION DB]: Bakedterrain store failed {0}", e.ToString());
+                        }
                     }
+                    dbcon.Close();
                 }
             });
         }
