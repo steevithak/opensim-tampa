@@ -174,5 +174,34 @@ namespace OpenSim.Framework
             ScriptRunning = true;
             CreationDate = (uint)Util.UnixTimeSinceEpoch();
         }
+
+        public bool DBEquals(object obj)
+        {
+            if (ReferenceEquals(this, obj))
+                return true;
+
+            if (obj is not TaskInventoryItem other)
+                return false;
+
+            return ItemID == other.ItemID &&
+                   ParentPartID == other.ParentPartID &&
+                   AssetID == other.AssetID &&
+                   ParentID == other.ParentID &&
+                   InvType == other.InvType &&
+                   Type == other.Type &&
+                   Name == other.Name &&
+                   Description == other.Description &&
+                   CreationDate == other.CreationDate &&
+                   CreatorIdentification == other.CreatorIdentification &&
+                   OwnerID == other.OwnerID &&
+                   LastOwnerID == other.LastOwnerID &&
+                   GroupID == other.GroupID &&
+                   NextPermissions == other.NextPermissions &&
+                   CurrentPermissions == other.CurrentPermissions &&
+                   BasePermissions == other.BasePermissions &&
+                   EveryonePermissions == other.EveryonePermissions &&
+                   GroupPermissions == other.GroupPermissions &&
+                   Flags == other.Flags;
+        }
     }
 }

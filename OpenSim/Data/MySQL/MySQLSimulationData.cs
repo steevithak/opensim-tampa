@@ -1782,51 +1782,140 @@ namespace OpenSim.Data.MySQL
         {
             lock (m_dbLock)
             {
-                using (MySqlConnection dbcon = new MySqlConnection(m_connectionString))
-                {
-                    dbcon.Open();
+                using MySqlConnection dbcon = new(m_connectionString);
+                dbcon.Open();
 
-                    using (MySqlCommand cmd = dbcon.CreateCommand())
+                using MySqlTransaction transaction = dbcon.BeginTransaction();
+
+                using MySqlCommand cmd = dbcon.CreateCommand();
+                
+                // Bail early on empty inventory
+                if (items.Count == 0)
+                {
+                    cmd.CommandText = "DELETE FROM `primitems` WHERE `primID` = ?PrimID";
+                    cmd.Parameters.AddWithValue("PrimID", primID.ToString());
+
+                    transaction.Commit();
+                    ExecuteNonQuery(cmd);
+                    return;
+                }
+
+                // Small sets are fine, we only care about large set writes
+                if (items.Count < 30)
+                {
+                    cmd.CommandText = "DELETE FROM `primitems` WHERE `primID` = ?PrimID";
+                    cmd.Parameters.AddWithValue("PrimID", primID.ToString());
+
+                    ExecuteNonQuery(cmd);
+
+                    cmd.Parameters.Clear();
+                    cmd.CommandText = "INSERT INTO `primitems` (`invType`, `assetType`, `name`, `description`, `creationDate`, " +
+                                      "`nextPermissions`, `currentPermissions`, `basePermissions`, `everyonePermissions`, " +
+                                      "`groupPermissions`, `flags`, `itemID`, `primID`, `assetID`, `parentFolderID`, `creatorID`, " +
+                                      "`ownerID`, `groupID`, `lastOwnerID`) " +
+                                      "VALUES (?invType, ?assetType, ?name, ?description, ?creationDate, ?nextPermissions, " +
+                                      "?currentPermissions, ?basePermissions, ?everyonePermissions, ?groupPermissions, ?flags, " +
+                                      "?itemID, ?primID, ?assetID, ?parentFolderID, ?creatorID, ?ownerID, ?groupID, ?lastOwnerID)";
+
+                    foreach (TaskInventoryItem item in items)
                     {
-                        cmd.CommandText = "delete from primitems where primID = ?PrimID";
-                        cmd.Parameters.AddWithValue("primID", primID.ToString());
+                        cmd.Parameters.Clear();
+
+                        FillItemCommand(cmd, item);
 
                         ExecuteNonQuery(cmd);
+                    }
+                }
+                else
+                {
+                    // Read first and build what we have present
+                    Dictionary<UUID, TaskInventoryItem> inventory = [];
 
-                        if (items.Count == 0)
+                    cmd.CommandText = "SELECT * FROM `primitems` WHERE `PrimID` = ?PrimID";
+                    cmd.Parameters.AddWithValue("PrimID", primID.ToString());
+
+                    using (MySqlDataReader reader = ExecuteReader(cmd))
+                    {
+                        while (reader.Read())
                         {
-                            dbcon.Close();
-                            return;
+                            TaskInventoryItem item = BuildItem(reader);
+
+                            item.ParentID = primID; // Values in database are often wrong
+                            inventory.Add(item.ItemID, item);
+                        }
+                    }
+
+                    cmd.Parameters.Clear();
+                    cmd.CommandText = "INSERT INTO `primitems` (" +
+                                      "`invType`, `assetType`, `name`, `description`, `creationDate`, `nextPermissions`, " +
+                                      "`currentPermissions`, `basePermissions`, `everyonePermissions`, `groupPermissions`, " +
+                                      "`flags`, `itemID`, `primID`, `assetID`, `parentFolderID`, `creatorID`, `ownerID`, `groupID`, `lastOwnerID`) " +
+                                      "VALUES (?invType, ?assetType, ?name, ?description, ?creationDate, ?nextPermissions, " +
+                                      "?currentPermissions, ?basePermissions, ?everyonePermissions, ?groupPermissions, " +
+                                      "?flags, ?itemID, ?primID, ?assetID, ?parentFolderID, ?creatorID, ?ownerID, ?groupID, ?lastOwnerID) " +
+                                      "ON DUPLICATE KEY UPDATE " +
+                                      "`invType` = VALUES(`invType`), `assetType` = VALUES(`assetType`), `name` = VALUES(`name`), " +
+                                      "`description` = VALUES(`description`), `creationDate` = VALUES(`creationDate`), " +
+                                      "`nextPermissions` = VALUES(`nextPermissions`), `currentPermissions` = VALUES(`currentPermissions`), " +
+                                      "`basePermissions` = VALUES(`basePermissions`), `everyonePermissions` = VALUES(`everyonePermissions`), " +
+                                      "`groupPermissions` = VALUES(`groupPermissions`), `flags` = VALUES(`flags`), `assetID` = VALUES(`assetID`), " +
+                                      "`parentFolderID` = VALUES(`parentFolderID`), `creatorID` = VALUES(`creatorID`), " +
+                                      "`ownerID` = VALUES(`ownerID`), `groupID` = VALUES(`groupID`), `lastOwnerID` = VALUES(`lastOwnerID`)";
+
+                    // Then we update what needs changing based on the new list
+                    foreach (TaskInventoryItem item in items)
+                    {
+                        if (inventory.Remove(item.ItemID, out TaskInventoryItem value))
+                        {
+                            if (value.DBEquals(item))
+                                continue;
                         }
 
                         cmd.Parameters.Clear();
-                        cmd.CommandText = "insert into primitems (" +
-                                "invType, assetType, name, " +
-                                "description, creationDate, nextPermissions, " +
-                                "currentPermissions, basePermissions, " +
-                                "everyonePermissions, groupPermissions, " +
-                                "flags, itemID, primID, assetID, " +
-                                "parentFolderID, creatorID, ownerID, " +
-                                "groupID, lastOwnerID) values (?invType, " +
-                                "?assetType, ?name, ?description, " +
-                                "?creationDate, ?nextPermissions, " +
-                                "?currentPermissions, ?basePermissions, " +
-                                "?everyonePermissions, ?groupPermissions, " +
-                                "?flags, ?itemID, ?primID, ?assetID, " +
-                                "?parentFolderID, ?creatorID, ?ownerID, " +
-                                "?groupID, ?lastOwnerID)";
 
-                        foreach (TaskInventoryItem item in items)
+                        FillItemCommand(cmd, item);
+
+                        ExecuteNonQuery(cmd);
+                    }
+
+                    // Whatever is left is no longer required so remove from database
+                    if (inventory.Count > 0)
+                    {
+                        // On small scale we can batch delete, otherwise chunking or delete separately
+                        if (inventory.Count < 50)
                         {
                             cmd.Parameters.Clear();
 
-                            FillItemCommand(cmd, item);
+                            string[] names = new string[inventory.Count];
+                            int i = 0;
+                            foreach (UUID id in inventory.Keys)
+                            {
+                                names[i] = "?id" + i;
+                                cmd.Parameters.AddWithValue(names[i], id.ToString());
+                                i++;
+                            }
 
-                            ExecuteNonQuery(cmd);
+                            cmd.CommandText = "DELETE FROM primitems WHERE primID = ?primID AND itemID IN (" + string.Join(",", names) + ")";
+                            cmd.Parameters.AddWithValue("?primID", primID.ToString());
+
+                            cmd.ExecuteNonQuery();
+                        }
+                        else
+                        {
+                            foreach (KeyValuePair<UUID, TaskInventoryItem> item in inventory)
+                            {
+                                cmd.Parameters.Clear();
+                                cmd.CommandText = "DELETE FROM `primitems` WHERE `PrimID` = ?PrimID AND `itemID` = ?ItemID";
+                                cmd.Parameters.AddWithValue("PrimID", primID.ToString());
+                                cmd.Parameters.AddWithValue("ItemID", item.Value.ItemID.ToString());
+
+                                ExecuteNonQuery(cmd);
+                            }
                         }
                     }
-                    dbcon.Close();
                 }
+                transaction.Commit();
+                dbcon.Close();
             }
         }
 

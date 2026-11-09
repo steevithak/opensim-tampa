@@ -493,42 +493,134 @@ namespace OpenSim.Data.PGSQL
         /// <param name="items"></param>
         public void StorePrimInventory(UUID primID, ICollection<TaskInventoryItem> items)
         {
-            //_Log.InfoFormat("[REGION DB: Persisting Prim Inventory with prim ID {0}", primID);
+            using NpgsqlConnection conn = new(m_connectionString);
+            conn.Open();
 
-            //Statement from PGSQL section!
-            // For now, we're just going to crudely remove all the previous inventory items
-            // no matter whether they have changed or not, and replace them with the current set.
+            using NpgsqlTransaction transaction = conn.BeginTransaction();
 
-            //Delete everything from PrimID
-            //TODO add index on PrimID in DB, if not already exist
-
-            string sql = @"delete from primitems where ""primID"" = :primID";
-            using (NpgsqlConnection conn = new NpgsqlConnection(m_connectionString))
-            using (NpgsqlCommand cmd = new NpgsqlCommand(sql, conn))
+            // Bail early on empty inventory
+            if (items.Count == 0)
             {
+                using NpgsqlCommand cmd = new("DELETE FROM \"primitems\" WHERE \"primID\" = :primID", conn, transaction);
+                
                 cmd.Parameters.Add(_Database.CreateParameter("primID", primID));
-                conn.Open();
                 cmd.ExecuteNonQuery();
+                transaction.Commit();
+                return;
             }
 
-            sql =
-                @"INSERT INTO primitems (
-            ""itemID"",""primID"",""assetID"",""parentFolderID"",""invType"",""assetType"",""name"",""description"",""creationDate"",""creatorID"",""ownerID"",""lastOwnerID"",""groupID"",
-            ""nextPermissions"",""currentPermissions"",""basePermissions"",""everyonePermissions"",""groupPermissions"",""flags"")
-            VALUES (:itemID,:primID,:assetID,:parentFolderID,:invType,:assetType,:name,:description,:creationDate,:creatorID,:ownerID,
-            :lastOwnerID,:groupID,:nextPermissions,:currentPermissions,:basePermissions,:everyonePermissions,:groupPermissions,:flags)";
-
-            using (NpgsqlConnection conn = new NpgsqlConnection(m_connectionString))
-            using (NpgsqlCommand cmd = new NpgsqlCommand(sql, conn))
+            // Small sets are fine, we only care about large set writes
+            if (items.Count < 30)
             {
-                conn.Open();
-                foreach (TaskInventoryItem taskItem in items)
+                using NpgsqlCommand cmd = new("DELETE FROM \"primitems\" WHERE \"primID\" = :primID", conn, transaction);
+
+                cmd.Parameters.Add(_Database.CreateParameter("primID", primID));
+
+                cmd.ExecuteNonQuery();
+
+                cmd.Parameters.Clear();
+                cmd.CommandText = @"INSERT INTO ""primitems"" (
+                                 ""itemID"", ""primID"", ""assetID"", ""parentFolderID"", ""invType"", ""assetType"", ""name"", 
+                                 ""description"", ""creationDate"", ""creatorID"", ""ownerID"", ""lastOwnerID"", ""groupID"", 
+                                 ""nextPermissions"", ""currentPermissions"", ""basePermissions"",
+                                 ""everyonePermissions"", ""groupPermissions"", ""flags"")
+                                 VALUES (:itemID, :primID, :assetID, :parentFolderID, :invType, :assetType, :name, :description, 
+                                 :creationDate, :creatorID, :ownerID, :lastOwnerID, :groupID, :nextPermissions, :currentPermissions, 
+                                 :basePermissions, :everyonePermissions, :groupPermissions, :flags)";
+
+                foreach (TaskInventoryItem item in items)
                 {
-                    cmd.Parameters.AddRange(CreatePrimInventoryParameters(taskItem));
-                    cmd.ExecuteNonQuery();
                     cmd.Parameters.Clear();
+                    cmd.Parameters.AddRange(CreatePrimInventoryParameters(item));
+                    cmd.ExecuteNonQuery();
                 }
             }
+            else
+            {
+                // Read first and build what we have present
+                Dictionary<UUID, TaskInventoryItem> inventory = [];
+
+                using NpgsqlCommand cmd = new("SELECT * FROM \"primitems\" WHERE \"primID\" = :primID", conn, transaction);
+
+                cmd.Parameters.Add(_Database.CreateParameter("primID", primID));
+
+                using (NpgsqlDataReader reader = cmd.ExecuteReader())
+                {
+                    while (reader.Read())
+                    {
+                        TaskInventoryItem item = BuildItem(reader);
+
+                        item.ParentID = primID; // Values in database are often wrong
+                        inventory.Add(item.ItemID, item);
+                    }
+                }
+
+                cmd.Parameters.Clear();
+                cmd.CommandText = @"INSERT INTO ""primitems"" (
+                                 ""itemID"", ""primID"", ""assetID"", ""parentFolderID"", ""invType"", ""assetType"", ""name"", 
+                                 ""description"", ""creationDate"", ""creatorID"", ""ownerID"", ""lastOwnerID"", ""groupID"", 
+                                 ""nextPermissions"", ""currentPermissions"", ""basePermissions"",
+                                 ""everyonePermissions"", ""groupPermissions"", ""flags"")
+                                 VALUES (:itemID, :primID, :assetID, :parentFolderID, :invType, :assetType, :name, :description, 
+                                 :creationDate, :creatorID, :ownerID, :lastOwnerID, :groupID, :nextPermissions, :currentPermissions, 
+                                 :basePermissions, :everyonePermissions, :groupPermissions, :flags) ON CONFLICT(""itemID"") DO UPDATE SET 
+                                 ""assetID"" = EXCLUDED.""assetID"", ""parentFolderID"" = EXCLUDED.""parentFolderID"", 
+                                 ""invType"" = EXCLUDED.""invType"", ""assetType"" = EXCLUDED.""assetType"", ""name"" = EXCLUDED.""name"", 
+                                 ""description"" = EXCLUDED.""description"", ""creationDate"" = EXCLUDED.""creationDate"", 
+                                 ""creatorID"" = EXCLUDED.""creatorID"", ""ownerID"" = EXCLUDED.""ownerID"", 
+                                 ""lastOwnerID"" = EXCLUDED.""lastOwnerID"", ""groupID"" = EXCLUDED.""groupID"", 
+                                 ""nextPermissions"" = EXCLUDED.""nextPermissions"", ""currentPermissions"" = EXCLUDED.""currentPermissions"", 
+                                 ""basePermissions"" = EXCLUDED.""basePermissions"", ""everyonePermissions"" = EXCLUDED.""everyonePermissions"", 
+                                 ""groupPermissions"" = EXCLUDED.""groupPermissions"", ""flags"" = EXCLUDED.""flags""";
+
+                // Then we update what needs changing based on the new list
+                foreach (TaskInventoryItem item in items)
+                {
+                    if (inventory.Remove(item.ItemID, out TaskInventoryItem value))
+                    {
+                        if (value.DBEquals(item))
+                            continue;
+                    }
+
+                    cmd.Parameters.Clear();
+
+                    cmd.Parameters.AddRange(CreatePrimInventoryParameters(item));
+
+                    cmd.ExecuteNonQuery();
+                }
+
+                // Whatever is left is no longer required so remove from database
+                if (inventory.Count > 0)
+                {
+                    // On small scale we can batch delete, otherwise chunking or delete separately
+                    if (inventory.Count < 50)
+                    {
+                        cmd.Parameters.Clear();
+                        cmd.CommandText = "DELETE FROM \"primitems\" WHERE \"primID\" = :primID AND \"itemID\" = ANY(:ids)";
+
+                        cmd.Parameters.Add(_Database.CreateParameter("primID", primID));
+                        cmd.Parameters.Add(new NpgsqlParameter("ids", NpgsqlDbType.Array | NpgsqlDbType.Uuid)
+                        {
+                            Value = inventory.Keys.Select(u => u.Guid).ToArray()
+                        });
+                        cmd.ExecuteNonQuery();
+                    }
+                    else
+                    {
+                        foreach (KeyValuePair<UUID, TaskInventoryItem> item in inventory)
+                        {
+                            cmd.Parameters.Clear();
+                            cmd.CommandText = "DELETE FROM \"primitems\" WHERE \"primID\" = :primID AND \"itemID\" = :itemID";
+                            cmd.Parameters.Add(_Database.CreateParameter("primID", primID));
+                            cmd.Parameters.Add(_Database.CreateParameter("itemID", item.Value.ItemID));
+
+                            cmd.ExecuteNonQuery();
+                        }
+                    }
+                }
+            }
+        
+            transaction.Commit();
         }
 
         #endregion
