@@ -52,7 +52,7 @@ namespace OpenSim.Data.SQLite
         {
             using (SQLiteCommand cmd = new())
             {
-                cmd.CommandText = "delete from MuteList where `AgentID` = :AgentID and `MuteID` = :MuteID and `MuteName` = :MuteName";
+                cmd.CommandText = "DELETE FROM `MuteList` WHERE `AgentID` = :AgentID AND `MuteID` = :MuteID AND `MuteName` = :MuteName";
 
                 cmd.Parameters.AddWithValue(":AgentID", agentID.ToString());
                 cmd.Parameters.AddWithValue(":MuteID", muteID.ToString());

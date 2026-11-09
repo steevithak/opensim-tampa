@@ -54,7 +54,7 @@ namespace OpenSim.Data.SQLite
         {
             using (SQLiteCommand cmd = new())
             {
-                cmd.CommandText = String.Format("delete from {0} where `PrincipalID` = :PrincipalID and `Name` = :Name", m_Realm);
+                cmd.CommandText = $"DELETE FROM {m_Realm} WHERE `PrincipalID` = :PrincipalID AND `Name` = :Name";
                 cmd.Parameters.AddWithValue(":PrincipalID", principalID.ToString());
                 cmd.Parameters.AddWithValue(":Name", name);
 

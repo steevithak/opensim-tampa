@@ -97,11 +97,12 @@ namespace OpenSim.Data.SQLite
 
         public EstateSettings LoadEstateSettings(UUID regionID, bool create)
         {
-            string sql = "select estate_settings."+String.Join(",estate_settings.", FieldList)+" from estate_map left join estate_settings on estate_map.EstateID = estate_settings.EstateID where estate_settings.EstateID is not null and RegionID = :RegionID";
-
             using (SQLiteCommand cmd = (SQLiteCommand)m_connection.CreateCommand())
             {
-                cmd.CommandText = sql;
+                cmd.CommandText = "SELECT `estate_settings`.`" + string.Join("`, `estate_settings`.`", FieldList) + "` FROM `estate_map` " +
+                                  "LEFT JOIN `estate_settings` ON `estate_map`.`EstateID` = `estate_settings`.`EstateID` " +
+                                  "WHERE `estate_settings`.`EstateID` IS NOT NULL AND `RegionID` = :RegionID";
+
                 cmd.Parameters.AddWithValue(":RegionID", regionID.ToString());
 
                 return DoLoad(cmd, regionID, create);
@@ -112,7 +113,7 @@ namespace OpenSim.Data.SQLite
         {
             EstateSettings es = new();
             es.OnSave += StoreEstateSettings;
-            IDataReader r = null;
+            SQLiteDataReader r = null;
             try
             {
                  r = cmd.ExecuteReader();
@@ -190,7 +191,7 @@ namespace OpenSim.Data.SQLite
             {
                 if (es.EstateID < 100)
                 {
-                    cmd.CommandText = "select MAX(EstateID) FROM estate_settings";
+                    cmd.CommandText = "SELECT MAX(EstateID) FROM `estate_settings`";
                     cmd.Parameters.Clear();
                     uint a = 0;
                     object r = cmd.ExecuteScalar();
@@ -204,7 +205,9 @@ namespace OpenSim.Data.SQLite
                     es.EstateID = a;
                 }
 
-                cmd.CommandText = "insert into estate_settings ("+String.Join(",", names.ToArray())+") values ( :"+String.Join(", :", names.ToArray())+")";
+                cmd.CommandText = "INSERT INTO `estate_settings` (`" + string.Join("`, `", names.ToArray()) + "`) VALUES ( :" + 
+                                   string.Join(", :", names.ToArray()) + ")";
+
                 cmd.Parameters.Clear();
 
                 foreach (string name in FieldList)
@@ -212,13 +215,13 @@ namespace OpenSim.Data.SQLite
                     if (m_FieldMap[name].GetValue(es) is bool)
                     {
                         if ((bool)m_FieldMap[name].GetValue(es))
-                            cmd.Parameters.AddWithValue(":"+name, "1");
+                            cmd.Parameters.AddWithValue(":" + name, "1");
                         else
-                            cmd.Parameters.AddWithValue(":"+name, "0");
+                            cmd.Parameters.AddWithValue(":" + name, "0");
                     }
                     else
                     {
-                        cmd.Parameters.AddWithValue(":"+name, m_FieldMap[name].GetValue(es).ToString());
+                        cmd.Parameters.AddWithValue(":" + name, m_FieldMap[name].GetValue(es).ToString());
                     }
                 }
 
@@ -234,11 +237,11 @@ namespace OpenSim.Data.SQLite
             List<string> terms = [];
 
             foreach (string f in fields)
-                terms.Add(f+" = :"+f);
+                terms.Add(f + "` = :" + f);
 
             using (SQLiteCommand cmd = (SQLiteCommand)m_connection.CreateCommand())
             {
-                cmd.CommandText = "update estate_settings set " + String.Join(", ", terms.ToArray()) + " where EstateID = :EstateID";
+                cmd.CommandText = "UPDATE `estate_settings` SET `" + string.Join(", `", terms.ToArray()) + " WHERE `EstateID` = :EstateID";
                 cmd.Parameters.AddWithValue(":EstateID", es.EstateID);
 
                 foreach (string name in FieldList)
@@ -269,11 +272,11 @@ namespace OpenSim.Data.SQLite
         {
             es.ClearBans();
 
-            IDataReader r;
+            SQLiteDataReader r;
 
             using (SQLiteCommand cmd = (SQLiteCommand)m_connection.CreateCommand())
             {
-                cmd.CommandText = "select * from estateban where EstateID = :EstateID";
+                cmd.CommandText = "SELECT * FROM `estateban` WHERE `EstateID` = :EstateID";
                 cmd.Parameters.AddWithValue(":EstateID", es.EstateID);
 
                 r = cmd.ExecuteReader();
@@ -299,14 +302,16 @@ namespace OpenSim.Data.SQLite
         {
             using (SQLiteCommand cmd = (SQLiteCommand)m_connection.CreateCommand())
             {
-                cmd.CommandText = "delete from estateban where EstateID = :EstateID";
+                cmd.CommandText = "DELETE FROM `estateban` WHERE `EstateID` = :EstateID";
                 cmd.Parameters.AddWithValue(":EstateID", es.EstateID.ToString());
 
                 cmd.ExecuteNonQuery();
 
                 cmd.Parameters.Clear();
 
-                cmd.CommandText = "insert into estateban (EstateID, bannedUUID, bannedIp, bannedIpHostMask, bannedNameMask, banningUUID, banTime) values ( :EstateID, :bannedUUID, '', '', '', :banningUUID, :banTime )";
+                cmd.CommandText = "INSERT INTO `estateban` (`EstateID`, `bannedUUID`, `bannedIp`, `bannedIpHostMask`, `bannedNameMask`, " +
+                                  "`banningUUID`, `banTime`) " +
+                                  "VALUES ( :EstateID, :bannedUUID, '', '', '', :banningUUID, :banTime )";
 
                 foreach (EstateBan b in es.EstateBans)
                 {
@@ -325,14 +330,14 @@ namespace OpenSim.Data.SQLite
         {
             using (SQLiteCommand cmd = (SQLiteCommand)m_connection.CreateCommand())
             {
-                cmd.CommandText = "delete from "+table+" where EstateID = :EstateID";
+                cmd.CommandText = "DELETE FROM " + table + " WHERE `EstateID` = :EstateID";
                 cmd.Parameters.AddWithValue(":EstateID", EstateID.ToString());
 
                 cmd.ExecuteNonQuery();
 
                 cmd.Parameters.Clear();
 
-                cmd.CommandText = "insert into "+table+" (EstateID, uuid) values ( :EstateID, :uuid )";
+                cmd.CommandText = "INSERT INTO " + table + " (`EstateID`, `uuid`) VALUES ( :EstateID, :uuid )";
 
                 foreach (UUID uuid in data)
                 {
@@ -347,12 +352,12 @@ namespace OpenSim.Data.SQLite
 
         UUID[] LoadUUIDList(uint EstateID, string table)
         {
-            List<UUID> uuids = new List<UUID>();
-            IDataReader r;
+            List<UUID> uuids = [];
+            SQLiteDataReader r;
 
             using (SQLiteCommand cmd = (SQLiteCommand)m_connection.CreateCommand())
             {
-                cmd.CommandText = "select uuid from "+table+" where EstateID = :EstateID";
+                cmd.CommandText = "SELECT `uuid` FROM " + table + " WHERE `EstateID` = :EstateID";
                 cmd.Parameters.AddWithValue(":EstateID", EstateID);
 
                 r = cmd.ExecuteReader();
@@ -373,11 +378,9 @@ namespace OpenSim.Data.SQLite
 
         public EstateSettings LoadEstateSettings(int estateID)
         {
-            string sql = "select estate_settings."+String.Join(",estate_settings.", FieldList)+" from estate_settings where estate_settings.EstateID = :EstateID";
-
             using (SQLiteCommand cmd = (SQLiteCommand)m_connection.CreateCommand())
             {
-                cmd.CommandText = sql;
+                cmd.CommandText = "SELECT `" + string.Join("`, `", FieldList) + "` FROM `estate_settings` WHERE `EstateID` = :EstateID";
                 cmd.Parameters.AddWithValue(":EstateID", estateID.ToString());
 
                 return DoLoad(cmd, UUID.Zero, false);
@@ -399,8 +402,8 @@ namespace OpenSim.Data.SQLite
         {
             List<int> result = [];
 
-            string sql = "select EstateID from estate_settings where estate_settings.EstateName = :EstateName";
-            IDataReader r;
+            string sql = "SELECT `EstateID` FROM `estate_settings` WHERE `EstateName` = :EstateName";
+            SQLiteDataReader r;
 
             using (SQLiteCommand cmd = (SQLiteCommand)m_connection.CreateCommand())
             {
@@ -423,12 +426,11 @@ namespace OpenSim.Data.SQLite
         {
             List<int> result = [];
 
-            string sql = "select EstateID from estate_settings";
-            IDataReader r;
+            SQLiteDataReader r;
 
             using (SQLiteCommand cmd = (SQLiteCommand)m_connection.CreateCommand())
             {
-                cmd.CommandText = sql;
+                cmd.CommandText = "SELECT `EstateID` FROM `estate_settings`";
 
                 r = cmd.ExecuteReader();
             }
@@ -446,13 +448,12 @@ namespace OpenSim.Data.SQLite
         {
             List<int> result = [];
 
-            string sql = "select EstateID from estate_settings where estate_settings.EstateOwner = :EstateOwner";
-            IDataReader r;
+            SQLiteDataReader r;
 
             using (SQLiteCommand cmd = (SQLiteCommand)m_connection.CreateCommand())
             {
-                cmd.CommandText = sql;
-                cmd.Parameters.AddWithValue(":EstateOwner", ownerID);
+                cmd.CommandText = "SELECT `EstateID` FROM `estate_settings` WHERE `EstateOwner` = :EstateOwner";
+                cmd.Parameters.AddWithValue(":EstateOwner", ownerID.ToString());
 
                 r = cmd.ExecuteReader();
             }
@@ -473,7 +474,7 @@ namespace OpenSim.Data.SQLite
                 // Delete any existing estate mapping for this region.
                 using(SQLiteCommand cmd = (SQLiteCommand)m_connection.CreateCommand())
                 {
-                    cmd.CommandText = "delete from estate_map where RegionID = :RegionID";
+                    cmd.CommandText = "DELETE FROM `estate_map` WHERE `RegionID` = :RegionID";
                     cmd.Transaction = transaction;
                     cmd.Parameters.AddWithValue(":RegionID", regionID.ToString());
 
@@ -482,7 +483,7 @@ namespace OpenSim.Data.SQLite
 
                 using(SQLiteCommand cmd = (SQLiteCommand)m_connection.CreateCommand())
                 {
-                    cmd.CommandText = "insert into estate_map values (:RegionID, :EstateID)";
+                    cmd.CommandText = "INSERT INTO `estate_map` (`RegionID`, `EstateID`) VALUES (:RegionID, :EstateID)";
                     cmd.Transaction = transaction;
                     cmd.Parameters.AddWithValue(":RegionID", regionID.ToString());
                     cmd.Parameters.AddWithValue(":EstateID", estateID.ToString());

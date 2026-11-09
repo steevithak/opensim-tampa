@@ -50,17 +50,17 @@ namespace OpenSim.Data.SQLite
         private static readonly ILog m_log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
         private static readonly string LogHeader = "[REGION DB SQLITE]";
 
-        private const string primSelect = "select * from prims";
-        private const string shapeSelect = "select * from primshapes";
-        private const string itemsSelect = "select * from primitems";
-        private const string terrainSelect = "select * from terrain limit 1";
-        private const string landSelect = "select * from land";
-        private const string landAccessListSelect = "select distinct * from landaccesslist";
-        private const string regionbanListSelect = "select * from regionban";
-        private const string regionSettingsSelect = "select * from regionsettings";
-        private const string regionWindlightSelect = "select * from regionwindlight";
-        private const string regionEnvironmentSelect = "select * from regionenvironment";
-        private const string regionSpawnPointsSelect = "select * from spawn_points";
+        private const string primSelect = "SELECT * FROM `prims`";
+        private const string shapeSelect = "SELECT * FROM `primshapes`";
+        private const string itemsSelect = "SELECT * FROM `primitems`";
+        private const string terrainSelect = "SELECT * FROM `terrain` LIMIT 1";
+        private const string landSelect = "SELECT * FROM `land`";
+        private const string landAccessListSelect = "SELECT DISTINCT * FROM `landaccesslist`";
+        private const string regionbanListSelect = "SELECT * FROM `regionban`";
+        private const string regionSettingsSelect = "SELECT * FROM `regionsettings`";
+        private const string regionWindlightSelect = "SELECT * FROM `regionwindlight`";
+        private const string regionEnvironmentSelect = "SELECT * FROM `regionenvironment`";
+        private const string regionSpawnPointsSelect = "SELECT * FROM `spawn_points`";
 
         private DataSet ds;
         private SQLiteDataAdapter primDa;
@@ -400,10 +400,7 @@ namespace OpenSim.Data.SQLite
                 // DataTable spawnpoints = ds.Tables["spawn_points"];
 
                 // remove region's spawnpoints
-                using (
-                    SQLiteCommand cmd =
-                        new SQLiteCommand("delete from spawn_points where RegionID=:RegionID",
-                                          m_conn))
+                using (SQLiteCommand cmd = new("DELETE FROM `spawn_points` where `RegionID` = :RegionID", m_conn))
                 {
 
                     cmd.Parameters.Add(new SQLiteParameter(":RegionID", rs.RegionUUID.ToString()));
@@ -413,8 +410,8 @@ namespace OpenSim.Data.SQLite
 
             foreach (SpawnPoint sp in rs.SpawnPoints())
             {
-                using (SQLiteCommand cmd = new SQLiteCommand("insert into spawn_points(RegionID, Yaw, Pitch, Distance)" +
-                                                              "values ( :RegionID, :Yaw, :Pitch, :Distance)", m_conn))
+                using (SQLiteCommand cmd = new("INSERT INTO `spawn_points` (`RegionID`, `Yaw`, `Pitch`, `Distance`)" +
+                                               "VALUES ( :RegionID, :Yaw, :Pitch, :Distance)", m_conn))
                 {
                     cmd.Parameters.Add(new SQLiteParameter(":RegionID", rs.RegionUUID.ToString()));
                     cmd.Parameters.Add(new SQLiteParameter(":Yaw", sp.Yaw));
@@ -565,7 +562,7 @@ namespace OpenSim.Data.SQLite
             DataTable prims = ds.Tables["prims"];
             DataTable shapes = ds.Tables["primshapes"];
 
-            string selectExp = "SceneGroupID = '" + obj + "' and RegionUUID = '" + regionUUID + "'";
+            string selectExp = "SceneGroupID = '" + obj + "' AND RegionUUID = '" + regionUUID + "'";
             lock (ds)
             {
                 DataRow[] primRows = prims.Select(selectExp);
@@ -597,7 +594,7 @@ namespace OpenSim.Data.SQLite
         {
             DataTable items = ds.Tables["primitems"];
 
-            String sql = String.Format("primID = '{0}'", uuid);
+            string sql = $"primID = '{uuid}'";
             DataRow[] itemRows = items.Select(sql);
 
             foreach (DataRow itemRow in itemRows)
@@ -728,9 +725,9 @@ namespace OpenSim.Data.SQLite
 //            m_log.DebugFormat("[SQLITE REGION DB]: Loading inventory for {0} {1}", prim.Name, prim.UUID);
 
             DataTable dbItems = ds.Tables["primitems"];
-            String sql = String.Format("primID = '{0}'", prim.UUID.ToString());
+            String sql = $"primID = '{prim.UUID.ToString()}'";
             DataRow[] dbItemRows = dbItems.Select(sql);
-            IList<TaskInventoryItem> inventory = new List<TaskInventoryItem>();
+            List<TaskInventoryItem> inventory = [];
 
 //            m_log.DebugFormat("[SQLITE REGION DB]: Found {0} items for {1} {2}", dbItemRows.Length, prim.Name, prim.UUID);
 
@@ -826,14 +823,13 @@ namespace OpenSim.Data.SQLite
 
             lock (ds)
             {
-                String sql = "select RegionUUID, Revision, Heightfield from terrain" +
-                             " where RegionUUID=:RegionUUID order by Revision desc";
+                string query = "SELECT `RegionUUID`, `Revision`, `Heightfield` FROM `terrain` WHERE `RegionUUID` = :RegionUUID ORDER BY `Revision` DESC";
 
-                using (SQLiteCommand cmd = new SQLiteCommand(sql, m_conn))
+                using (SQLiteCommand cmd = new(query, m_conn))
                 {
                     cmd.Parameters.Add(new SQLiteParameter(":RegionUUID", regionID.ToString()));
 
-                    using (IDataReader row = cmd.ExecuteReader())
+                    using (SQLiteDataReader row = cmd.ExecuteReader())
                     {
                         int rev = 0;
                         if (row.Read())
@@ -861,14 +857,13 @@ namespace OpenSim.Data.SQLite
 
             lock (ds)
             {
-                String sql = "select RegionUUID, Revision, Heightfield from bakedterrain" +
-                             " where RegionUUID=:RegionUUID";
+                string query = "SELECT `RegionUUID`, `Revision`, `Heightfield` FROM `bakedterrain` WHERE `RegionUUID` = :RegionUUID";
 
-                using (SQLiteCommand cmd = new SQLiteCommand(sql, m_conn))
+                using (SQLiteCommand cmd = new(query, m_conn))
                 {
                     cmd.Parameters.Add(new SQLiteParameter(":RegionUUID", regionID.ToString()));
 
-                    using (IDataReader row = cmd.ExecuteReader())
+                    using (SQLiteDataReader row = cmd.ExecuteReader())
                     {
                         int rev = 0;
                         if (row.Read())
@@ -993,7 +988,7 @@ namespace OpenSim.Data.SQLite
                 foreach (DataRow rawDataLand in rawDataForRegion)
                 {
                     LandData newLand = buildLandData(rawDataLand);
-                    string accessListSearchExp = "LandUUID = '" + newLand.GlobalID + "'";
+                    string accessListSearchExp = "`LandUUID` = '" + newLand.GlobalID + "'";
                     DataRow[] rawDataForLandAccessList = landaccesslist.Select(accessListSearchExp);
                     foreach (DataRow rawDataLandAccess in rawDataForLandAccessList)
                     {
@@ -1587,94 +1582,107 @@ namespace OpenSim.Data.SQLite
             // interesting has to be done to actually get these values
             // back out.  Not enough time to figure it out yet.
 
-            SceneObjectPart prim = new SceneObjectPart();
-            prim.UUID = new UUID((String)row["UUID"]);
-            // explicit conversion of integers is required, which sort
-            // of sucks.  No idea if there is a shortcut here or not.
-            prim.CreationDate = Convert.ToInt32(row["CreationDate"]);
-            prim.Name = row["Name"] == DBNull.Value ? string.Empty : (string)row["Name"];
-            // various text fields
-            prim.Text = (String)row["Text"];
-            prim.Color = Color.FromArgb(Convert.ToInt32(row["ColorA"]),
-                                        Convert.ToInt32(row["ColorR"]),
-                                        Convert.ToInt32(row["ColorG"]),
-                                        Convert.ToInt32(row["ColorB"]));
-            prim.Description = (String)row["Description"];
-            prim.SitName = (String)row["SitName"];
-            prim.TouchName = (String)row["TouchName"];
-            // permissions
-            prim.Flags = (PrimFlags)Convert.ToUInt32(row["ObjectFlags"]);
-            prim.CreatorIdentification = (String)row["CreatorID"];
-            prim.OwnerID = new UUID((String)row["OwnerID"]);
-            prim.GroupID = new UUID((String)row["GroupID"]);
-            prim.LastOwnerID = new UUID((String)row["LastOwnerID"]);
-            prim.RezzerID = row["RezzerID"] == DBNull.Value ? UUID.Zero : new UUID((String)row["RezzerID"]);
-            prim.OwnerMask = Convert.ToUInt32(row["OwnerMask"]);
-            prim.NextOwnerMask = Convert.ToUInt32(row["NextOwnerMask"]);
-            prim.GroupMask = Convert.ToUInt32(row["GroupMask"]);
-            prim.EveryoneMask = Convert.ToUInt32(row["EveryoneMask"]);
-            prim.BaseMask = Convert.ToUInt32(row["BaseMask"]);
-            // vectors
-            prim.OffsetPosition = new Vector3(
-                Convert.ToSingle(row["PositionX"]),
-                Convert.ToSingle(row["PositionY"]),
-                Convert.ToSingle(row["PositionZ"])
-                );
-            prim.GroupPosition = new Vector3(
-                Convert.ToSingle(row["GroupPositionX"]),
-                Convert.ToSingle(row["GroupPositionY"]),
-                Convert.ToSingle(row["GroupPositionZ"])
-                );
-            prim.Velocity = new Vector3(
-                Convert.ToSingle(row["VelocityX"]),
-                Convert.ToSingle(row["VelocityY"]),
-                Convert.ToSingle(row["VelocityZ"])
-                );
-            prim.AngularVelocity = new Vector3(
-                Convert.ToSingle(row["AngularVelocityX"]),
-                Convert.ToSingle(row["AngularVelocityY"]),
-                Convert.ToSingle(row["AngularVelocityZ"])
-                );
-            prim.Acceleration = new Vector3(
-                Convert.ToSingle(row["AccelerationX"]),
-                Convert.ToSingle(row["AccelerationY"]),
-                Convert.ToSingle(row["AccelerationZ"])
-                );
-            // quaternions
-            prim.RotationOffset = new Quaternion(
-                Convert.ToSingle(row["RotationX"]),
-                Convert.ToSingle(row["RotationY"]),
-                Convert.ToSingle(row["RotationZ"]),
-                Convert.ToSingle(row["RotationW"])
-                );
+            SceneObjectPart prim = new SceneObjectPart
+            {
+                UUID = new UUID((string)row["UUID"]),
+                // explicit conversion of integers is required, which sort
+                // of sucks.  No idea if there is a shortcut here or not.
+                CreationDate = Convert.ToInt32(row["CreationDate"]),
+                Name = row["Name"] == DBNull.Value ? string.Empty : (string)row["Name"],
+                // various text fields
+                Text = (string)row["Text"],
+                Color = Color.FromArgb(Convert.ToInt32(row["ColorA"]),
+                                       Convert.ToInt32(row["ColorR"]),
+                                       Convert.ToInt32(row["ColorG"]),
+                                       Convert.ToInt32(row["ColorB"])),
+                Description = (string)row["Description"],
+                SitName = (string)row["SitName"],
+                TouchName = (string)row["TouchName"],
+                // permissions
+                Flags = (PrimFlags)Convert.ToUInt32(row["ObjectFlags"]),
+                CreatorIdentification = (string)row["CreatorID"],
+                OwnerID = new UUID((string)row["OwnerID"]),
+                GroupID = new UUID((string)row["GroupID"]),
+                LastOwnerID = new UUID((string)row["LastOwnerID"]),
+                RezzerID = row["RezzerID"] == DBNull.Value ? UUID.Zero : new UUID((string)row["RezzerID"]),
+                OwnerMask = Convert.ToUInt32(row["OwnerMask"]),
+                NextOwnerMask = Convert.ToUInt32(row["NextOwnerMask"]),
+                GroupMask = Convert.ToUInt32(row["GroupMask"]),
+                EveryoneMask = Convert.ToUInt32(row["EveryoneMask"]),
+                BaseMask = Convert.ToUInt32(row["BaseMask"]),
+                // vectors
+                OffsetPosition = new Vector3(Convert.ToSingle(row["PositionX"]),
+                                             Convert.ToSingle(row["PositionY"]),
+                                             Convert.ToSingle(row["PositionZ"])),
 
-            prim.SitTargetPositionLL = new Vector3(
-                                                   Convert.ToSingle(row["SitTargetOffsetX"]),
-                                                   Convert.ToSingle(row["SitTargetOffsetY"]),
-                                                   Convert.ToSingle(row["SitTargetOffsetZ"]));
-            prim.SitTargetOrientationLL = new Quaternion(
-                                                         Convert.ToSingle(row["SitTargetOrientX"]),
-                                                         Convert.ToSingle(row["SitTargetOrientY"]),
-                                                         Convert.ToSingle(row["SitTargetOrientZ"]),
-                                                         Convert.ToSingle(row["SitTargetOrientW"]));
+                GroupPosition = new Vector3(Convert.ToSingle(row["GroupPositionX"]),
+                                            Convert.ToSingle(row["GroupPositionY"]),
+                                            Convert.ToSingle(row["GroupPositionZ"])),
 
-            prim.StandOffset = new Vector3(
-                            Convert.ToSingle(row["standtargetx"]),
-                            Convert.ToSingle(row["standtargety"]),
-                            Convert.ToSingle(row["standtargetz"])
-                            );
+                Velocity = new Vector3(Convert.ToSingle(row["VelocityX"]),
+                                       Convert.ToSingle(row["VelocityY"]),
+                                       Convert.ToSingle(row["VelocityZ"])),
 
-            prim.SitActiveRange = Convert.ToSingle(row["sitactrange"]);
+                AngularVelocity = new Vector3(Convert.ToSingle(row["AngularVelocityX"]),
+                                              Convert.ToSingle(row["AngularVelocityY"]),
+                                              Convert.ToSingle(row["AngularVelocityZ"])),
 
-            prim.ClickAction = Convert.ToByte(row["ClickAction"]);
-            prim.PayPrice[0] = Convert.ToInt32(row["PayPrice"]);
-            prim.PayPrice[1] = Convert.ToInt32(row["PayButton1"]);
-            prim.PayPrice[2] = Convert.ToInt32(row["PayButton2"]);
-            prim.PayPrice[3] = Convert.ToInt32(row["PayButton3"]);
-            prim.PayPrice[4] = Convert.ToInt32(row["PayButton4"]);
+                Acceleration = new Vector3(Convert.ToSingle(row["AccelerationX"]),
+                                           Convert.ToSingle(row["AccelerationY"]),
+                                           Convert.ToSingle(row["AccelerationZ"])),
+                // quaternions
+                RotationOffset = new Quaternion(Convert.ToSingle(row["RotationX"]),
+                                                Convert.ToSingle(row["RotationY"]),
+                                                Convert.ToSingle(row["RotationZ"]),
+                                                Convert.ToSingle(row["RotationW"])),
 
-            prim.Sound = new UUID(row["LoopedSound"].ToString());
-            prim.SoundGain = Convert.ToSingle(row["LoopedSoundGain"]);
+                SitTargetPositionLL = new Vector3(Convert.ToSingle(row["SitTargetOffsetX"]),
+                                                  Convert.ToSingle(row["SitTargetOffsetY"]),
+                                                  Convert.ToSingle(row["SitTargetOffsetZ"])),
+
+                SitTargetOrientationLL = new Quaternion(Convert.ToSingle(row["SitTargetOrientX"]),
+                                                        Convert.ToSingle(row["SitTargetOrientY"]),
+                                                        Convert.ToSingle(row["SitTargetOrientZ"]),
+                                                        Convert.ToSingle(row["SitTargetOrientW"])),
+
+                StandOffset = new Vector3(Convert.ToSingle(row["standtargetx"]),
+                                          Convert.ToSingle(row["standtargety"]),
+                                          Convert.ToSingle(row["standtargetz"])),
+
+                SitActiveRange = Convert.ToSingle(row["sitactrange"]),
+
+                ClickAction = Convert.ToByte(row["ClickAction"]),
+
+                PayPrice = [Convert.ToInt32(row["PayPrice"]),
+                            Convert.ToInt32(row["PayButton1"]),
+                            Convert.ToInt32(row["PayButton2"]),
+                            Convert.ToInt32(row["PayButton3"]),
+                            Convert.ToInt32(row["PayButton4"])],
+
+                Sound = new UUID(row["LoopedSound"].ToString()),
+                SoundGain = Convert.ToSingle(row["LoopedSoundGain"]),
+
+                PhysicsShapeType = Convert.ToByte(row["PhysicsShapeType"]),
+                Density = Convert.ToSingle(row["Density"]),
+                GravityModifier = Convert.ToSingle(row["GravityModifier"]),
+                Friction = Convert.ToSingle(row["Friction"]),
+                Restitution = Convert.ToSingle(row["Restitution"]),
+
+                SalePrice = Convert.ToInt32(row["SalePrice"]),
+                ObjectSaleType = Convert.ToByte(row["SaleType"]),
+
+                Material = Convert.ToByte(row["Material"]),
+
+                CollisionSound = new UUID(row["CollisionSound"].ToString()),
+                CollisionSoundVolume = Convert.ToSingle(row["CollisionSoundVolume"]),
+
+                PassCollisions = Convert.ToBoolean(row["PassCollisions"]),
+                PassTouches = Convert.ToBoolean(row["PassTouches"]),
+                RotationAxisLocks = Convert.ToByte(row["RotationAxisLocks"]),
+
+                ScriptAccessPin = Convert.ToInt32(row["ScriptAccessPin"])
+            };
+
             if (prim.Sound.IsZero())
                 prim.SoundFlags = 0;
             else
@@ -1700,21 +1708,11 @@ namespace OpenSim.Data.SQLite
             if (Convert.ToInt16(row["ForceMouselook"]) != 0)
                 prim.SetForceMouselook(true);
 
-            prim.ScriptAccessPin = Convert.ToInt32(row["ScriptAccessPin"]);
-
             if (Convert.ToInt16(row["AllowedDrop"]) != 0)
                 prim.AllowedDrop = true;
 
             if (Convert.ToInt16(row["DieAtEdge"]) != 0)
                 prim.DIE_AT_EDGE = true;
-
-            prim.SalePrice = Convert.ToInt32(row["SalePrice"]);
-            prim.ObjectSaleType = Convert.ToByte(row["SaleType"]);
-
-            prim.Material = Convert.ToByte(row["Material"]);
-
-            prim.CollisionSound = new UUID(row["CollisionSound"].ToString());
-            prim.CollisionSoundVolume = Convert.ToSingle(row["CollisionSoundVolume"]);
 
             if (Convert.ToInt16(row["VolumeDetect"]) != 0)
                 prim.VolumeDetectActive = true;
@@ -1741,13 +1739,6 @@ namespace OpenSim.Data.SQLite
                 prim.DynAttrs = null;
             }
 
-            prim.PhysicsShapeType = Convert.ToByte(row["PhysicsShapeType"]);
-            prim.Density = Convert.ToSingle(row["Density"]);
-            prim.GravityModifier = Convert.ToSingle(row["GravityModifier"]);
-            prim.Friction = Convert.ToSingle(row["Friction"]);
-            prim.Restitution = Convert.ToSingle(row["Restitution"]);
-
-
             if (!(row["KeyframeMotion"] is DBNull))
             {
                 Byte[] data = (byte[])row["KeyframeMotion"];
@@ -1760,10 +1751,6 @@ namespace OpenSim.Data.SQLite
             {
                 prim.KeyframeMotion = null;
             }
-
-            prim.PassCollisions = Convert.ToBoolean(row["PassCollisions"]);
-            prim.PassTouches = Convert.ToBoolean(row["PassTouches"]);
-            prim.RotationAxisLocks = Convert.ToByte(row["RotationAxisLocks"]);
 
             SOPVehicle vehicle = null;
             if (!(row["Vehicle"] is DBNull) && row["Vehicle"].ToString() != string.Empty)
@@ -1805,30 +1792,31 @@ namespace OpenSim.Data.SQLite
         /// <returns></returns>
         private static TaskInventoryItem buildItem(DataRow row)
         {
-            TaskInventoryItem taskItem = new TaskInventoryItem();
+            TaskInventoryItem taskItem = new()
+            {
+                ItemID = new UUID((string)row["itemID"]),
+                ParentPartID = new UUID((string)row["primID"]),
+                AssetID = new UUID((string)row["assetID"]),
+                ParentID = new UUID((string)row["parentFolderID"]),
 
-            taskItem.ItemID = new UUID((String)row["itemID"]);
-            taskItem.ParentPartID = new UUID((String)row["primID"]);
-            taskItem.AssetID = new UUID((String)row["assetID"]);
-            taskItem.ParentID = new UUID((String)row["parentFolderID"]);
+                InvType = Convert.ToInt32(row["invType"]),
+                Type = Convert.ToInt32(row["assetType"]),
 
-            taskItem.InvType = Convert.ToInt32(row["invType"]);
-            taskItem.Type = Convert.ToInt32(row["assetType"]);
+                Name = (string)row["name"],
+                Description = (string)row["description"],
+                CreationDate = Convert.ToUInt32(row["creationDate"]),
+                CreatorIdentification = (string)row["creatorID"],
+                OwnerID = new UUID((string)row["ownerID"]),
+                LastOwnerID = new UUID((string)row["lastOwnerID"]),
+                GroupID = new UUID((string)row["groupID"]),
 
-            taskItem.Name = (String)row["name"];
-            taskItem.Description = (String)row["description"];
-            taskItem.CreationDate = Convert.ToUInt32(row["creationDate"]);
-            taskItem.CreatorIdentification = (String)row["creatorID"];
-            taskItem.OwnerID = new UUID((String)row["ownerID"]);
-            taskItem.LastOwnerID = new UUID((String)row["lastOwnerID"]);
-            taskItem.GroupID = new UUID((String)row["groupID"]);
-
-            taskItem.NextPermissions = Convert.ToUInt32(row["nextPermissions"]);
-            taskItem.CurrentPermissions = Convert.ToUInt32(row["currentPermissions"]);
-            taskItem.BasePermissions = Convert.ToUInt32(row["basePermissions"]);
-            taskItem.EveryonePermissions = Convert.ToUInt32(row["everyonePermissions"]);
-            taskItem.GroupPermissions = Convert.ToUInt32(row["groupPermissions"]);
-            taskItem.Flags = Convert.ToUInt32(row["flags"]);
+                NextPermissions = Convert.ToUInt32(row["nextPermissions"]),
+                CurrentPermissions = Convert.ToUInt32(row["currentPermissions"]),
+                BasePermissions = Convert.ToUInt32(row["basePermissions"]),
+                EveryonePermissions = Convert.ToUInt32(row["everyonePermissions"]),
+                GroupPermissions = Convert.ToUInt32(row["groupPermissions"]),
+                Flags = Convert.ToUInt32(row["flags"])
+            };
 
             return taskItem;
         }
@@ -1840,52 +1828,59 @@ namespace OpenSim.Data.SQLite
         /// <returns></returns>
         private LandData buildLandData(DataRow row)
         {
-            LandData newData = new LandData();
+            LandData newData = new()
+            {
+                GlobalID = new UUID((string)row["UUID"]),
+                LocalID = Convert.ToInt32(row["LocalLandID"]),
 
-            newData.GlobalID = new UUID((String)row["UUID"]);
-            newData.LocalID = Convert.ToInt32(row["LocalLandID"]);
+                // Bitmap is a byte[512]
+                Bitmap = (Byte[])row["Bitmap"],
 
-            // Bitmap is a byte[512]
-            newData.Bitmap = (Byte[])row["Bitmap"];
+                Name = (string)row["Name"],
+                Description = (string)row["Desc"],
+                OwnerID = (UUID)(string)row["OwnerUUID"],
+                IsGroupOwned = Convert.ToBoolean(row["IsGroupOwned"]),
+                Area = Convert.ToInt32(row["Area"]),
+                AuctionID = Convert.ToUInt32(row["AuctionID"]), //Unemplemented
+                Category = (ParcelCategory)Convert.ToInt32(row["Category"]),
+                //Enum OpenMetaverse.Parcel.ParcelCategory
+                ClaimDate = Convert.ToInt32(row["ClaimDate"]),
+                ClaimPrice = Convert.ToInt32(row["ClaimPrice"]),
+                GroupID = new UUID((string)row["GroupUUID"]),
+                SalePrice = Convert.ToInt32(row["SalePrice"]),
+                Status = (ParcelStatus)Convert.ToInt32(row["LandStatus"]),
+                //Enum. OpenMetaverse.Parcel.ParcelStatus
+                Flags = Convert.ToUInt32(row["LandFlags"]),
+                LandingType = (Byte)row["LandingType"],
+                MediaAutoScale = (Byte)row["MediaAutoScale"],
+                MediaID = new UUID((string)row["MediaTextureUUID"]),
+                MediaURL = (string)row["MediaURL"],
+                MusicURL = (string)row["MusicURL"],
+                PassHours = Convert.ToSingle(row["PassHours"]),
+                PassPrice = Convert.ToInt32(row["PassPrice"]),
+                SnapshotID = (UUID)(string)row["SnapshotUUID"],
+                Dwell = Convert.ToInt32(row["Dwell"]),
+                MediaType = (string)row["MediaType"],
+                MediaDescription = (string)row["MediaDescription"],
 
-            newData.Name = (String)row["Name"];
-            newData.Description = (String)row["Desc"];
-            newData.OwnerID = (UUID)(String)row["OwnerUUID"];
-            newData.IsGroupOwned = Convert.ToBoolean(row["IsGroupOwned"]);
-            newData.Area = Convert.ToInt32(row["Area"]);
-            newData.AuctionID = Convert.ToUInt32(row["AuctionID"]); //Unemplemented
-            newData.Category = (ParcelCategory)Convert.ToInt32(row["Category"]);
-            //Enum OpenMetaverse.Parcel.ParcelCategory
-            newData.ClaimDate = Convert.ToInt32(row["ClaimDate"]);
-            newData.ClaimPrice = Convert.ToInt32(row["ClaimPrice"]);
-            newData.GroupID = new UUID((String)row["GroupUUID"]);
-            newData.SalePrice = Convert.ToInt32(row["SalePrice"]);
-            newData.Status = (ParcelStatus)Convert.ToInt32(row["LandStatus"]);
-            //Enum. OpenMetaverse.Parcel.ParcelStatus
-            newData.Flags = Convert.ToUInt32(row["LandFlags"]);
-            newData.LandingType = (Byte)row["LandingType"];
-            newData.MediaAutoScale = (Byte)row["MediaAutoScale"];
-            newData.MediaID = new UUID((String)row["MediaTextureUUID"]);
-            newData.MediaURL = (String)row["MediaURL"];
-            newData.MusicURL = (String)row["MusicURL"];
-            newData.PassHours = Convert.ToSingle(row["PassHours"]);
-            newData.PassPrice = Convert.ToInt32(row["PassPrice"]);
-            newData.SnapshotID = (UUID)(String)row["SnapshotUUID"];
-            newData.Dwell = Convert.ToInt32(row["Dwell"]);
-            newData.MediaType = (String)row["MediaType"];
-            newData.MediaDescription = (String)row["MediaDescription"];
+                MediaLoop = Convert.ToBoolean(row["MediaLoop"]),
+                ObscureMedia = Convert.ToBoolean(row["ObscureMedia"]),
+                ObscureMusic = Convert.ToBoolean(row["ObscureMusic"]),
+                SeeAVs = Convert.ToBoolean(row["SeeAVs"]),
+                AnyAVSounds = Convert.ToBoolean(row["AnyAVSounds"]),
+                GroupAVSounds = Convert.ToBoolean(row["GroupAVSounds"]),
+
+                ParcelAccessList = new List<LandAccessEntry>(),
+
+                OtherCleanTime = Convert.ToInt32(row["OtherCleanTime"]),
+            };
+
             string[] sizes = ((string)row["MediaSize"]).Split(',');
             if (sizes.Length > 1)
             {
                 newData.MediaWidth = Convert.ToInt32(sizes[0]);
                 newData.MediaHeight = Convert.ToInt32(sizes[1]);
             }
-            newData.MediaLoop = Convert.ToBoolean(row["MediaLoop"]);
-            newData.ObscureMedia = Convert.ToBoolean(row["ObscureMedia"]);
-            newData.ObscureMusic = Convert.ToBoolean(row["ObscureMusic"]);
-            newData.SeeAVs = Convert.ToBoolean(row["SeeAVs"]);
-            newData.AnyAVSounds = Convert.ToBoolean(row["AnyAVSounds"]);
-            newData.GroupAVSounds = Convert.ToBoolean(row["GroupAVSounds"]);
 
             try
             {
@@ -1903,11 +1898,9 @@ namespace OpenSim.Data.SQLite
                 newData.UserLocation = Vector3.Zero;
                 newData.UserLookAt = Vector3.Zero;
             }
-            newData.ParcelAccessList = new List<LandAccessEntry>();
-            UUID.TryParse((string)row["AuthbuyerID"], out UUID authBuyerID);
-            newData.AuthBuyerID = authBuyerID;
 
-            newData.OtherCleanTime = Convert.ToInt32(row["OtherCleanTime"]);
+            UUID.TryParse((string)row["AuthbuyerID"], out UUID authBuyerID);
+            newData.AuthBuyerID = authBuyerID;            
 
             if (row["environment"] is DBNull)
             {
@@ -1944,60 +1937,62 @@ namespace OpenSim.Data.SQLite
 
         private RegionSettings buildRegionSettings(DataRow row)
         {
-            RegionSettings newSettings = new RegionSettings();
+            RegionSettings newSettings = new()
+            {
+                RegionUUID = new UUID((string)row["regionUUID"]),
+                BlockTerraform = Convert.ToBoolean(row["block_terraform"]),
+                AllowDamage = Convert.ToBoolean(row["allow_damage"]),
+                BlockFly = Convert.ToBoolean(row["block_fly"]),
+                RestrictPushing = Convert.ToBoolean(row["restrict_pushing"]),
+                AllowLandResell = Convert.ToBoolean(row["allow_land_resell"]),
+                AllowLandJoinDivide = Convert.ToBoolean(row["allow_land_join_divide"]),
+                BlockShowInSearch = Convert.ToBoolean(row["block_show_in_search"]),
+                AgentLimit = Convert.ToInt32(row["agent_limit"]),
+                ObjectBonus = Convert.ToDouble(row["object_bonus"]),
+                Maturity = Convert.ToInt32(row["maturity"]),
+                DisableScripts = Convert.ToBoolean(row["disable_scripts"]),
+                DisableCollisions = Convert.ToBoolean(row["disable_collisions"]),
+                DisablePhysics = Convert.ToBoolean(row["disable_physics"]),
+                TerrainTexture1 = new UUID((string)row["terrain_texture_1"]),
+                TerrainTexture2 = new UUID((string)row["terrain_texture_2"]),
+                TerrainTexture3 = new UUID((string)row["terrain_texture_3"]),
+                TerrainTexture4 = new UUID((string)row["terrain_texture_4"]),
+                Elevation1NW = Convert.ToDouble(row["elevation_1_nw"]),
+                Elevation2NW = Convert.ToDouble(row["elevation_2_nw"]),
+                Elevation1NE = Convert.ToDouble(row["elevation_1_ne"]),
+                Elevation2NE = Convert.ToDouble(row["elevation_2_ne"]),
+                Elevation1SE = Convert.ToDouble(row["elevation_1_se"]),
+                Elevation2SE = Convert.ToDouble(row["elevation_2_se"]),
+                Elevation1SW = Convert.ToDouble(row["elevation_1_sw"]),
+                Elevation2SW = Convert.ToDouble(row["elevation_2_sw"]),
+                WaterHeight = Convert.ToDouble(row["water_height"]),
+                TerrainRaiseLimit = Convert.ToDouble(row["terrain_raise_limit"]),
+                TerrainLowerLimit = Convert.ToDouble(row["terrain_lower_limit"]),
+                UseEstateSun = Convert.ToBoolean(row["use_estate_sun"]),
+                Sandbox = Convert.ToBoolean(row["sandbox"]),
+                SunVector = new Vector3(
+                                         Convert.ToSingle(row["sunvectorx"]),
+                                         Convert.ToSingle(row["sunvectory"]),
+                                         Convert.ToSingle(row["sunvectorz"])
+                                         ),
+                FixedSun = Convert.ToBoolean(row["fixed_sun"]),
+                SunPosition = Convert.ToDouble(row["sun_position"]),
+                Covenant = new UUID((string)row["covenant"]),
+                CovenantChangedDateTime = Convert.ToInt32(row["covenant_datetime"]),
+                TerrainImageID = new UUID((string)row["map_tile_ID"]),
+                TelehubObject = new UUID((string)row["TelehubObject"]),
+                ParcelImageID = new UUID((string)row["parcel_tile_ID"]),
+                GodBlockSearch = Convert.ToBoolean(row["block_search"]),
+                Casino = Convert.ToBoolean(row["casino"]),
 
-            newSettings.RegionUUID = new UUID((string)row["regionUUID"]);
-            newSettings.BlockTerraform = Convert.ToBoolean(row["block_terraform"]);
-            newSettings.AllowDamage = Convert.ToBoolean(row["allow_damage"]);
-            newSettings.BlockFly = Convert.ToBoolean(row["block_fly"]);
-            newSettings.RestrictPushing = Convert.ToBoolean(row["restrict_pushing"]);
-            newSettings.AllowLandResell = Convert.ToBoolean(row["allow_land_resell"]);
-            newSettings.AllowLandJoinDivide = Convert.ToBoolean(row["allow_land_join_divide"]);
-            newSettings.BlockShowInSearch = Convert.ToBoolean(row["block_show_in_search"]);
-            newSettings.AgentLimit = Convert.ToInt32(row["agent_limit"]);
-            newSettings.ObjectBonus = Convert.ToDouble(row["object_bonus"]);
-            newSettings.Maturity = Convert.ToInt32(row["maturity"]);
-            newSettings.DisableScripts = Convert.ToBoolean(row["disable_scripts"]);
-            newSettings.DisableCollisions = Convert.ToBoolean(row["disable_collisions"]);
-            newSettings.DisablePhysics = Convert.ToBoolean(row["disable_physics"]);
-            newSettings.TerrainTexture1 = new UUID((String)row["terrain_texture_1"]);
-            newSettings.TerrainTexture2 = new UUID((String)row["terrain_texture_2"]);
-            newSettings.TerrainTexture3 = new UUID((String)row["terrain_texture_3"]);
-            newSettings.TerrainTexture4 = new UUID((String)row["terrain_texture_4"]);
-            newSettings.Elevation1NW = Convert.ToDouble(row["elevation_1_nw"]);
-            newSettings.Elevation2NW = Convert.ToDouble(row["elevation_2_nw"]);
-            newSettings.Elevation1NE = Convert.ToDouble(row["elevation_1_ne"]);
-            newSettings.Elevation2NE = Convert.ToDouble(row["elevation_2_ne"]);
-            newSettings.Elevation1SE = Convert.ToDouble(row["elevation_1_se"]);
-            newSettings.Elevation2SE = Convert.ToDouble(row["elevation_2_se"]);
-            newSettings.Elevation1SW = Convert.ToDouble(row["elevation_1_sw"]);
-            newSettings.Elevation2SW = Convert.ToDouble(row["elevation_2_sw"]);
-            newSettings.WaterHeight = Convert.ToDouble(row["water_height"]);
-            newSettings.TerrainRaiseLimit = Convert.ToDouble(row["terrain_raise_limit"]);
-            newSettings.TerrainLowerLimit = Convert.ToDouble(row["terrain_lower_limit"]);
-            newSettings.UseEstateSun = Convert.ToBoolean(row["use_estate_sun"]);
-            newSettings.Sandbox = Convert.ToBoolean(row["sandbox"]);
-            newSettings.SunVector = new Vector3(
-                                     Convert.ToSingle(row["sunvectorx"]),
-                                     Convert.ToSingle(row["sunvectory"]),
-                                     Convert.ToSingle(row["sunvectorz"])
-                                     );
-            newSettings.FixedSun = Convert.ToBoolean(row["fixed_sun"]);
-            newSettings.SunPosition = Convert.ToDouble(row["sun_position"]);
-            newSettings.Covenant = new UUID((String)row["covenant"]);
-            newSettings.CovenantChangedDateTime = Convert.ToInt32(row["covenant_datetime"]);
-            newSettings.TerrainImageID = new UUID((String)row["map_tile_ID"]);
-            newSettings.TelehubObject = new UUID((String)row["TelehubObject"]);
-            newSettings.ParcelImageID = new UUID((String)row["parcel_tile_ID"]);
-            newSettings.GodBlockSearch = Convert.ToBoolean(row["block_search"]);
-            newSettings.Casino = Convert.ToBoolean(row["casino"]);
+                TerrainPBR1 = new UUID((string)row["TerrainPBR1"]),
+                TerrainPBR2 = new UUID((string)row["TerrainPBR2"]),
+                TerrainPBR3 = new UUID((string)row["TerrainPBR3"]),
+                TerrainPBR4 = new UUID((string)row["TerrainPBR4"])
+            };
+
             if (row["cacheID"] is not System.DBNull)
-                newSettings.CacheID = new UUID((String)row["cacheID"]);
-
-            newSettings.TerrainPBR1 = new UUID((String)row["TerrainPBR1"]);
-            newSettings.TerrainPBR2 = new UUID((String)row["TerrainPBR2"]);
-            newSettings.TerrainPBR3 = new UUID((String)row["TerrainPBR3"]);
-            newSettings.TerrainPBR4 = new UUID((String)row["TerrainPBR4"]);
+                newSettings.CacheID = new UUID((string)row["cacheID"]);
 
             return newSettings;
         }
@@ -2381,40 +2376,41 @@ namespace OpenSim.Data.SQLite
         /// <returns></returns>
         private PrimitiveBaseShape buildShape(DataRow row)
         {
-            PrimitiveBaseShape s = new PrimitiveBaseShape();
-            s.Scale = new Vector3(
-                Convert.ToSingle(row["ScaleX"]),
-                Convert.ToSingle(row["ScaleY"]),
-                Convert.ToSingle(row["ScaleZ"])
-                );
-            // paths
-            s.PCode = Convert.ToByte(row["PCode"]);
-            s.PathBegin = Convert.ToUInt16(row["PathBegin"]);
-            s.PathEnd = Convert.ToUInt16(row["PathEnd"]);
-            s.PathScaleX = Convert.ToByte(row["PathScaleX"]);
-            s.PathScaleY = Convert.ToByte(row["PathScaleY"]);
-            s.PathShearX = Convert.ToByte(row["PathShearX"]);
-            s.PathShearY = Convert.ToByte(row["PathShearY"]);
-            s.PathSkew = Convert.ToSByte(row["PathSkew"]);
-            s.PathCurve = Convert.ToByte(row["PathCurve"]);
-            s.PathRadiusOffset = Convert.ToSByte(row["PathRadiusOffset"]);
-            s.PathRevolutions = Convert.ToByte(row["PathRevolutions"]);
-            s.PathTaperX = Convert.ToSByte(row["PathTaperX"]);
-            s.PathTaperY = Convert.ToSByte(row["PathTaperY"]);
-            s.PathTwist = Convert.ToSByte(row["PathTwist"]);
-            s.PathTwistBegin = Convert.ToSByte(row["PathTwistBegin"]);
-            // profile
-            s.ProfileBegin = Convert.ToUInt16(row["ProfileBegin"]);
-            s.ProfileEnd = Convert.ToUInt16(row["ProfileEnd"]);
-            s.ProfileCurve = Convert.ToByte(row["ProfileCurve"]);
-            s.ProfileHollow = Convert.ToUInt16(row["ProfileHollow"]);
-            s.State = Convert.ToByte(row["State"]);
-            s.LastAttachPoint = Convert.ToByte(row["LastAttachPoint"]);
+            PrimitiveBaseShape s = new()
+            {
+                Scale = new Vector3(
+                    Convert.ToSingle(row["ScaleX"]),
+                    Convert.ToSingle(row["ScaleY"]),
+                    Convert.ToSingle(row["ScaleZ"])
+                    ),
+                // paths
+                PCode = Convert.ToByte(row["PCode"]),
+                PathBegin = Convert.ToUInt16(row["PathBegin"]),
+                PathEnd = Convert.ToUInt16(row["PathEnd"]),
+                PathScaleX = Convert.ToByte(row["PathScaleX"]),
+                PathScaleY = Convert.ToByte(row["PathScaleY"]),
+                PathShearX = Convert.ToByte(row["PathShearX"]),
+                PathShearY = Convert.ToByte(row["PathShearY"]),
+                PathSkew = Convert.ToSByte(row["PathSkew"]),
+                PathCurve = Convert.ToByte(row["PathCurve"]),
+                PathRadiusOffset = Convert.ToSByte(row["PathRadiusOffset"]),
+                PathRevolutions = Convert.ToByte(row["PathRevolutions"]),
+                PathTaperX = Convert.ToSByte(row["PathTaperX"]),
+                PathTaperY = Convert.ToSByte(row["PathTaperY"]),
+                PathTwist = Convert.ToSByte(row["PathTwist"]),
+                PathTwistBegin = Convert.ToSByte(row["PathTwistBegin"]),
+                // profile
+                ProfileBegin = Convert.ToUInt16(row["ProfileBegin"]),
+                ProfileEnd = Convert.ToUInt16(row["ProfileEnd"]),
+                ProfileCurve = Convert.ToByte(row["ProfileCurve"]),
+                ProfileHollow = Convert.ToUInt16(row["ProfileHollow"]),
+                State = Convert.ToByte(row["State"]),
+                LastAttachPoint = Convert.ToByte(row["LastAttachPoint"]),
+                ExtraParams = (byte[])row["ExtraParams"]
+            };
 
             byte[] textureEntry = (byte[])row["Texture"];
             s.TextureEntry = textureEntry;
-
-            s.ExtraParams = (byte[])row["ExtraParams"];
 
             if (row["Media"] is not System.DBNull)
                 s.Media = PrimitiveBaseShape.MediaList.FromXml((string)row["Media"]);
@@ -2577,11 +2573,11 @@ namespace OpenSim.Data.SQLite
                 cols[i] = col.ColumnName;
             }
 
-            string sql = "insert into " + table + "(";
-            sql += String.Join(", ", cols);
+            string sql = "INSERT INTO " + table + "(";
+            sql += string.Join(", ", cols);
             // important, the first ':' needs to be here, the rest get added in the join
-            sql += ") values (:";
-            sql += String.Join(", :", cols);
+            sql += ") VALUES (:";
+            sql += string.Join(", :", cols);
             sql += ")";
 //            m_log.DebugFormat("[SQLITE]: Created insert command {0}", sql);
             SQLiteCommand cmd = new SQLiteCommand(sql);
@@ -2605,8 +2601,8 @@ namespace OpenSim.Data.SQLite
         /// <returns>the created command</returns>
         private static SQLiteCommand createUpdateCommand(string table, string pk, DataTable dt)
         {
-            string sql = "update " + table + " set ";
-            string subsql = String.Empty;
+            string sql = "UPDATE " + table + " SET ";
+            string subsql = string.Empty;
             foreach (DataColumn col in dt.Columns)
             {
                 if (subsql.Length > 0)
@@ -2614,10 +2610,10 @@ namespace OpenSim.Data.SQLite
                     // a map function would rock so much here
                     subsql += ", ";
                 }
-                subsql += col.ColumnName + "= :" + col.ColumnName;
+                subsql += "`" + col.ColumnName + "` = :" + col.ColumnName;
             }
             sql += subsql;
-            sql += " where " + pk;
+            sql += " WHERE " + pk;
             SQLiteCommand cmd = new SQLiteCommand(sql);
 
             // this provides the binding for all our parameters, so
@@ -2639,8 +2635,8 @@ namespace OpenSim.Data.SQLite
         /// <returns>the created command</returns>
         private static SQLiteCommand createUpdateCommand(string table, string pk1, string pk2, DataTable dt)
         {
-            string sql = "update " + table + " set ";
-            string subsql = String.Empty;
+            string sql = "UPDATE " + table + " SET ";
+            string subsql = string.Empty;
             foreach (DataColumn col in dt.Columns)
             {
                 if (subsql.Length > 0)
@@ -2648,11 +2644,11 @@ namespace OpenSim.Data.SQLite
                     // a map function would rock so much here
                     subsql += ", ";
                 }
-                subsql += col.ColumnName + "= :" + col.ColumnName;
+                subsql += "`" + col.ColumnName + "` = :" + col.ColumnName;
             }
             sql += subsql;
-            sql += " where " + pk1 + " and " + pk2;
-            SQLiteCommand cmd = new SQLiteCommand(sql);
+            sql += " WHERE " + pk1 + " AND " + pk2;
+            SQLiteCommand cmd = new(sql);
 
             // this provides the binding for all our parameters, so
             // much less code than it used to be
@@ -2736,7 +2732,7 @@ namespace OpenSim.Data.SQLite
             da.UpdateCommand = createUpdateCommand("prims", "UUID=:UUID", ds.Tables["prims"]);
             da.UpdateCommand.Connection = conn;
 
-            SQLiteCommand delete = new SQLiteCommand("delete from prims where UUID = :UUID");
+            SQLiteCommand delete = new("DELETE FROM `prims` WHERE `UUID` = :UUID");
             delete.Parameters.Add(createSQLiteParameter("UUID", typeof(String)));
             delete.Connection = conn;
             da.DeleteCommand = delete;
@@ -2752,10 +2748,10 @@ namespace OpenSim.Data.SQLite
             da.InsertCommand = createInsertCommand("primitems", ds.Tables["primitems"]);
             da.InsertCommand.Connection = conn;
 
-            da.UpdateCommand = createUpdateCommand("primitems", "itemID = :itemID", ds.Tables["primitems"]);
+            da.UpdateCommand = createUpdateCommand("primitems", "itemID=:itemID", ds.Tables["primitems"]);
             da.UpdateCommand.Connection = conn;
 
-            SQLiteCommand delete = new SQLiteCommand("delete from primitems where itemID = :itemID");
+            SQLiteCommand delete = new("DELETE FROM `primitems` WHERE `itemID` = :itemID");
             delete.Parameters.Add(createSQLiteParameter("itemID", typeof(String)));
             delete.Connection = conn;
             da.DeleteCommand = delete;
@@ -2785,7 +2781,7 @@ namespace OpenSim.Data.SQLite
             da.UpdateCommand = createUpdateCommand("land", "UUID=:UUID", ds.Tables["land"]);
             da.UpdateCommand.Connection = conn;
 
-            SQLiteCommand delete = new SQLiteCommand("delete from land where UUID=:UUID");
+            SQLiteCommand delete = new("DELETE FROM `land` WHERE `UUID` = :UUID");
             delete.Parameters.Add(createSQLiteParameter("UUID", typeof(String)));
             da.DeleteCommand = delete;
             da.DeleteCommand.Connection = conn;
@@ -2804,7 +2800,7 @@ namespace OpenSim.Data.SQLite
             da.UpdateCommand = createUpdateCommand("landaccesslist", "LandUUID=:landUUID", "AccessUUID=:AccessUUID", ds.Tables["landaccesslist"]);
             da.UpdateCommand.Connection = conn;
 
-            SQLiteCommand delete = new SQLiteCommand("delete from landaccesslist where LandUUID= :LandUUID and AccessUUID= :AccessUUID");
+            SQLiteCommand delete = new("DELETE FROM `landaccesslist` WHERE `LandUUID` = :LandUUID AND `AccessUUID` = :AccessUUID");
             delete.Parameters.Add(createSQLiteParameter("LandUUID", typeof(String)));
             delete.Parameters.Add(createSQLiteParameter("AccessUUID", typeof(String)));
             da.DeleteCommand = delete;
@@ -2839,7 +2835,7 @@ namespace OpenSim.Data.SQLite
             da.UpdateCommand = createUpdateCommand("regionenvironment", "region_id=:region_id", ds.Tables["regionenvironment"]);
             da.UpdateCommand.Connection = conn;
 
-            SQLiteCommand delete = new SQLiteCommand("delete from regionenvironment where region_id= :region_id");
+            SQLiteCommand delete = new("DELETE FROM `regionenvironment` WHERE `region_id` = :region_id");
             delete.Parameters.Add(createSQLiteParameter("region_id", typeof(String)));
             da.DeleteCommand = delete;
             da.DeleteCommand.Connection = conn;
@@ -2866,7 +2862,7 @@ namespace OpenSim.Data.SQLite
             da.UpdateCommand = createUpdateCommand("primshapes", "UUID=:UUID", ds.Tables["primshapes"]);
             da.UpdateCommand.Connection = conn;
 
-            SQLiteCommand delete = new SQLiteCommand("delete from primshapes where UUID = :UUID");
+            SQLiteCommand delete = new("DELETE FROM `primshapes` WHERE `UUID` = :UUID");
             delete.Parameters.Add(createSQLiteParameter("UUID", typeof(String)));
             delete.Connection = conn;
             da.DeleteCommand = delete;

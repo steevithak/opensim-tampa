@@ -75,11 +75,13 @@ namespace OpenSim.Data.SQLite
 
         public AuthenticationData Get(UUID principalID)
         {
-            AuthenticationData ret = new AuthenticationData();
-            ret.Data = new Dictionary<string, object>();
-            IDataReader result;
+            AuthenticationData ret = new()
+            {
+                Data = []
+            };
+            SQLiteDataReader result;
 
-            using (SQLiteCommand cmd = new SQLiteCommand("select * from `" + m_Realm + "` where UUID = :PrincipalID"))
+            using (SQLiteCommand cmd = new("SELECT * FROM `" + m_Realm + "` WHERE `UUID` = :PrincipalID"))
             {
                 cmd.Parameters.Add(new SQLiteParameter(":PrincipalID", principalID.ToString()));
 
@@ -137,9 +139,7 @@ namespace OpenSim.Data.SQLite
             {
                 if (Get(data.PrincipalID) != null)
                 {
-
-
-                    string update = "update `" + m_Realm + "` set ";
+                    string update = "UPDATE `" + m_Realm + "` SET ";
                     bool first = true;
                     foreach (string field in fields)
                     {
@@ -151,7 +151,7 @@ namespace OpenSim.Data.SQLite
                         first = false;
                     }
 
-                    update += " where UUID = :UUID";
+                    update += " WHERE `UUID` = :UUID";
                     cmd.Parameters.Add(new SQLiteParameter(":UUID", data.PrincipalID.ToString()));
 
                     cmd.CommandText = update;
@@ -172,9 +172,9 @@ namespace OpenSim.Data.SQLite
                 }
                 else
                 {
-                    string insert = "insert into `" + m_Realm + "` (`UUID`, `" +
-                            String.Join("`, `", fields) +
-                            "`) values (:UUID, :" + String.Join(", :", fields) + ")";
+                    string insert = "INSERT INTO `" + m_Realm + "` (`UUID`, `" +
+                            string.Join("`, `", fields) +
+                            "`) VALUES (:UUID, :" + string.Join(", :", fields) + ")";
 
                     cmd.Parameters.Add(new SQLiteParameter(":UUID", data.PrincipalID.ToString()));
                     foreach (string field in fields)
@@ -202,8 +202,11 @@ namespace OpenSim.Data.SQLite
 
         public bool SetDataItem(UUID principalID, string item, string value)
         {
-            using (SQLiteCommand cmd = new SQLiteCommand("update `" + m_Realm +
-                    "` set `" + item + "` = " + value + " where UUID = '" + principalID.ToString() + "'"))
+            if (!Regex.IsMatch(item, @"^\w+$") || !Regex.IsMatch(value, @"^\w+$"))
+                return false;
+
+            using (SQLiteCommand cmd = new("UPDATE `" + m_Realm + "` SET `" + item + "` = " + value + " " +
+                                           "WHERE `UUID` = '" + principalID.ToString() + "'"))
             {
                 if (ExecuteNonQuery(cmd, m_Connection) > 0)
                     return true;
@@ -217,9 +220,15 @@ namespace OpenSim.Data.SQLite
             if (System.Environment.TickCount - m_LastExpire > 30000)
                 DoExpire();
 
-            using (SQLiteCommand cmd = new SQLiteCommand("insert into tokens (UUID, token, validity) values ('" + principalID.ToString() +
-                "', '" + token + "', datetime('now', 'localtime', '+" + lifetime.ToString() + " minutes'))"))
+            using (SQLiteCommand cmd = new())
             {
+                cmd.CommandText = "INSERT INTO `tokens` (`UUID`, `token`, `validity`) VALUES " +
+                                  " ( :PrincipalID , :Token , datetime('now', 'localtime', '+' || :Lifetime || ' minutes'))";
+
+                cmd.Parameters.AddWithValue(":PrincipalID", principalID.ToString());
+                cmd.Parameters.AddWithValue(":Token", token);
+                cmd.Parameters.AddWithValue(":Lifetime", lifetime.ToString());
+
                 if (ExecuteNonQuery(cmd, m_Connection) > 0)
                     return true;
             }
@@ -232,9 +241,15 @@ namespace OpenSim.Data.SQLite
             if (System.Environment.TickCount - m_LastExpire > 30000)
                 DoExpire();
 
-            using (SQLiteCommand cmd = new SQLiteCommand("update tokens set validity = datetime('now', 'localtime', '+" + lifetime.ToString() +
-                " minutes') where UUID = '" + principalID.ToString() + "' and token = '" + token + "' and validity > datetime('now', 'localtime')"))
+            using (SQLiteCommand cmd = new())
             {
+                cmd.CommandText = "UPDATE `tokens` SET `validity` = datetime('now', 'localtime', '+' || :Lifetime || ' minutes') " + 
+                    "WHERE `UUID` = :PrincipalID AND `token` = :Token AND `validity` > datetime('now', 'localtime')";
+
+                cmd.Parameters.AddWithValue(":PrincipalID", principalID.ToString());
+                cmd.Parameters.AddWithValue(":Token", token);
+                cmd.Parameters.AddWithValue(":Lifetime", lifetime.ToString());
+
                 if (ExecuteNonQuery(cmd, m_Connection) > 0)
                     return true;
             }
@@ -244,7 +259,7 @@ namespace OpenSim.Data.SQLite
 
         private void DoExpire()
         {
-            using (SQLiteCommand cmd = new SQLiteCommand("delete from tokens where validity < datetime('now', 'localtime')"))
+            using (SQLiteCommand cmd = new("DELETE FROM `tokens` WHERE `validity` < datetime('now', 'localtime')"))
                 ExecuteNonQuery(cmd, m_Connection);
 
             m_LastExpire = System.Environment.TickCount;

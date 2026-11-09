@@ -101,7 +101,7 @@ namespace OpenSim.Data.SQLite
             }
         }
 
-        private void CheckColumnNames(IDataReader reader)
+        private void CheckColumnNames(SQLiteDataReader reader)
         {
             if (m_ColumnNames != null)
                 return;
@@ -111,15 +111,14 @@ namespace OpenSim.Data.SQLite
             DataTable schemaTable = reader.GetSchemaTable();
             foreach (DataRow row in schemaTable.Rows)
             {
-                if (row["ColumnName"] != null &&
-                        (!m_Fields.ContainsKey(row["ColumnName"].ToString())))
+                if (row["ColumnName"] != null && (!m_Fields.ContainsKey(row["ColumnName"].ToString())))
                     m_ColumnNames.Add(row["ColumnName"].ToString());
             }
         }
 
         public virtual T[] Get(string field, string key)
         {
-            return Get(new string[] { field }, new string[] { key });
+            return Get([field], [key]);
         }
 
         public virtual T[] Get(string[] fields, string[] keys)
@@ -137,10 +136,9 @@ namespace OpenSim.Data.SQLite
                     terms.Add("`" + fields[i] + "` = :" + fields[i]);
                 }
 
-                string where = String.Join(" and ", terms.ToArray());
+                string where = string.Join(" AND ", terms.ToArray());
 
-                string query = String.Format("select * from {0} where {1}",
-                        m_Realm, where);
+                string query = $"SELECT * FROM {m_Realm} WHERE {where}";
 
                 cmd.CommandText = query;
 
@@ -150,7 +148,7 @@ namespace OpenSim.Data.SQLite
 
         protected T[] DoQuery(SQLiteCommand cmd)
         {
-            IDataReader reader = ExecuteReader(cmd, m_Connection);
+            SQLiteDataReader reader = ExecuteReader(cmd, m_Connection);
             if (reader == null)
                 return new T[0];
 
@@ -211,8 +209,7 @@ namespace OpenSim.Data.SQLite
         {
             using (SQLiteCommand cmd = new())
             {
-                string query = String.Format("select * from {0} where {1}",
-                        m_Realm, where);
+                string query = $"SELECT * FROM {m_Realm} WHERE {where}";
 
                 cmd.CommandText = query;
 
@@ -247,7 +244,7 @@ namespace OpenSim.Data.SQLite
                     }
                 }
 
-                query = String.Format("replace into {0} (`", m_Realm) + String.Join("`,`", names.ToArray()) + "`) values (" + String.Join(",", values.ToArray()) + ")";
+                query = $"REPLACE INTO {m_Realm} (`" + string.Join("`,`", names.ToArray()) + "`) VALUES (" + string.Join(",", values.ToArray()) + ")";
 
                 cmd.CommandText = query;
 
@@ -260,7 +257,7 @@ namespace OpenSim.Data.SQLite
 
         public virtual bool Delete(string field, string key)
         {
-            return Delete(new string[] { field }, new string[] { key });
+            return Delete([field], [key]);
         }
 
         public virtual bool Delete(string[] fields, string[] keys)
@@ -278,9 +275,9 @@ namespace OpenSim.Data.SQLite
                     terms.Add("`" + fields[i] + "` = :" + fields[i]);
                 }
 
-                string where = String.Join(" and ", terms.ToArray());
+                string where = string.Join(" AND ", terms.ToArray());
 
-                string query = String.Format("delete from {0} where {1}", m_Realm, where);
+                string query = $"DELETE FROM {m_Realm} WHERE {where}";
 
                 cmd.CommandText = query;
 

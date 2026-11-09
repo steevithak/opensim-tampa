@@ -44,12 +44,17 @@ namespace OpenSim.Data.SQLite
     {
         private static readonly ILog m_log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
 
-        private const string SelectAssetSQL = "select * from assets where UUID=:UUID";
-        private const string SelectAssetMetadataSQL = "select Name, Description, Type, Temporary, asset_flags, UUID, CreatorID from assets limit :start, :count";
-        private const string DeleteAssetSQL = "delete from assets where UUID=:UUID";
-        private const string InsertAssetSQL = "insert into assets(UUID, Name, Description, Type, Local, Temporary, asset_flags, CreatorID, Data) values(:UUID, :Name, :Description, :Type, :Local, :Temporary, :Flags, :CreatorID, :Data)";
-        private const string UpdateAssetSQL = "update assets set Name=:Name, Description=:Description, Type=:Type, Local=:Local, Temporary=:Temporary, asset_flags=:Flags, CreatorID=:CreatorID, Data=:Data where UUID=:UUID";
-        private const string assetSelect = "select * from assets";
+        private const string SelectAssetSQL = "SELECT * FROM `assets` WHERE `UUID` = :UUID";
+        private const string SelectAssetMetadataSQL = "SELECT `Name`, `Description`, `Type`, `Temporary`, `asset_flags`, `UUID`, " +
+                                                      "`CreatorID` FROM `assets` LIMIT :start, :count";
+        private const string DeleteAssetSQL = "DELETE FROM `assets` WHERE `UUID` = :UUID";
+        private const string InsertAssetSQL = "INSERT INTO `assets` (`UUID`, `Name`, `Description`, `Type`, `Local`, `Temporary`, " +
+                                              "`asset_flags`, `CreatorID`, `Data`) VALUES (:UUID, :Name, :Description, :Type, :Local, " +
+                                              ":Temporary, :Flags, :CreatorID, :Data)";
+        private const string UpdateAssetSQL = "UPDATE `assets` SET `Name` = :Name, `Description` = :Description, `Type` = :Type, `Local` = :Local, " +
+                                              "`Temporary` = :Temporary, `asset_flags` = :Flags, `CreatorID` = :CreatorID, `Data` = :Data " +
+                                              "WHERE `UUID` = :UUID";
+        private const string assetSelect = "SELECT * FROM `assets`";
 
         private SQLiteConnection m_conn;
 
@@ -104,7 +109,7 @@ namespace OpenSim.Data.SQLite
                 using (SQLiteCommand cmd = new(SelectAssetSQL, m_conn))
                 {
                     cmd.Parameters.Add(new SQLiteParameter(":UUID", uuid.ToString()));
-                    using (IDataReader reader = cmd.ExecuteReader())
+                    using (SQLiteDataReader reader = cmd.ExecuteReader())
                     {
                         if (reader.Read())
                         {
@@ -222,13 +227,13 @@ namespace OpenSim.Data.SQLite
             HashSet<UUID> exist = [];
 
             string ids = "'" + string.Join("','", uuids) + "'";
-            string sql = string.Format("select UUID from assets where UUID in ({0})", ids);
+            string query = $"SELECT `UUID` FROM `assets` WHERE `UUID` in ({ids})";
 
             lock (this)
             {
-                using (SQLiteCommand cmd = new SQLiteCommand(sql, m_conn))
+                using (SQLiteCommand cmd = new(query, m_conn))
                 {
-                    using (IDataReader reader = cmd.ExecuteReader())
+                    using (SQLiteDataReader reader = cmd.ExecuteReader())
                     {
                         while (reader.Read())
                         {
@@ -250,40 +255,37 @@ namespace OpenSim.Data.SQLite
         /// </summary>
         /// <param name="row"></param>
         /// <returns></returns>
-        private static AssetBase buildAsset(IDataReader row)
+        private static AssetBase buildAsset(SQLiteDataReader row)
         {
             // TODO: this doesn't work yet because something more
             // interesting has to be done to actually get these values
             // back out.  Not enough time to figure it out yet.
-            AssetBase asset = new AssetBase(
-                new UUID((String)row["UUID"]),
-                (String)row["Name"],
-                Convert.ToSByte(row["Type"]),
-                (String)row["CreatorID"]
-            );
-
-            asset.Description = (String) row["Description"];
-            asset.Local = Convert.ToBoolean(row["Local"]);
-            asset.Temporary = Convert.ToBoolean(row["Temporary"]);
-            asset.Flags = (AssetFlags)Convert.ToInt32(row["asset_flags"]);
-            asset.Data = (byte[])row["Data"];
+            AssetBase asset = new(new UUID((string)row["UUID"]), (string)row["Name"], Convert.ToSByte(row["Type"]), (String)row["CreatorID"]            )
+            {
+                Description = (string)row["Description"],
+                Local = Convert.ToBoolean(row["Local"]),
+                Temporary = Convert.ToBoolean(row["Temporary"]),
+                Flags = (AssetFlags)Convert.ToInt32(row["asset_flags"]),
+                Data = (byte[])row["Data"]
+            };
             return asset;
         }
 
-        private static AssetMetadata buildAssetMetadata(IDataReader row)
+        private static AssetMetadata buildAssetMetadata(SQLiteDataReader row)
         {
-            AssetMetadata metadata = new AssetMetadata();
+            AssetMetadata metadata = new()
+            {
+                FullID = new UUID((string)row["UUID"]),
+                Name = (string)row["Name"],
+                Description = (string)row["Description"],
+                Type = Convert.ToSByte(row["Type"]),
+                Temporary = Convert.ToBoolean(row["Temporary"]), // Not sure if this is correct.
+                Flags = (AssetFlags)Convert.ToInt32(row["asset_flags"]),
+                CreatorID = row["CreatorID"].ToString(),
 
-            metadata.FullID = new UUID((string) row["UUID"]);
-            metadata.Name = (string) row["Name"];
-            metadata.Description = (string) row["Description"];
-            metadata.Type = Convert.ToSByte(row["Type"]);
-            metadata.Temporary = Convert.ToBoolean(row["Temporary"]); // Not sure if this is correct.
-            metadata.Flags = (AssetFlags)Convert.ToInt32(row["asset_flags"]);
-            metadata.CreatorID = row["CreatorID"].ToString();
-
-            // Current SHA1s are not stored/computed.
-            metadata.SHA1 = Array.Empty<byte>();
+                // Current SHA1s are not stored/computed.
+                SHA1 = Array.Empty<byte>()
+            };
 
             return metadata;
         }
@@ -307,7 +309,7 @@ namespace OpenSim.Data.SQLite
                     cmd.Parameters.Add(new SQLiteParameter(":start", start));
                     cmd.Parameters.Add(new SQLiteParameter(":count", count));
 
-                    using (IDataReader reader = cmd.ExecuteReader())
+                    using (SQLiteDataReader reader = cmd.ExecuteReader())
                     {
                         while (reader.Read())
                         {

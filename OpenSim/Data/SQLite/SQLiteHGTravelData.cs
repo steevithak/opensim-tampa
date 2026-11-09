@@ -71,12 +71,10 @@ namespace OpenSim.Data.SQLite
         {
             using (SQLiteCommand cmd = new())
             {
-                cmd.CommandText = String.Format("delete from {0} where TMStamp < datetime('now', '-2 day') ", m_Realm);
+                cmd.CommandText = $"DELETE FROM {m_Realm} WHERE `TMStamp` < datetime('now', '-2 day') ";
 
-                DoQuery(cmd);
+                cmd.ExecuteNonQuery();
             }
-
         }
-
     }
 }

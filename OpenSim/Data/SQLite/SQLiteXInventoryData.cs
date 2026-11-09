@@ -189,7 +189,7 @@ namespace OpenSim.Data.SQLite
 
             using (SQLiteCommand cmd = new())
             {
-                cmd.CommandText = String.Format("update {0} set parentFolderID = :ParentFolderID where inventoryID = :InventoryID", m_Realm);
+                cmd.CommandText = $"UPDATE `inventoryitems` SET `parentFolderID` = :ParentFolderID WHERE `inventoryID` = :InventoryID";
                 cmd.Parameters.Add(new SQLiteParameter(":ParentFolderID", newParent));
                 cmd.Parameters.Add(new SQLiteParameter(":InventoryID", id));
 
@@ -207,7 +207,7 @@ namespace OpenSim.Data.SQLite
         {
             using (SQLiteCommand cmd  = new())
             {
-                cmd.CommandText = String.Format("select * from inventoryitems where avatarId = :uuid and assetType = :type and flags = 1", m_Realm);
+                cmd.CommandText = "SELECT * FROM `inventoryitems` WHERE `avatarId` = :uuid AND `assetType` = :type AND `flags` = 1";
 
                 cmd.Parameters.Add(new SQLiteParameter(":uuid", principalID.ToString()));
                 cmd.Parameters.Add(new SQLiteParameter(":type", (int)AssetType.Gesture));
@@ -218,11 +218,11 @@ namespace OpenSim.Data.SQLite
 
         public int GetAssetPermissions(UUID principalID, UUID assetID)
         {
-            IDataReader reader;
+            SQLiteDataReader reader;
 
             using (SQLiteCommand cmd = new())
             {
-                cmd.CommandText = String.Format("select inventoryCurrentPermissions from inventoryitems where avatarID = :PrincipalID and assetID = :AssetID", m_Realm);
+                cmd.CommandText = "SELECT `inventoryCurrentPermissions` FROM `inventoryitems` WHERE `avatarID` = :PrincipalID AND `assetID` = :AssetID";
                 cmd.Parameters.Add(new SQLiteParameter(":PrincipalID", principalID.ToString()));
                 cmd.Parameters.Add(new SQLiteParameter(":AssetID", assetID.ToString()));
 
@@ -271,7 +271,7 @@ namespace OpenSim.Data.SQLite
 
             using (SQLiteCommand cmd = new())
             {
-                cmd.CommandText = String.Format("update {0} set parentFolderID = :ParentFolderID where folderID = :FolderID", m_Realm);
+                cmd.CommandText = $"UPDATE `inventoryfolders` SET `parentFolderID` = :ParentFolderID WHERE `folderID` = :FolderID";
                 cmd.Parameters.Add(new SQLiteParameter(":ParentFolderID", newParentFolderID));
                 cmd.Parameters.Add(new SQLiteParameter(":FolderID", id));
 
@@ -303,7 +303,7 @@ namespace OpenSim.Data.SQLite
 
             using (SQLiteCommand cmd = new())
             {
-                cmd.CommandText = "update inventoryfolders set version=version+1 where folderID = :folderID";
+                cmd.CommandText = "UPDATE `inventoryfolders` SET `version` = version + 1 WHERE `folderID` = :folderID";
                 cmd.Parameters.Add(new SQLiteParameter(":folderID", folderID));
 
                 if(ExecuteNonQuery(cmd, m_Connection) == 0)

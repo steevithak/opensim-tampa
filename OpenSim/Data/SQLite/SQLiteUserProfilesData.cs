@@ -87,14 +87,14 @@ namespace OpenSim.Data.SQLite
         #region IProfilesData implementation
         public OSDArray GetClassifiedRecords(UUID creatorId)
         {
-            OSDArray data = new OSDArray();
-            string query = "SELECT classifieduuid, name FROM classifieds WHERE creatoruuid = :Id";
-            IDataReader reader = null;
+            OSDArray data = [];
+            string query = "SELECT `classifieduuid`, `name` FROM `classifieds` WHERE `creatoruuid` = :Id";
+            SQLiteDataReader reader = null;
 
             using (SQLiteCommand cmd = (SQLiteCommand)m_connection.CreateCommand())
             {
                 cmd.CommandText = query;
-                cmd.Parameters.AddWithValue(":Id", creatorId);
+                cmd.Parameters.AddWithValue(":Id", creatorId.ToString());
                 reader = cmd.ExecuteReader();
             }
 
@@ -123,40 +123,13 @@ namespace OpenSim.Data.SQLite
         }
         public bool UpdateClassifiedRecord(UserClassifiedAdd ad, ref string result)
         {
-            string query = string.Empty;
-
-            query += "INSERT OR REPLACE INTO classifieds (";
-            query += "`classifieduuid`,";
-            query += "`creatoruuid`,";
-            query += "`creationdate`,";
-            query += "`expirationdate`,";
-            query += "`category`,";
-            query += "`name`,";
-            query += "`description`,";
-            query += "`parceluuid`,";
-            query += "`parentestate`,";
-            query += "`snapshotuuid`,";
-            query += "`simname`,";
-            query += "`posglobal`,";
-            query += "`parcelname`,";
-            query += "`classifiedflags`,";
-            query += "`priceforlisting`) ";
-            query += "VALUES (";
-            query += ":ClassifiedId,";
-            query += ":CreatorId,";
-            query += ":CreatedDate,";
-            query += ":ExpirationDate,";
-            query += ":Category,";
-            query += ":Name,";
-            query += ":Description,";
-            query += ":ParcelId,";
-            query += ":ParentEstate,";
-            query += ":SnapshotId,";
-            query += ":SimName,";
-            query += ":GlobalPos,";
-            query += ":ParcelName,";
-            query += ":Flags,";
-            query += ":ListingPrice ) ";
+            string query = "INSERT OR REPLACE INTO `classifieds` (" +
+                           "`classifieduuid`, `creatoruuid`, `creationdate`, `expirationdate`, `category`, `name`, " +
+                           "`description`, `parceluuid`, `parentestate`, `snapshotuuid`, `simname`, `posglobal`," +
+                           "`parcelname`, `classifiedflags`, `priceforlisting`) " +
+                           "VALUES (" +
+                           ":ClassifiedId, :CreatorId, :CreatedDate, :ExpirationDate, :Category, :Name, :Description," +
+                           ":ParcelId, :ParentEstate, :SnapshotId, :SimName, :GlobalPos, :ParcelName, :Flags, :ListingPrice )";
 
             if(string.IsNullOrEmpty(ad.ParcelName))
                 ad.ParcelName = "Unknown";
@@ -218,10 +191,7 @@ namespace OpenSim.Data.SQLite
         }
         public bool DeleteClassifiedRecord(UUID recordId)
         {
-            string query = string.Empty;
-
-            query += "DELETE FROM classifieds WHERE ";
-            query += "classifieduuid = :ClasifiedId";
+            string query = "DELETE FROM `classifieds` WHERE `classifieduuid` = :ClassifiedId";
 
             try
             {
@@ -243,11 +213,8 @@ namespace OpenSim.Data.SQLite
 
         public bool GetClassifiedInfo(ref UserClassifiedAdd ad, ref string result)
         {
-            IDataReader reader = null;
-            string query = string.Empty;
-
-            query += "SELECT * FROM classifieds WHERE ";
-            query += "classifieduuid = :AdId";
+            SQLiteDataReader reader = null;
+            string query = "SELECT * FROM `classifieds` WHERE `classifieduuid` = :AdId";
 
             try
             {
@@ -287,12 +254,9 @@ namespace OpenSim.Data.SQLite
 
         public OSDArray GetAvatarPicks(UUID avatarId)
         {
-            IDataReader reader = null;
-            string query = string.Empty;
-
-            query += "SELECT `pickuuid`,`name` FROM userpicks WHERE ";
-            query += "creatoruuid = :Id";
-            OSDArray data = new OSDArray();
+            SQLiteDataReader reader = null;
+            string query = "SELECT `pickuuid`,`name` FROM `userpicks` WHERE `creatoruuid` = :Id";
+            OSDArray data = [];
 
             try
             {
@@ -323,13 +287,10 @@ namespace OpenSim.Data.SQLite
         }
         public UserProfilePick GetPickInfo(UUID avatarId, UUID pickId)
         {
-            IDataReader reader = null;
-            string query = string.Empty;
-            UserProfilePick pick = new UserProfilePick();
+            SQLiteDataReader reader = null;
+            UserProfilePick pick = new();
 
-            query += "SELECT * FROM userpicks WHERE ";
-            query += "creatoruuid = :CreatorId AND ";
-            query += "pickuuid =  :PickId";
+            string query = "SELECT * FROM `userpicks` WHERE `creatoruuid` = :CreatorId AND `pickuuid` = :PickId";
 
             try
             {
@@ -376,38 +337,12 @@ namespace OpenSim.Data.SQLite
 
         public bool UpdatePicksRecord(UserProfilePick pick)
         {
-            string query = string.Empty;
-
-            query += "INSERT OR REPLACE INTO userpicks (";
-            query += "pickuuid, ";
-            query += "creatoruuid, ";
-            query += "toppick, ";
-            query += "parceluuid, ";
-            query += "name, ";
-            query += "description, ";
-            query += "snapshotuuid, ";
-            query += "user, ";
-            query += "originalname, ";
-            query += "simname, ";
-            query += "posglobal, ";
-            query += "gatekeeper, ";
-            query += "sortorder, ";
-            query += "enabled ) ";
-            query += "VALUES (";
-            query += ":PickId,";
-            query += ":CreatorId,";
-            query += ":TopPick,";
-            query += ":ParcelId,";
-            query += ":Name,";
-            query += ":Desc,";
-            query += ":SnapshotId,";
-            query += ":User,";
-            query += ":Original,";
-            query += ":SimName,";
-            query += ":GlobalPos,";
-            query += ":Gatekeeper,";
-            query += ":SortOrder,";
-            query += ":Enabled) ";
+            string query = "INSERT OR REPLACE INTO `userpicks` (" +
+                           "`pickuuid`, `creatoruuid`, `toppick`, `parceluuid`, `name`, `description`, `snapshotuuid`, `user`, " +
+                           "`originalname`, `simname`, `posglobal`, `sortorder`, `enabled`, `gatekeeper` ) " +
+                           "VALUES (" +
+                           ":PickId, :CreatorId, :TopPick, :ParcelId, :Name, :Desc, :SnapshotId, :User, " +
+                           ":Original, :SimName, :GlobalPos, :SortOrder, :Enabled, :Gatekeeper) ";
 
             try
             {
@@ -447,10 +382,7 @@ namespace OpenSim.Data.SQLite
 
         public bool DeletePicksRecord(UUID pickId)
         {
-            string query = string.Empty;
-
-            query += "DELETE FROM userpicks WHERE ";
-            query += "pickuuid = :PickId";
+            string query = "DELETE FROM `userpicks` WHERE `pickuuid` = :PickId";
 
             try
             {
@@ -471,13 +403,8 @@ namespace OpenSim.Data.SQLite
 
         public bool GetAvatarNotes(ref UserProfileNotes notes)
         {
-            IDataReader reader = null;
-            string query = string.Empty;
-
-            query += "SELECT `notes` FROM usernotes WHERE ";
-            query += "useruuid = :Id AND ";
-            query += "targetuuid = :TargetId";
-            OSDArray data = new OSDArray();
+            SQLiteDataReader reader = null;
+            string query = "SELECT `notes` FROM `usernotes` WHERE `useruuid` = :Id AND `targetuuid` = :TargetId";
 
             try
             {
@@ -505,23 +432,18 @@ namespace OpenSim.Data.SQLite
 
         public bool UpdateAvatarNotes(ref UserProfileNotes note, ref string result)
         {
-            string query = string.Empty;
+            string query;
             bool remove;
 
             if(string.IsNullOrEmpty(note.Notes))
             {
                 remove = true;
-                query += "DELETE FROM usernotes WHERE ";
-                query += "useruuid=:UserId AND ";
-                query += "targetuuid=:TargetId";
+                query = "DELETE FROM `usernotes` WHERE `useruuid` = :UserId AND `targetuuid` = :TargetId";
             }
             else
             {
                 remove = false;
-                query += "INSERT OR REPLACE INTO usernotes VALUES ( ";
-                query += ":UserId,";
-                query += ":TargetId,";
-                query += ":Notes )";
+                query = "INSERT OR REPLACE INTO `usernotes` (`useruuid`, `targetuuid`, `notes`) VALUES (:UserId, :TargetId, :Notes )";
             }
 
             try
@@ -532,6 +454,7 @@ namespace OpenSim.Data.SQLite
 
                     if(!remove)
                         cmd.Parameters.AddWithValue(":Notes", note.Notes);
+
                     cmd.Parameters.AddWithValue(":TargetId", note.TargetId.ToString ());
                     cmd.Parameters.AddWithValue(":UserId", note.UserId.ToString());
 
@@ -548,125 +471,94 @@ namespace OpenSim.Data.SQLite
 
         public bool GetAvatarProperties(ref UserProfileProperties props, ref string result)
         {
-            IDataReader reader = null;
-            string query = string.Empty;
+            SQLiteDataReader reader = null;
+            string query = "SELECT * FROM `userprofile` WHERE `useruuid` = :Id";
 
-            query += "SELECT * FROM userprofile WHERE ";
-            query += "useruuid = :Id";
+            using (SQLiteCommand cmd = (SQLiteCommand)m_connection.CreateCommand())
+            {
+                cmd.CommandText = query;
+                cmd.Parameters.AddWithValue(":Id", props.UserId.ToString());
 
-                using (SQLiteCommand cmd = (SQLiteCommand)m_connection.CreateCommand())
+
+                try
                 {
-                    cmd.CommandText = query;
-                    cmd.Parameters.AddWithValue(":Id", props.UserId.ToString());
-
-
-                    try
-                    {
-                        reader = cmd.ExecuteReader();
-                    }
-                    catch(Exception e)
-                    {
-                        m_log.ErrorFormat("[PROFILES_DATA]" +
-                                          ": GetAvatarProperties exception {0}", e.Message);
-                        result = e.Message;
-                        return false;
-                    }
-                        if(reader != null && reader.Read())
-                        {
-                            props.WebUrl = (string)reader["profileURL"];
-                            UUID.TryParse((string)reader["profileImage"], out props.ImageId);
-                            props.AboutText = (string)reader["profileAboutText"];
-                            UUID.TryParse((string)reader["profileFirstImage"], out props.FirstLifeImageId);
-                            props.FirstLifeText = (string)reader["profileFirstText"];
-                            UUID.TryParse((string)reader["profilePartner"], out props.PartnerId);
-                            props.WantToMask = (int)reader["profileWantToMask"];
-                            props.WantToText = (string)reader["profileWantToText"];
-                            props.SkillsMask = (int)reader["profileSkillsMask"];
-                            props.SkillsText = (string)reader["profileSkillsText"];
-                            props.Language = (string)reader["profileLanguages"];
-                        }
-                        else
-                        {
-                            props.WebUrl = string.Empty;
-                            props.ImageId = UUID.Zero;
-                            props.AboutText = string.Empty;
-                            props.FirstLifeImageId = UUID.Zero;
-                            props.FirstLifeText = string.Empty;
-                            props.PartnerId = UUID.Zero;
-                            props.WantToMask = 0;
-                            props.WantToText = string.Empty;
-                            props.SkillsMask = 0;
-                            props.SkillsText = string.Empty;
-                            props.Language = string.Empty;
-                            props.PublishProfile = false;
-                            props.PublishMature = false;
-
-                            query = "INSERT INTO userprofile (";
-                            query += "useruuid, ";
-                            query += "profilePartner, ";
-                            query += "profileAllowPublish, ";
-                            query += "profileMaturePublish, ";
-                            query += "profileURL, ";
-                            query += "profileWantToMask, ";
-                            query += "profileWantToText, ";
-                            query += "profileSkillsMask, ";
-                            query += "profileSkillsText, ";
-                            query += "profileLanguages, ";
-                            query += "profileImage, ";
-                            query += "profileAboutText, ";
-                            query += "profileFirstImage, ";
-                            query += "profileFirstText) VALUES (";
-                            query += ":userId, ";
-                            query += ":profilePartner, ";
-                            query += ":profileAllowPublish, ";
-                            query += ":profileMaturePublish, ";
-                            query += ":profileURL, ";
-                            query += ":profileWantToMask, ";
-                            query += ":profileWantToText, ";
-                            query += ":profileSkillsMask, ";
-                            query += ":profileSkillsText, ";
-                            query += ":profileLanguages, ";
-                            query += ":profileImage, ";
-                            query += ":profileAboutText, ";
-                            query += ":profileFirstImage, ";
-                            query += ":profileFirstText)";
-
-                            using (SQLiteCommand put = (SQLiteCommand)m_connection.CreateCommand())
-                            {
-                                put.CommandText = query;
-                                put.Parameters.AddWithValue(":userId", props.UserId.ToString());
-                                put.Parameters.AddWithValue(":profilePartner", props.PartnerId.ToString());
-                                put.Parameters.AddWithValue(":profileAllowPublish", props.PublishProfile);
-                                put.Parameters.AddWithValue(":profileMaturePublish", props.PublishMature);
-                                put.Parameters.AddWithValue(":profileURL", props.WebUrl);
-                                put.Parameters.AddWithValue(":profileWantToMask", props.WantToMask);
-                                put.Parameters.AddWithValue(":profileWantToText", props.WantToText);
-                                put.Parameters.AddWithValue(":profileSkillsMask", props.SkillsMask);
-                                put.Parameters.AddWithValue(":profileSkillsText", props.SkillsText);
-                                put.Parameters.AddWithValue(":profileLanguages", props.Language);
-                                put.Parameters.AddWithValue(":profileImage", props.ImageId.ToString());
-                                put.Parameters.AddWithValue(":profileAboutText", props.AboutText);
-                                put.Parameters.AddWithValue(":profileFirstImage", props.FirstLifeImageId.ToString());
-                                put.Parameters.AddWithValue(":profileFirstText", props.FirstLifeText);
-
-                                put.ExecuteNonQuery();
-                            }
-                        }
+                    reader = cmd.ExecuteReader();
                 }
+                catch(Exception e)
+                {
+                    m_log.ErrorFormat("[PROFILES_DATA]: GetAvatarProperties exception {0}", e.Message);
+                    result = e.Message;
+                    return false;
+                }
+                    if(reader != null && reader.Read())
+                    {
+                        props.WebUrl = (string)reader["profileURL"];
+                        UUID.TryParse((string)reader["profileImage"], out props.ImageId);
+                        props.AboutText = (string)reader["profileAboutText"];
+                        UUID.TryParse((string)reader["profileFirstImage"], out props.FirstLifeImageId);
+                        props.FirstLifeText = (string)reader["profileFirstText"];
+                        UUID.TryParse((string)reader["profilePartner"], out props.PartnerId);
+                        props.WantToMask = (int)reader["profileWantToMask"];
+                        props.WantToText = (string)reader["profileWantToText"];
+                        props.SkillsMask = (int)reader["profileSkillsMask"];
+                        props.SkillsText = (string)reader["profileSkillsText"];
+                        props.Language = (string)reader["profileLanguages"];
+                    }
+                    else
+                    {
+                        props.WebUrl = string.Empty;
+                        props.ImageId = UUID.Zero;
+                        props.AboutText = string.Empty;
+                        props.FirstLifeImageId = UUID.Zero;
+                        props.FirstLifeText = string.Empty;
+                        props.PartnerId = UUID.Zero;
+                        props.WantToMask = 0;
+                        props.WantToText = string.Empty;
+                        props.SkillsMask = 0;
+                        props.SkillsText = string.Empty;
+                        props.Language = string.Empty;
+                        props.PublishProfile = false;
+                        props.PublishMature = false;
+
+                        query = "INSERT INTO `userprofile` (" +
+                                "`useruuid`, `profilePartner`, `profileAllowPublish`, `profileMaturePublish`, `profileURL`, " +
+                                "`profileWantToMask`, `profileWantToText`, `profileSkillsMask`, `profileSkillsText`, " +
+                                "`profileLanguages`, `profileImage`, `profileAboutText`, `profileFirstImage`, `profileFirstText`) " +
+                                "VALUES (" +
+                                ":userId, :profilePartner, :profileAllowPublish, :profileMaturePublish, :profileURL, " +
+                                ":profileWantToMask, :profileWantToText, :profileSkillsMask, :profileSkillsText, " +
+                                ":profileLanguages, :profileImage, :profileAboutText, :profileFirstImage, :profileFirstText)";
+
+                        using (SQLiteCommand put = (SQLiteCommand)m_connection.CreateCommand())
+                        {
+                            put.CommandText = query;
+                            put.Parameters.AddWithValue(":userId", props.UserId.ToString());
+                            put.Parameters.AddWithValue(":profilePartner", props.PartnerId.ToString());
+                            put.Parameters.AddWithValue(":profileAllowPublish", props.PublishProfile);
+                            put.Parameters.AddWithValue(":profileMaturePublish", props.PublishMature);
+                            put.Parameters.AddWithValue(":profileURL", props.WebUrl);
+                            put.Parameters.AddWithValue(":profileWantToMask", props.WantToMask);
+                            put.Parameters.AddWithValue(":profileWantToText", props.WantToText);
+                            put.Parameters.AddWithValue(":profileSkillsMask", props.SkillsMask);
+                            put.Parameters.AddWithValue(":profileSkillsText", props.SkillsText);
+                            put.Parameters.AddWithValue(":profileLanguages", props.Language);
+                            put.Parameters.AddWithValue(":profileImage", props.ImageId.ToString());
+                            put.Parameters.AddWithValue(":profileAboutText", props.AboutText);
+                            put.Parameters.AddWithValue(":profileFirstImage", props.FirstLifeImageId.ToString());
+                            put.Parameters.AddWithValue(":profileFirstText", props.FirstLifeText);
+
+                            put.ExecuteNonQuery();
+                        }
+                    }
+            }
             return true;
         }
 
         public bool UpdateAvatarProperties(ref UserProfileProperties props, ref string result)
         {
-            string query = string.Empty;
-
-            query += "UPDATE userprofile SET ";
-            query += "profileURL=:profileURL, ";
-            query += "profileImage=:image, ";
-            query += "profileAboutText=:abouttext,";
-            query += "profileFirstImage=:firstlifeimage,";
-            query += "profileFirstText=:firstlifetext ";
-            query += "WHERE useruuid=:uuid";
+            string query = "UPDATE `userprofile` SET `profileURL` = :profileURL, `profileImage` = :image, `profileAboutText` = :abouttext, " +
+                           "`profileFirstImage` = :firstlifeimage, `profileFirstText` = :firstlifetext " +
+                           "WHERE `useruuid` = :uuid";
 
             try
             {
@@ -694,15 +586,9 @@ namespace OpenSim.Data.SQLite
 
         public bool UpdateAvatarInterests(UserProfileProperties up, ref string result)
         {
-            string query = string.Empty;
-
-            query += "UPDATE userprofile SET ";
-            query += "profileWantToMask=:WantMask, ";
-            query += "profileWantToText=:WantText,";
-            query += "profileSkillsMask=:SkillsMask,";
-            query += "profileSkillsText=:SkillsText, ";
-            query += "profileLanguages=:Languages ";
-            query += "WHERE useruuid=:uuid";
+            string query = "UPDATE `userprofile` SET `profileWantToMask` = :WantMask, `profileWantToText` = :WantText, " +
+                           "`profileSkillsMask` = :SkillsMask, `profileSkillsText` = :SkillsText, `profileLanguages` = :Languages " +
+                           "WHERE `useruuid` = :uuid";
 
             try
             {
@@ -731,22 +617,17 @@ namespace OpenSim.Data.SQLite
 
         public bool UpdateUserPreferences(ref UserPreferences pref, ref string result)
         {
-            string query = string.Empty;
-
-            query += "UPDATE usersettings SET ";
-            query += "imviaemail=:ImViaEmail, ";
-            query += "visible=:Visible, ";
-            query += "email=:EMail ";
-            query += "WHERE useruuid=:uuid";
+            string query = "UPDATE `usersettings` SET `imviaemail` = :ImViaEmail, `visible` = :Visible, `email` = :EMail " +
+                           "WHERE `useruuid` = :uuid";
 
             try
             {
                 using (SQLiteCommand cmd = (SQLiteCommand)m_connection.CreateCommand())
                 {
                     cmd.CommandText = query;
-                    cmd.Parameters.AddWithValue(":ImViaEmail", pref.IMViaEmail);
-                    cmd.Parameters.AddWithValue(":Visible", pref.Visible);
-                    cmd.Parameters.AddWithValue(":EMail", pref.EMail);
+                    cmd.Parameters.AddWithValue(":ImViaEmail", pref.IMViaEmail.ToString().ToLower());
+                    cmd.Parameters.AddWithValue(":Visible", pref.Visible.ToString().ToLower());
+                    cmd.Parameters.AddWithValue(":EMail", pref.EMail.ToString().ToLower());
                     cmd.Parameters.AddWithValue(":uuid", pref.UserId.ToString());
 
                     cmd.ExecuteNonQuery();
@@ -763,21 +644,15 @@ namespace OpenSim.Data.SQLite
 
         public bool GetUserPreferences(ref UserPreferences pref, ref string result)
         {
-            IDataReader reader = null;
-            string query = string.Empty;
-
-            query += "SELECT imviaemail,visible,email FROM ";
-            query += "usersettings WHERE ";
-            query += "useruuid = :Id";
-
-            OSDArray data = new OSDArray();
+            SQLiteDataReader reader = null;
+            string query = "SELECT `imviaemail`, `visible`, `email` FROM `usersettings` WHERE `useruuid` = :Id";
 
             try
             {
                 using (SQLiteCommand cmd = (SQLiteCommand)m_connection.CreateCommand())
                 {
                     cmd.CommandText = query;
-                    cmd.Parameters.AddWithValue("?Id", pref.UserId.ToString());
+                    cmd.Parameters.AddWithValue(":Id", pref.UserId.ToString());
 
                     using (reader = cmd.ExecuteReader(CommandBehavior.SingleRow))
                     {
@@ -789,8 +664,7 @@ namespace OpenSim.Data.SQLite
                          }
                          else
                          {
-                            query = "INSERT INTO usersettings VALUES ";
-                            query += "(:Id,'false','false', :Email)";
+                            query = "INSERT INTO usersettings VALUES (:Id,'false','false', :Email)";
 
                             using (SQLiteCommand put = (SQLiteCommand)m_connection.CreateCommand())
                             {
@@ -814,19 +688,15 @@ namespace OpenSim.Data.SQLite
 
         public bool GetUserAppData(ref UserAppData props, ref string result)
         {
-            IDataReader reader = null;
-            string query = string.Empty;
-
-            query += "SELECT * FROM `userdata` WHERE ";
-            query += "UserId = :Id AND ";
-            query += "TagId = :TagId";
+            SQLiteDataReader reader = null;
+            string query = "SELECT * FROM `userdata` WHERE `UserId` = :UserId AND `TagId` = :TagId";
 
             try
             {
                 using (SQLiteCommand cmd = (SQLiteCommand)m_connection.CreateCommand())
                 {
                     cmd.CommandText = query;
-                    cmd.Parameters.AddWithValue(":Id", props.UserId.ToString());
+                    cmd.Parameters.AddWithValue(":UserId", props.UserId.ToString());
                     cmd.Parameters.AddWithValue (":TagId", props.TagId.ToString());
 
                     using (reader = cmd.ExecuteReader(CommandBehavior.SingleRow))
@@ -838,15 +708,11 @@ namespace OpenSim.Data.SQLite
                         }
                         else
                         {
-                            query += "INSERT INTO userdata VALUES ( ";
-                            query += ":UserId,";
-                            query += ":TagId,";
-                            query += ":DataKey,";
-                            query += ":DataVal) ";
+                            query = "INSERT INTO `userdata` (`UserId`, `TagId`, `DataKey`, `DataVal`) VALUES ( :UserId, :TagId, :DataKey, :DataVal )";
 
                             using (SQLiteCommand put = (SQLiteCommand)m_connection.CreateCommand())
                             {
-                                cmd.CommandText = query;
+                                put.CommandText = query;
                                 put.Parameters.AddWithValue(":UserId", props.UserId.ToString());
                                 put.Parameters.AddWithValue(":TagId", props.TagId.ToString());
                                 put.Parameters.AddWithValue(":DataKey", props.DataKey.ToString());
@@ -868,14 +734,8 @@ namespace OpenSim.Data.SQLite
         }
         public bool SetUserAppData(UserAppData props, ref string result)
         {
-            string query = string.Empty;
-
-            query += "UPDATE userdata SET ";
-            query += "TagId = :TagId, ";
-            query += "DataKey = :DataKey, ";
-            query += "DataVal = :DataVal WHERE ";
-            query += "UserId = :UserId AND ";
-            query += "TagId = :TagId";
+            string query = "UPDATE `userdata` SET `TagId` = :TagId, `DataKey` = :DataKey, `DataVal` = :DataVal " +
+                           "WHERE `UserId` = :UserId AND `TagId` = :TagId";
 
             try
             {
@@ -885,7 +745,7 @@ namespace OpenSim.Data.SQLite
                     cmd.Parameters.AddWithValue(":UserId", props.UserId.ToString());
                     cmd.Parameters.AddWithValue(":TagId", props.TagId.ToString ());
                     cmd.Parameters.AddWithValue(":DataKey", props.DataKey.ToString ());
-                    cmd.Parameters.AddWithValue(":DataVal", props.DataKey.ToString ());
+                    cmd.Parameters.AddWithValue(":DataVal", props.DataVal.ToString ());
 
                     cmd.ExecuteNonQuery();
                 }
@@ -899,10 +759,8 @@ namespace OpenSim.Data.SQLite
         }
         public OSDArray GetUserImageAssets(UUID avatarId)
         {
-            IDataReader reader = null;
-            OSDArray data = new OSDArray();
-            string query = "SELECT `snapshotuuid` FROM {0} WHERE `creatoruuid` = :Id";
-
+            SQLiteDataReader reader = null;
+            OSDArray data = [];
             // Get classified image assets
 
 
@@ -910,7 +768,7 @@ namespace OpenSim.Data.SQLite
             {
                 using (SQLiteCommand cmd = (SQLiteCommand)m_connection.CreateCommand())
                 {
-                    cmd.CommandText = string.Format(query, "\"classifieds\"");
+                    cmd.CommandText = "SELECT `snapshotuuid` FROM `classifieds` WHERE `creatoruuid` = :Id";
                     cmd.Parameters.AddWithValue(":Id", avatarId.ToString());
 
                     using (reader = cmd.ExecuteReader(CommandBehavior.SingleRow))
@@ -924,7 +782,7 @@ namespace OpenSim.Data.SQLite
 
                 using (SQLiteCommand cmd = (SQLiteCommand)m_connection.CreateCommand())
                 {
-                    cmd.CommandText = string.Format(query, "\"userpicks\"");
+                    cmd.CommandText = "SELECT `snapshotuuid` FROM userpicks WHERE `creatoruuid` = :Id";
                     cmd.Parameters.AddWithValue(":Id", avatarId.ToString());
 
                     using (reader = cmd.ExecuteReader(CommandBehavior.SingleRow))
@@ -936,11 +794,9 @@ namespace OpenSim.Data.SQLite
                     }
                 }
 
-                query = "SELECT `profileImage`, `profileFirstImage` FROM `userprofile` WHERE `useruuid` = :Id";
-
                 using (SQLiteCommand cmd = (SQLiteCommand)m_connection.CreateCommand())
                 {
-                    cmd.CommandText = query;
+                    cmd.CommandText = "SELECT `profileImage`, `profileFirstImage` FROM `userprofile` WHERE `useruuid` = :Id";
                     cmd.Parameters.AddWithValue(":Id", avatarId.ToString());
 
                     using (reader = cmd.ExecuteReader(CommandBehavior.SingleRow))

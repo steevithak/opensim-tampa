@@ -63,7 +63,7 @@ namespace OpenSim.Data.SQLite
             }
         }
 
-        protected IDataReader ExecuteReader(SQLiteCommand cmd, SQLiteConnection connection)
+        protected SQLiteDataReader ExecuteReader(SQLiteCommand cmd, SQLiteConnection connection)
         {
             lock (connection)
             {

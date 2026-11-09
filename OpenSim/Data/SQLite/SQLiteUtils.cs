@@ -91,11 +91,11 @@ namespace OpenSim.Data.SQLite
                 cols[i] = col.ColumnName;
             }
 
-            string sql = "insert into " + table + "(";
-            sql += String.Join(", ", cols);
+            string sql = "INSERT INTO " + table + "(";
+            sql += string.Join(", ", cols);
             // important, the first ':' needs to be here, the rest get added in the join
-            sql += ") values (:";
-            sql += String.Join(", :", cols);
+            sql += ") VALUES (:";
+            sql += string.Join(", :", cols);
             sql += ")";
             SQLiteCommand cmd = new SQLiteCommand(sql);
 
@@ -117,8 +117,8 @@ namespace OpenSim.Data.SQLite
         /// <returns>the created command</returns>
         public static SQLiteCommand createUpdateCommand(string table, string pk, DataTable dt)
         {
-            string sql = "update " + table + " set ";
-            string subsql = String.Empty;
+            string sql = "UPDATE " + table + " SET ";
+            string subsql = string.Empty;
             foreach (DataColumn col in dt.Columns)
             {
                 if (subsql.Length > 0)
@@ -129,7 +129,7 @@ namespace OpenSim.Data.SQLite
                 subsql += col.ColumnName + "= :" + col.ColumnName;
             }
             sql += subsql;
-            sql += " where " + pk;
+            sql += " WHERE " + pk;
             SQLiteCommand cmd = new SQLiteCommand(sql);
 
             // this provides the binding for all our parameters, so
@@ -149,8 +149,8 @@ namespace OpenSim.Data.SQLite
         /// <returns></returns>
         public static string defineTable(DataTable dt)
         {
-            string sql = "create table " + dt.TableName + "(";
-            string subsql = String.Empty;
+            string sql = "CREATE TABLE " + dt.TableName + "(";
+            string subsql = string.Empty;
             foreach (DataColumn col in dt.Columns)
             {
                 if (subsql.Length > 0)
@@ -163,7 +163,7 @@ namespace OpenSim.Data.SQLite
                 {
                     if (col == dt.PrimaryKey[0])
                     {
-                        subsql += " primary key";
+                        subsql += " PRIMARY KEY";
                     }
                 }
             }
