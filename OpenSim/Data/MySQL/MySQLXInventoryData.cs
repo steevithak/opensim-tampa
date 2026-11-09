@@ -132,7 +132,7 @@ namespace OpenSim.Data.MySQL
 
         public override bool Delete(string field, string val)
         {
-            XInventoryItem[] retrievedItems = Get(new string[] { field }, new string[] { val });
+            XInventoryItem[] retrievedItems = Get([field], [val]);
             if (retrievedItems.Length == 0)
                 return false;
 
@@ -166,7 +166,7 @@ namespace OpenSim.Data.MySQL
 
         public bool MoveItem(string id, string newParent)
         {
-            XInventoryItem[] retrievedItems = Get(new string[] { "inventoryID" }, new string[] { id });
+            XInventoryItem[] retrievedItems = Get(["inventoryID"], [id]);
             if (retrievedItems.Length == 0)
                 return false;
 

@@ -147,7 +147,7 @@ namespace OpenSim.Data.SQLite
 
         public override bool Delete(string field, string val)
         {
-            XInventoryItem[] retrievedItems = Get(new string[] { field }, new string[] { val });
+            XInventoryItem[] retrievedItems = Get([field], [val]);
             if (retrievedItems.Length == 0)
                 return false;
 
@@ -181,7 +181,7 @@ namespace OpenSim.Data.SQLite
 
         public bool MoveItem(string id, string newParent)
         {
-            XInventoryItem[] retrievedItems = Get(new string[] { "inventoryID" }, new string[] { id });
+            XInventoryItem[] retrievedItems = Get(["inventoryID"], [id]);
             if (retrievedItems.Length == 0)
                 return false;
 
@@ -262,7 +262,7 @@ namespace OpenSim.Data.SQLite
 
         public bool MoveFolder(string id, string newParentFolderID)
         {
-            XInventoryFolder[] folders = Get(new string[] { "folderID" }, new string[] { id });
+            XInventoryFolder[] folders = Get(["folderID"], [id]);
 
             if (folders.Length == 0)
                 return false;

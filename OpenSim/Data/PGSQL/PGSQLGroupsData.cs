@@ -106,8 +106,7 @@ namespace OpenSim.Data.PGSQL
 
         public MembershipData RetrieveMember(UUID groupID, string pricipalID)
         {
-            MembershipData[] m = m_Membership.Get(new string[] { "GroupID", "PrincipalID" },
-                                                  new string[] { groupID.ToString(), pricipalID });
+            MembershipData[] m = m_Membership.Get(["GroupID", "PrincipalID"], [groupID.ToString(), pricipalID]);
             if (m != null && m.Length > 0)
                 return m[0];
 
@@ -126,8 +125,7 @@ namespace OpenSim.Data.PGSQL
 
         public bool DeleteMember(UUID groupID, string pricipalID)
         {
-            return m_Membership.Delete(new string[] { "GroupID", "PrincipalID" },
-                                       new string[] { groupID.ToString(), pricipalID });
+            return m_Membership.Delete(["GroupID", "PrincipalID"], [groupID.ToString(), pricipalID]);
         }
 
         public int MemberCount(UUID groupID)
@@ -144,8 +142,7 @@ namespace OpenSim.Data.PGSQL
 
         public RoleData RetrieveRole(UUID groupID, UUID roleID)
         {
-            RoleData[] data = m_Roles.Get(new string[] { "GroupID", "RoleID" },
-                                          new string[] { groupID.ToString(), roleID.ToString() });
+            RoleData[] data = m_Roles.Get(["GroupID", "RoleID"], [groupID.ToString(), roleID.ToString()]);
 
             if (data != null && data.Length > 0)
                 return data[0];
@@ -161,8 +158,7 @@ namespace OpenSim.Data.PGSQL
 
         public bool DeleteRole(UUID groupID, UUID roleID)
         {
-            return m_Roles.Delete(new string[] { "GroupID", "RoleID" },
-                                  new string[] { groupID.ToString(), roleID.ToString() });
+            return m_Roles.Delete(["GroupID", "RoleID"], [groupID.ToString(), roleID.ToString()]);
         }
 
         public int RoleCount(UUID groupID)
@@ -183,24 +179,21 @@ namespace OpenSim.Data.PGSQL
 
         public RoleMembershipData[] RetrieveRoleMembers(UUID groupID, UUID roleID)
         {
-            RoleMembershipData[] data = m_RoleMembership.Get(new string[] { "GroupID", "RoleID" },
-                                                             new string[] { groupID.ToString(), roleID.ToString() });
+            RoleMembershipData[] data = m_RoleMembership.Get(["GroupID", "RoleID"], [groupID.ToString(), roleID.ToString()]);
 
             return data;
         }
 
         public RoleMembershipData[] RetrieveMemberRoles(UUID groupID, string principalID)
         {
-            RoleMembershipData[] data = m_RoleMembership.Get(new string[] { "GroupID", "PrincipalID" },
-                                                             new string[] { groupID.ToString(), principalID.ToString() });
+            RoleMembershipData[] data = m_RoleMembership.Get(["GroupID", "PrincipalID"], [groupID.ToString(), principalID.ToString()]);
 
             return data;
         }
 
         public RoleMembershipData RetrieveRoleMember(UUID groupID, UUID roleID, string principalID)
         {
-            RoleMembershipData[] data = m_RoleMembership.Get(new string[] { "GroupID", "RoleID", "PrincipalID" },
-                                                             new string[] { groupID.ToString(), roleID.ToString(), principalID.ToString() });
+            RoleMembershipData[] data = m_RoleMembership.Get(["GroupID", "RoleID", "PrincipalID"], [groupID.ToString(), roleID.ToString(), principalID.ToString()]);
 
             if (data != null && data.Length > 0)
                 return data[0];
@@ -210,8 +203,7 @@ namespace OpenSim.Data.PGSQL
 
         public int RoleMemberCount(UUID groupID, UUID roleID)
         {
-            return (int)m_RoleMembership.GetCount(new string[] { "GroupID", "RoleID" },
-                                                  new string[] { groupID.ToString(), roleID.ToString() });
+            return (int)m_RoleMembership.GetCount(["GroupID", "RoleID"], [groupID.ToString(), roleID.ToString()]);
         }
 
         public bool StoreRoleMember(RoleMembershipData data)
@@ -221,14 +213,12 @@ namespace OpenSim.Data.PGSQL
 
         public bool DeleteRoleMember(RoleMembershipData data)
         {
-            return m_RoleMembership.Delete(new string[] { "GroupID", "RoleID", "PrincipalID"},
-                                           new string[] { data.GroupID.ToString(), data.RoleID.ToString(), data.PrincipalID });
+            return m_RoleMembership.Delete(["GroupID", "RoleID", "PrincipalID"], [data.GroupID.ToString(), data.RoleID.ToString(), data.PrincipalID]);
         }
 
         public bool DeleteMemberAllRoles(UUID groupID, string principalID)
         {
-            return m_RoleMembership.Delete(new string[] { "GroupID", "PrincipalID" },
-                                           new string[] { groupID.ToString(), principalID });
+            return m_RoleMembership.Delete(["GroupID", "PrincipalID"], [groupID.ToString(), principalID]);
         }
 
         #endregion
@@ -273,8 +263,7 @@ namespace OpenSim.Data.PGSQL
 
         public InvitationData RetrieveInvitation(UUID groupID, string principalID)
         {
-            InvitationData[] invites = m_Invites.Get(new string[] { "GroupID", "PrincipalID" },
-                                                     new string[] { groupID.ToString(), principalID });
+            InvitationData[] invites = m_Invites.Get(["GroupID", "PrincipalID"], [groupID.ToString(), principalID]);
 
             if (invites != null && invites.Length > 0)
                 return invites[0];
