@@ -73,13 +73,12 @@ namespace OpenSim.Data.MySQL
 
             try
             {
-                using (MySqlConnection conn = new MySqlConnection(m_ConnectionString))
-                {
-                    conn.Open();
-                    Migration m = new Migration(conn, Assembly, "FSAssetStore");
-                    m.Update();
-                    conn.Close();
-                }
+                using MySqlConnection conn = new(m_ConnectionString);
+
+                conn.Open();
+                Migration m = new(conn, Assembly, "FSAssetStore");
+                m.Update();
+                conn.Close();
             }
             catch (MySqlException e)
             {
@@ -103,33 +102,32 @@ namespace OpenSim.Data.MySQL
 
         private bool ExecuteNonQuery(MySqlCommand cmd)
         {
-            using (MySqlConnection conn = new MySqlConnection(m_ConnectionString))
-            {
-                try
-                {
-                    conn.Open();
-                }
-                catch (MySqlException e)
-                {
-                    m_log.ErrorFormat("[FSASSETS]: Database open failed with {0}", e.ToString());
-                    return false;
-                }
+            using MySqlConnection conn = new(m_ConnectionString);
 
-                cmd.Connection = conn;
-                try
-                {
-                    cmd.ExecuteNonQuery();
-                }
-                catch (MySqlException e)
-                {
-                    cmd.Connection = null;
-                    conn.Close();
-                    m_log.ErrorFormat("[FSASSETS]: Query {0} failed with {1}", cmd.CommandText, e.ToString());
-                    return false;
-                }
-                conn.Close();
-                cmd.Connection = null;
+            try
+            {
+                conn.Open();
             }
+            catch (MySqlException e)
+            {
+                m_log.ErrorFormat("[FSASSETS]: Database open failed with {0}", e.ToString());
+                return false;
+            }
+
+            cmd.Connection = conn;
+            try
+            {
+                cmd.ExecuteNonQuery();
+            }
+            catch (MySqlException e)
+            {
+                cmd.Connection = null;
+                conn.Close();
+                m_log.ErrorFormat("[FSASSETS]: Query {0} failed with {1}", cmd.CommandText, e.ToString());
+                return false;
+            }
+            conn?.Close();
+            cmd.Connection = null;
 
             return true;
         }
@@ -156,31 +154,32 @@ namespace OpenSim.Data.MySQL
 
                 using (MySqlCommand cmd = conn.CreateCommand())
                 {
-                    cmd.CommandText = String.Format("select id, name, description, type, hash, create_time, asset_flags, access_time from {0} where id = ?id", m_Table);
+                    cmd.CommandText = $"SELECT `id`, `name`, `description`, `type`, `hash`, `create_time`, `asset_flags`, " +
+                                      $"`access_time` FROM {m_Table} WHERE `id` = ?id";
+
                     cmd.Parameters.AddWithValue("?id", id);
 
-                    using (IDataReader reader = cmd.ExecuteReader())
-                    {
-                        if (!reader.Read())
-                            return null;
+                    using MySqlDataReader reader = cmd.ExecuteReader();
 
-                        hash = reader["hash"].ToString();
+                    if (!reader.Read())
+                        return null;
 
-                        meta.ID = id;
-                        meta.FullID = new UUID(id);
+                    hash = reader["hash"].ToString();
 
-                        meta.Name = reader["name"].ToString();
-                        meta.Description = reader["description"].ToString();
-                        meta.Type = (sbyte)Convert.ToInt32(reader["type"]);
-                        meta.ContentType = SLUtil.SLAssetTypeToContentType(meta.Type);
-                        meta.CreationDate = Util.ToDateTime(Convert.ToInt32(reader["create_time"]));
-                        meta.Flags = (AssetFlags)Convert.ToInt32(reader["asset_flags"]);
+                    meta.ID = id;
+                    meta.FullID = new UUID(id);
 
-                        int AccessTime = Convert.ToInt32(reader["access_time"]);
-                        UpdateAccessTime(id, AccessTime);
-                    }
+                    meta.Name = reader["name"].ToString();
+                    meta.Description = reader["description"].ToString();
+                    meta.Type = (sbyte)Convert.ToInt32(reader["type"]);
+                    meta.ContentType = SLUtil.SLAssetTypeToContentType(meta.Type);
+                    meta.CreationDate = Util.ToDateTime(Convert.ToInt32(reader["create_time"]));
+                    meta.Flags = (AssetFlags)Convert.ToInt32(reader["asset_flags"]);
+
+                    int AccessTime = Convert.ToInt32(reader["access_time"]);
+                    UpdateAccessTime(id, AccessTime);
                 }
-                conn.Close();
+                conn?.Close();
             }
 
             return meta;
@@ -193,61 +192,59 @@ namespace OpenSim.Data.MySQL
             if (DaysBetweenAccessTimeUpdates > 0 && (DateTime.UtcNow - Utils.UnixTimeToDateTime(AccessTime)).TotalDays < DaysBetweenAccessTimeUpdates)
                 return;
 
-            using (MySqlConnection conn = new MySqlConnection(m_ConnectionString))
-            {
-                try
-                {
-                    conn.Open();
-                }
-                catch (MySqlException e)
-                {
-                    m_log.ErrorFormat("[FSASSETS]: Database open failed with {0}", e.ToString());
-                    return;
-                }
+            using MySqlConnection conn = new(m_ConnectionString);
 
-                using (MySqlCommand cmd = conn.CreateCommand())
-                {
-                    cmd.CommandText = String.Format("UPDATE {0} SET `access_time` = UNIX_TIMESTAMP() WHERE `id` = ?id", m_Table);
-                    cmd.Parameters.AddWithValue("?id", AssetID);
-                    cmd.ExecuteNonQuery();
-                }
-                conn.Close();
+            try
+            {
+                conn.Open();
             }
+            catch (MySqlException e)
+            {
+                m_log.ErrorFormat("[FSASSETS]: Database open failed with {0}", e.ToString());
+                return;
+            }
+
+            using (MySqlCommand cmd = conn.CreateCommand())
+            {
+                cmd.CommandText = $"UPDATE {m_Table} SET `access_time` = UNIX_TIMESTAMP() WHERE `id` = ?id";
+                cmd.Parameters.AddWithValue("?id", AssetID);
+                cmd.ExecuteNonQuery();
+            }
+            conn?.Close();
         }
 
         public bool Store(AssetMetadata meta, string hash)
         {
             try
             {
-                string oldhash;
-                AssetMetadata existingAsset = Get(meta.ID, out oldhash);
+                AssetMetadata existingAsset = Get(meta.ID, out string oldhash);
 
-                using (MySqlCommand cmd = new MySqlCommand())
+                using MySqlCommand cmd = new();
+
+                cmd.Parameters.AddWithValue("?id", meta.ID);
+                cmd.Parameters.AddWithValue("?name", meta.Name);
+                cmd.Parameters.AddWithValue("?description", meta.Description);
+                //                    cmd.Parameters.AddWithValue("?type", meta.Type.ToString());
+                cmd.Parameters.AddWithValue("?type", meta.Type);
+                cmd.Parameters.AddWithValue("?hash", hash);
+                cmd.Parameters.AddWithValue("?asset_flags", meta.Flags);
+
+                if (existingAsset == null)
                 {
-                    cmd.Parameters.AddWithValue("?id", meta.ID);
-                    cmd.Parameters.AddWithValue("?name", meta.Name);
-                    cmd.Parameters.AddWithValue("?description", meta.Description);
-//                    cmd.Parameters.AddWithValue("?type", meta.Type.ToString());
-                    cmd.Parameters.AddWithValue("?type", meta.Type);
-                    cmd.Parameters.AddWithValue("?hash", hash);
-                    cmd.Parameters.AddWithValue("?asset_flags", meta.Flags);
+                    cmd.CommandText = $"INSERT INTO {m_Table} (`id`, `name`, `description`, `type`, `hash`, `asset_flags`, `create_time`, " +
+                                      $"`access_time`) VALUES ( ?id, ?name, ?description, ?type, ?hash, ?asset_flags, UNIX_TIMESTAMP(), UNIX_TIMESTAMP())";
 
-                    if (existingAsset == null)
-                    {
-                        cmd.CommandText = String.Format("insert into {0} (id, name, description, type, hash, asset_flags, create_time, access_time) values ( ?id, ?name, ?description, ?type, ?hash, ?asset_flags, UNIX_TIMESTAMP(), UNIX_TIMESTAMP())", m_Table);
+                    ExecuteNonQuery(cmd);
 
-                        ExecuteNonQuery(cmd);
-
-                        return true;
-                    }
-
-                    //cmd.CommandText = String.Format("update {0} set hash = ?hash, access_time = UNIX_TIMESTAMP() where id = ?id", m_Table);
-
-                    //ExecuteNonQuery(cmd);
-
+                    return true;
                 }
 
-//                return false;
+                //cmd.CommandText = String.Format("update {0} set hash = ?hash, access_time = UNIX_TIMESTAMP() where id = ?id", m_Table);
+
+                //ExecuteNonQuery(cmd);
+
+
+                //                return false;
                 // if the asset already exits
                 // assume it was already correctly stored
                 // or regions will keep retry.
@@ -256,7 +253,7 @@ namespace OpenSim.Data.MySQL
             catch(Exception e)
             {
                 m_log.Error("[FSAssets] Failed to store asset with ID " + meta.ID);
-        m_log.Error(e.ToString());
+                m_log.Error(e.ToString());
                 return false;
             }
         }
@@ -275,12 +272,11 @@ namespace OpenSim.Data.MySQL
             for (int i = 0; i < uuids.Length; i++)
                 results[i] = false;
 
-            HashSet<UUID> exists = new HashSet<UUID>();
+            HashSet<UUID> exists = [];
 
-            string ids = "'" + string.Join("','", uuids) + "'";
-            string sql = string.Format("select id from {1} where id in ({0})", ids, m_Table);
+            string sql = $"SELECT id FROM {m_Table} WHERE id IN ('{string.Join("','", uuids)}')";
 
-            using (MySqlConnection conn = new MySqlConnection(m_ConnectionString))
+            using (MySqlConnection conn = new(m_ConnectionString))
             {
                 try
                 {
@@ -296,13 +292,12 @@ namespace OpenSim.Data.MySQL
                 {
                     cmd.CommandText = sql;
 
-                    using (MySqlDataReader dbReader = cmd.ExecuteReader())
+                    using MySqlDataReader dbReader = cmd.ExecuteReader();
+
+                    while (dbReader.Read())
                     {
-                        while (dbReader.Read())
-                        {
-                            UUID id = DBGuid.FromDB(dbReader["ID"]);
-                            exists.Add(id);
-                        }
+                        UUID id = DBGuid.FromDB(dbReader["ID"]);
+                        exists.Add(id);
                     }
                 }
                 conn.Close();
@@ -331,9 +326,9 @@ namespace OpenSim.Data.MySQL
 
                 using(MySqlCommand cmd = conn.CreateCommand())
                 {
-                    cmd.CommandText = String.Format("select count(*) as count from {0}",m_Table);
+                    cmd.CommandText = $"SELECT COUNT(*) AS count FROM {m_Table}";
 
-                    using (IDataReader reader = cmd.ExecuteReader())
+                    using (MySqlDataReader reader = cmd.ExecuteReader())
                     {
                         reader.Read();
 
@@ -348,15 +343,13 @@ namespace OpenSim.Data.MySQL
 
         public bool Delete(string id)
         {
-            using(MySqlCommand cmd = new MySqlCommand())
-            {
+            using MySqlCommand cmd = new();
 
-                cmd.CommandText = String.Format("delete from {0} where id = ?id",m_Table);
+            cmd.CommandText = $"DELETE FROM {m_Table} WHERE `id` = ?id";
 
-                cmd.Parameters.AddWithValue("?id", id);
+            cmd.Parameters.AddWithValue("?id", id);
 
-                ExecuteNonQuery(cmd);
-            }
+            ExecuteNonQuery(cmd);
 
             return true;
         }
@@ -381,45 +374,43 @@ namespace OpenSim.Data.MySQL
 
                 using (MySqlCommand cmd = importConn.CreateCommand())
                 {
-                    string limit = String.Empty;
+                    string limit = string.Empty;
                     if (count != -1)
-                    {
-                        limit = String.Format(" limit {0},{1}", start, count);
-                    }
+                        limit = " LIMIT ?start,?count";
 
-                    cmd.CommandText = String.Format("select * from {0}{1}", table, limit);
+                    cmd.CommandText = $"SELECT * FROM {table}{limit}";
+
+                    cmd.Parameters.AddWithValue("?start", start);
+                    cmd.Parameters.AddWithValue("?count", count);
 
                     MainConsole.Instance.Output("Querying database");
-                    using (IDataReader reader = cmd.ExecuteReader())
+                    using MySqlDataReader reader = cmd.ExecuteReader();
+
+                    MainConsole.Instance.Output("Reading data");
+
+                    while (reader.Read())
                     {
-                        MainConsole.Instance.Output("Reading data");
+                        if ((imported % 100) == 0)
+                            MainConsole.Instance.Output($"{imported} assets imported so far");
 
-                        while (reader.Read())
+                        AssetBase asset = new();
+                        AssetMetadata meta = new()
                         {
-                            if ((imported % 100) == 0)
-                            {
-                                MainConsole.Instance.Output(String.Format("{0} assets imported so far", imported));
-                            }
+                            ID = reader["id"].ToString(),
+                            FullID = new UUID(reader["id"].ToString()),
+                            Name = reader["name"].ToString(),
+                            Description = reader["description"].ToString(),
+                            Type = (sbyte)Convert.ToInt32(reader["assetType"]),
+                            ContentType = SLUtil.SLAssetTypeToContentType((sbyte)Convert.ToInt32(reader["assetType"])),
+                            CreationDate = Util.ToDateTime(Convert.ToInt32(reader["create_time"]))
+                        };
 
-                            AssetBase asset = new AssetBase();
-                            AssetMetadata meta = new AssetMetadata();
+                        asset.Metadata = meta;
+                        asset.Data = (byte[])reader["data"];
 
-                            meta.ID = reader["id"].ToString();
-                            meta.FullID = new UUID(meta.ID);
+                        store(asset, force);
 
-                            meta.Name = reader["name"].ToString();
-                            meta.Description = reader["description"].ToString();
-                            meta.Type = (sbyte)Convert.ToInt32(reader["assetType"]);
-                            meta.ContentType = SLUtil.SLAssetTypeToContentType(meta.Type);
-                            meta.CreationDate = Util.ToDateTime(Convert.ToInt32(reader["create_time"]));
-
-                            asset.Metadata = meta;
-                            asset.Data = (byte[])reader["data"];
-
-                            store(asset, force);
-
-                            imported++;
-                        }
+                        imported++;
                     }
                 }
                 importConn.Close();

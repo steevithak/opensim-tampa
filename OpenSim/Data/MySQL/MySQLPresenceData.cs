@@ -63,14 +63,13 @@ namespace OpenSim.Data.MySQL
 
         public void LogoutRegionAgents(UUID regionID)
         {
-            using (MySqlCommand cmd = new MySqlCommand())
-            {
-                cmd.CommandText = String.Format("delete from {0} where `RegionID`=?RegionID", m_Realm);
+            using MySqlCommand cmd = new();
 
-                cmd.Parameters.AddWithValue("?RegionID", regionID.ToString());
+            cmd.CommandText = $"DELETE FROM {m_Realm} WHERE `RegionID` = ?RegionID";
 
-                ExecuteNonQuery(cmd);
-            }
+            cmd.Parameters.AddWithValue("?RegionID", regionID.ToString());
+
+            ExecuteNonQuery(cmd);
         }
 
         public bool ReportAgent(UUID sessionID, UUID regionID)
@@ -82,16 +81,15 @@ namespace OpenSim.Data.MySQL
             if (regionID.IsZero())
                 return false;
 
-            using (MySqlCommand cmd = new MySqlCommand())
-            {
-                cmd.CommandText = String.Format("update {0} set RegionID=?RegionID, LastSeen=NOW() where `SessionID`=?SessionID", m_Realm);
+            using MySqlCommand cmd = new();
 
-                cmd.Parameters.AddWithValue("?SessionID", sessionID.ToString());
-                cmd.Parameters.AddWithValue("?RegionID", regionID.ToString());
+            cmd.CommandText = $"UPDATE {m_Realm} SET `RegionID` = ?RegionID, `LastSeen` = NOW() WHERE `SessionID` = ?SessionID";
 
-                if (ExecuteNonQuery(cmd) == 0)
-                    return false;
-            }
+            cmd.Parameters.AddWithValue("?SessionID", sessionID.ToString());
+            cmd.Parameters.AddWithValue("?RegionID", regionID.ToString());
+
+            if (ExecuteNonQuery(cmd) == 0)
+                return false;
 
             return true;
         }

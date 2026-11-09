@@ -96,7 +96,7 @@ namespace OpenSim.Data.MySQL
             }
         }
 
-        private void CheckColumnNames(IDataReader reader)
+        private void CheckColumnNames(MySqlDataReader reader)
         {
             if (m_ColumnNames != null)
                 return;
@@ -119,7 +119,7 @@ namespace OpenSim.Data.MySQL
             using (MySqlCommand cmd = new())
             {
                 cmd.Parameters.AddWithValue(field, key);
-                cmd.CommandText = $"select * from {m_Realm} where `{field}` = ?{field}";
+                cmd.CommandText = $"SELECT * FROM {m_Realm} WHERE `{field}` = ?{field}";
                 return DoQuery(cmd);
             }
         }
@@ -131,8 +131,8 @@ namespace OpenSim.Data.MySQL
                 return [];
 
             int flast = flen - 1;
-            StringBuilder sb = new StringBuilder(1024);
-            sb.AppendFormat("select * from {0} where {1} IN (?", m_Realm, field);
+            StringBuilder sb = new(1024);
+            sb.AppendFormat("SELECT * FROM {0} WHERE {1} IN (?", m_Realm, field);
             using (MySqlCommand cmd = new MySqlCommand())
             {
                 for (int i = 0 ; i < flen ; i++)
@@ -163,16 +163,16 @@ namespace OpenSim.Data.MySQL
                 return [];
 
             int flast = flen - 1;
-            StringBuilder sb = new StringBuilder(1024);
-            sb.AppendFormat("select * from {0} where ", m_Realm);
+            StringBuilder sb = new(1024);
+            sb.AppendFormat("SELECT * FROM {0} WHERE ", m_Realm);
 
-            using (MySqlCommand cmd = new MySqlCommand())
+            using (MySqlCommand cmd = new())
             {
                 for (int i = 0 ; i < flen ; i++)
                 {
                     cmd.Parameters.AddWithValue(fields[i], keys[i]);
                     if(i < flast)
-                        sb.AppendFormat("`{0}` = ?{0} and ", fields[i]);
+                        sb.AppendFormat("`{0}` = ?{0} AND ", fields[i]);
                     else
                         sb.AppendFormat("`{0}` = ?{0} ", fields[i]);
                 }
@@ -282,7 +282,7 @@ namespace OpenSim.Data.MySQL
         {
             using (MySqlCommand cmd = new())
             {
-                cmd.CommandText = $"select * from {m_Realm} where {where}";
+                cmd.CommandText = $"SELECT * FROM {m_Realm} WHERE {where}";
                 return DoQuery(cmd);
             }
         }
@@ -324,7 +324,7 @@ namespace OpenSim.Data.MySQL
                     }
                 }
 
-                query = $"replace into {m_Realm} (`" + String.Join("`,`", names.ToArray()) + "`) values (" + String.Join(",", values.ToArray()) + ")";
+                query = $"REPLACE INTO {m_Realm} (`" + string.Join("`,`", names.ToArray()) + "`) values (" + string.Join(",", values.ToArray()) + ")";
 
                 cmd.CommandText = query;
 
@@ -351,16 +351,16 @@ namespace OpenSim.Data.MySQL
                 return false;
 
             int flast = flen - 1;
-            StringBuilder sb = new StringBuilder(1024);
-            sb.AppendFormat("delete from {0} where ", m_Realm);
+            StringBuilder sb = new(1024);
+            sb.AppendFormat("DELETE FROM {0} WHERE ", m_Realm);
 
-            using (MySqlCommand cmd = new MySqlCommand())
+            using (MySqlCommand cmd = new())
             {
                 for (int i = 0 ; i < flen ; i++)
                 {
                     cmd.Parameters.AddWithValue(fields[i], keys[i]);
                     if(i < flast)
-                        sb.AppendFormat("`{0}` = ?{0} and ", fields[i]);
+                        sb.AppendFormat("`{0}` = ?{0} AND ", fields[i]);
                     else
                         sb.AppendFormat("`{0}` = ?{0}", fields[i]);
                 }
@@ -382,8 +382,8 @@ namespace OpenSim.Data.MySQL
                 return 0;
 
             int flast = flen - 1;
-            StringBuilder sb = new StringBuilder(1024);
-            sb.AppendFormat("select count(*) from {0} where ", m_Realm);
+            StringBuilder sb = new(1024);
+            sb.AppendFormat("SELECT COUNT(*) FROM {0} WHERE ", m_Realm);
 
             using (MySqlCommand cmd = new())
             {
@@ -391,7 +391,7 @@ namespace OpenSim.Data.MySQL
                 {
                     cmd.Parameters.AddWithValue(fields[i], keys[i]);
                     if(i < flast)
-                        sb.AppendFormat("`{0}` = ?{0} and ", fields[i]);
+                        sb.AppendFormat("`{0}` = ?{0} AND ", fields[i]);
                     else
                         sb.AppendFormat("`{0}` = ?{0}", fields[i]);
                 }
@@ -407,7 +407,7 @@ namespace OpenSim.Data.MySQL
         {
             using (MySqlCommand cmd = new() )
             {
-                cmd.CommandText = $"select count(*) from {m_Realm} where {where}";
+                cmd.CommandText = $"SELECT COUNT(*) FROM {m_Realm} WHERE {where}";
 
                 object result = DoQueryScalar(cmd);
 

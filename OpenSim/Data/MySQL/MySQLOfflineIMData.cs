@@ -47,13 +47,10 @@ namespace OpenSim.Data.MySQL
 
         public void DeleteOld()
         {
-            using (MySqlCommand cmd = new MySqlCommand())
-            {
-                cmd.CommandText = String.Format("delete from {0} where TMStamp < NOW() - INTERVAL 2 WEEK", m_Realm);
+            using MySqlCommand cmd = new();
 
-                ExecuteNonQuery(cmd);
-            }
-
+            cmd.CommandText = $"DELETE FROM {m_Realm} WHERE `TMStamp` < NOW() - INTERVAL 2 WEEK";
+            ExecuteNonQuery(cmd);
         }
     }
 }

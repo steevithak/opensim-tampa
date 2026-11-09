@@ -427,15 +427,10 @@ namespace OpenSim.Data.MySQL
 
         public void DeleteOld()
         {
-            uint now = (uint)Util.UnixTimeSinceEpoch();
+            using MySqlCommand cmd = new();
+            cmd.CommandText = string.Format("delete from {0} where TMStamp < NOW() - INTERVAL 2 WEEK", m_Realm);
 
-            using (MySqlCommand cmd = new MySqlCommand())
-            {
-                cmd.CommandText = String.Format("delete from {0} where TMStamp < NOW() - INTERVAL 2 WEEK", m_Realm);
-
-                ExecuteNonQuery(cmd);
-            }
-
+            ExecuteNonQuery(cmd);
         }
     }
 
@@ -454,16 +449,12 @@ namespace OpenSim.Data.MySQL
 
         public void DeleteOld()
         {
-            uint now = (uint)Util.UnixTimeSinceEpoch();
+            using MySqlCommand cmd = new();
 
-            using (MySqlCommand cmd = new MySqlCommand())
-            {
-                cmd.CommandText = String.Format("delete from {0} where TMStamp < ?tstamp", m_Realm);
-                cmd.Parameters.AddWithValue("?tstamp", now - 14 * 24 * 60 * 60); // > 2 weeks old
+            cmd.CommandText = $"DELETE FROM {m_Realm} WHERE `TMStamp` < ?tstamp";
+            cmd.Parameters.AddWithValue("?tstamp", (uint)Util.UnixTimeSinceEpoch() - 14 * 24 * 60 * 60); // > 2 weeks old
 
-                ExecuteNonQuery(cmd);
-            }
-
+            ExecuteNonQuery(cmd);
         }
     }
 

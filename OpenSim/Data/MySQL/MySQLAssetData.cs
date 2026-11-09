@@ -112,9 +112,8 @@ namespace OpenSim.Data.MySQL
             {
                 dbcon.Open();
 
-                using (MySqlCommand cmd = new MySqlCommand(
-                    "SELECT name, description, assetType, local, temporary, asset_flags, CreatorID, data FROM assets WHERE id=?id",
-                    dbcon))
+                using (MySqlCommand cmd = new("SELECT `name`, `description`, `assetType`, `local`, `temporary`, `asset_flags`, " +
+                                              "`CreatorID`, `data` FROM `assets` WHERE `id` = ?id", dbcon))
                 {
                     cmd.Parameters.AddWithValue("?id", assetID.ToString());
 
@@ -124,9 +123,11 @@ namespace OpenSim.Data.MySQL
                         {
                             if (dbReader.Read())
                             {
-                                asset = new AssetBase(assetID, (string)dbReader["name"], (sbyte)dbReader["assetType"], dbReader["CreatorID"].ToString());
-                                asset.Data = (byte[])dbReader["data"];
-                                asset.Description = (string)dbReader["description"];
+                                asset = new AssetBase(assetID, (string)dbReader["name"], (sbyte)dbReader["assetType"], dbReader["CreatorID"].ToString())
+                                {
+                                    Data = (byte[])dbReader["data"],
+                                    Description = (string)dbReader["description"]
+                                };
 
                                 string local = dbReader["local"].ToString();
                                 if (local.Equals("1") || local.Equals("true", StringComparison.InvariantCultureIgnoreCase))
@@ -177,11 +178,10 @@ namespace OpenSim.Data.MySQL
             using (MySqlConnection dbcon = new(m_connectionString))
             {
                 dbcon.Open();
-                using (MySqlCommand cmd =
-                    new MySqlCommand(
-                        "replace INTO assets(id, name, description, assetType, local, temporary, create_time, access_time, asset_flags, CreatorID, data)" +
-                        "VALUES(?id, ?name, ?description, ?assetType, ?local, ?temporary, ?create_time, ?access_time, ?asset_flags, ?CreatorID, ?data)",
-                        dbcon))
+                using (MySqlCommand cmd = new ("REPLACE INTO `assets` (`id`, `name`, `description`, `assetType`, `local`, `temporary`, " +
+                                               "`create_time`, `access_time`, `asset_flags`, `CreatorID`, `data`) " +
+                                               "VALUES (?id, ?name, ?description, ?assetType, ?local, ?temporary, ?create_time, " +
+                                               "?access_time, ?asset_flags, ?CreatorID, ?data)", dbcon))
                 {
                     try
                     {
@@ -219,8 +219,7 @@ namespace OpenSim.Data.MySQL
             {
                 dbcon.Open();
 
-                using (MySqlCommand cmd
-                    = new MySqlCommand("update assets set access_time=?access_time where id=?id", dbcon))
+                using (MySqlCommand cmd  = new("UPDATE `assets` SET `access_time` = ?access_time WHERE `id` = ?id", dbcon))
                 {
                     try
                     {
@@ -232,11 +231,8 @@ namespace OpenSim.Data.MySQL
                     }
                     catch (Exception e)
                     {
-                        m_log.Error(
-                            string.Format(
-                                "[ASSETS DB]: Failure updating access_time for asset {0} with name {1}.  Exception  ",
-                                asset.FullID, asset.Name),
-                            e);
+                        m_log.ErrorFormat("[ASSETS DB]: Failure updating access_time for asset {0} with name {1}. Exception {2}",
+                                asset.FullID, asset.Name, e);
                     }
                 }
                 dbcon.Close();
@@ -257,7 +253,7 @@ namespace OpenSim.Data.MySQL
 
             HashSet<UUID> exist = [];
             string ids = "'" + string.Join("','", uuids) + "'";
-            string sql = $"SELECT id FROM assets WHERE id IN ({ids})";
+            string sql = $"SELECT `id` FROM `assets` WHERE `id` IN ({ids})";
 
             using (MySqlConnection dbcon = new(m_connectionString))
             {
@@ -298,9 +294,8 @@ namespace OpenSim.Data.MySQL
                 {
                     dbcon.Open();
 
-                    using (MySqlCommand cmd = new(
-                            "SELECT name,description,assetType,temporary,id,asset_flags,CreatorID FROM assets LIMIT ?start, ?count",
-                            dbcon))
+                    using (MySqlCommand cmd = new("SELECT `name`, `description`, `assetType`, `temporary`, `id`, `asset_flags`, `CreatorID` " +
+                                                  "FROM `assets` LIMIT ?start, ?count", dbcon))
                     {
                         cmd.Parameters.AddWithValue("?start", start);
                         cmd.Parameters.AddWithValue("?count", count);
@@ -344,7 +339,7 @@ namespace OpenSim.Data.MySQL
                 {
                     dbcon.Open();
 
-                    using (MySqlCommand cmd = new("delete from assets where id=?id", dbcon))
+                    using (MySqlCommand cmd = new("DELETE FROM `assets` WHERE `id` = ?id", dbcon))
                     {
                         cmd.Parameters.AddWithValue("?id", id);
                         cmd.ExecuteNonQuery();

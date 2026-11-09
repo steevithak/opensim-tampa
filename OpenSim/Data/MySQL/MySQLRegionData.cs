@@ -65,48 +65,46 @@ namespace OpenSim.Data.MySQL
 
         public List<RegionData> Get(string regionName, UUID scopeID)
         {
-            string command = "select * from `"+m_Realm+"` where regionName like ?regionName";
+            string command = $"SELECT * FROM `{m_Realm}` WHERE `regionName` LIKE ?regionName";
             if (scopeID.IsNotZero())
-                command += " and ScopeID = ?scopeID";
+                command += " AND `ScopeID` = ?scopeID";
 
-            command += " order by regionName";
+            command += " ORDER BY `regionName`";
 
-            using (MySqlCommand cmd = new MySqlCommand(command))
-            {
-                cmd.Parameters.AddWithValue("?regionName", regionName);
-                if (scopeID.IsNotZero())
-                    cmd.Parameters.AddWithValue("?scopeID", scopeID.ToString());
+            using MySqlCommand cmd = new(command);
 
-                return RunCommand(cmd);
-            }
+            cmd.Parameters.AddWithValue("?regionName", regionName);
+            if (scopeID.IsNotZero())
+                cmd.Parameters.AddWithValue("?scopeID", scopeID.ToString());
+
+            return RunCommand(cmd);
         }
 
         public RegionData GetSpecific(string regionName, UUID scopeID)
         {
-            string command = "select * from `" + m_Realm + "` where regionName = ?regionName";
+            string command = $"SELECT * FROM `{m_Realm}` WHERE `regionName` = ?regionName";
             if (scopeID.IsNotZero())
-                command += " and ScopeID = ?scopeID";
+                command += " AND `ScopeID` = ?scopeID";
 
-            using (MySqlCommand cmd = new MySqlCommand(command))
-            {
-                cmd.Parameters.AddWithValue("?regionName", regionName);
-                if (scopeID.IsNotZero())
-                    cmd.Parameters.AddWithValue("?scopeID", scopeID.ToString());
+            using MySqlCommand cmd = new(command);
 
-                List<RegionData> ret = RunCommand(cmd);
-                if (ret.Count == 0)
-                    return null;
+            cmd.Parameters.AddWithValue("?regionName", regionName);
+            if (scopeID.IsNotZero())
+                cmd.Parameters.AddWithValue("?scopeID", scopeID.ToString());
 
-                return ret[0];
-            }
+            List<RegionData> ret = RunCommand(cmd);
+            if (ret.Count == 0)
+                return null;
+
+            return ret[0];
 
         }
 
         public RegionData Get(int posX, int posY, UUID scopeID)
         {
-            string command = "select * from `" + m_Realm + "` where locX between ?startX and ?endX and locY between ?startY and ?endY";
+            string command = $"SELECT * FROM `{m_Realm}` WHERE `locX` BETWEEN ?startX AND ?endX AND `locY` BETWEEN ?startY AND ?endY";
             if (scopeID.IsNotZero())
-                command += " and ScopeID = ?scopeID";
+                command += " AND `ScopeID` = ?scopeID";
 
             int startX = posX - (int)Constants.MaximumRegionSize;
             int startY = posY - (int)Constants.MaximumRegionSize;
@@ -146,21 +144,20 @@ namespace OpenSim.Data.MySQL
 
         public RegionData Get(UUID regionID, UUID scopeID)
         {
-            string command = "select * from `"+m_Realm+"` where uuid = ?regionID";
+            string command = $"SELECT * FROM `{m_Realm}` WHERE `uuid` = ?regionID";
             if (!scopeID.IsZero())
-                command += " and ScopeID = ?scopeID";
+                command += " AND `ScopeID` = ?scopeID";
 
-            using (MySqlCommand cmd = new MySqlCommand(command))
-            {
-                cmd.Parameters.AddWithValue("?regionID", regionID.ToString());
-                cmd.Parameters.AddWithValue("?scopeID", scopeID.ToString());
+            using MySqlCommand cmd = new(command);
 
-                List<RegionData> ret = RunCommand(cmd);
-                if (ret.Count == 0)
-                    return null;
+            cmd.Parameters.AddWithValue("?regionID", regionID.ToString());
+            cmd.Parameters.AddWithValue("?scopeID", scopeID.ToString());
 
-                return ret[0];
-            }
+            List<RegionData> ret = RunCommand(cmd);
+            if (ret.Count == 0)
+                return null;
+
+            return ret[0];
         }
 
         public List<RegionData> Get(int startX, int startY, int endX, int endY, UUID scopeID)
@@ -181,9 +178,9 @@ namespace OpenSim.Data.MySQL
                 return RunCommand(cmd);
             }
  */
-            string command = "select * from `" + m_Realm + "` where locX between ?startX and ?endX and locY between ?startY and ?endY";
+            string command = $"SELECT * FROM `{m_Realm}` WHERE `locX` BETWEEN ?startX AND ?endX AND `locY` BETWEEN ?startY AND ?endY";
             if (scopeID != UUID.Zero)
-                command += " and ScopeID = ?scopeID";
+                command += " AND `ScopeID` = ?scopeID";
 
             int qstartX = startX - (int)Constants.MaximumRegionSize;
             int qstartY = startY - (int)Constants.MaximumRegionSize;
@@ -223,21 +220,23 @@ namespace OpenSim.Data.MySQL
                 dbcon.Open();
                 cmd.Connection = dbcon;
 
-                using (IDataReader result = cmd.ExecuteReader())
+                using (MySqlDataReader result = cmd.ExecuteReader())
                 {
                     while (result.Read())
                     {
-                        RegionData ret = new RegionData();
-                        ret.Data = new Dictionary<string, object>();
+                        RegionData ret = new()
+                        {
+                            Data = [],
 
-                        ret.RegionID = DBGuid.FromDB(result["uuid"]);
-                        ret.ScopeID = DBGuid.FromDB(result["ScopeID"]);
+                            RegionID = DBGuid.FromDB(result["uuid"]),
+                            ScopeID = DBGuid.FromDB(result["ScopeID"]),
 
-                        ret.RegionName = result["regionName"].ToString();
-                        ret.posX = Convert.ToInt32(result["locX"]);
-                        ret.posY = Convert.ToInt32(result["locY"]);
-                        ret.sizeX = Convert.ToInt32(result["sizeX"]);
-                        ret.sizeY = Convert.ToInt32(result["sizeY"]);
+                            RegionName = result["regionName"].ToString(),
+                            posX = Convert.ToInt32(result["locX"]),
+                            posY = Convert.ToInt32(result["locY"]),
+                            sizeX = Convert.ToInt32(result["sizeX"]),
+                            sizeY = Convert.ToInt32(result["sizeY"])
+                        };
 
                         CheckColumnNames(result);
 
@@ -271,7 +270,7 @@ namespace OpenSim.Data.MySQL
             return retList;
         }
 
-        private void CheckColumnNames(IDataReader result)
+        private void CheckColumnNames(MySqlDataReader result)
         {
             if (m_ColumnNames != null)
                 return;
@@ -306,42 +305,41 @@ namespace OpenSim.Data.MySQL
             string[] fields = new List<string>(data.Data.Keys).ToArray();
 
             using MySqlCommand cmd = new();
+
+            string update = $"UPDATE `{m_Realm}` SET `locX` = ?posX, `locY` = ?posY, `sizeX` = ?sizeX, `sizeY` = ?sizeY";
+            foreach (string field in fields)
             {
-                string update = "update `" + m_Realm + "` set locX=?posX, locY=?posY, sizeX=?sizeX, sizeY=?sizeY";
-                foreach (string field in fields)
-                {
-                    update += ", ";
-                    update += "`" + field + "` = ?" + field;
+                update += ", ";
+                update += "`" + field + "` = ?" + field;
 
-                    cmd.Parameters.AddWithValue("?" + field, data.Data[field]);
-                }
+                cmd.Parameters.AddWithValue("?" + field, data.Data[field]);
+            }
 
-                update += " where uuid = ?regionID";
+            update += " WHERE `uuid` = ?regionID";
 
-                if (!data.ScopeID.IsZero())
-                    update += " and ScopeID = ?scopeID";
+            if (!data.ScopeID.IsZero())
+                update += " AND `ScopeID` = ?scopeID";
 
-                cmd.CommandText = update;
-                cmd.Parameters.AddWithValue("?regionID", data.RegionID.ToString());
-                cmd.Parameters.AddWithValue("?regionName", data.RegionName);
-                cmd.Parameters.AddWithValue("?scopeID", data.ScopeID.ToString());
-                cmd.Parameters.AddWithValue("?posX", data.posX.ToString());
-                cmd.Parameters.AddWithValue("?posY", data.posY.ToString());
-                cmd.Parameters.AddWithValue("?sizeX", data.sizeX.ToString());
-                cmd.Parameters.AddWithValue("?sizeY", data.sizeY.ToString());
+            cmd.CommandText = update;
+            cmd.Parameters.AddWithValue("?regionID", data.RegionID.ToString());
+            cmd.Parameters.AddWithValue("?regionName", data.RegionName);
+            cmd.Parameters.AddWithValue("?scopeID", data.ScopeID.ToString());
+            cmd.Parameters.AddWithValue("?posX", data.posX.ToString());
+            cmd.Parameters.AddWithValue("?posY", data.posY.ToString());
+            cmd.Parameters.AddWithValue("?sizeX", data.sizeX.ToString());
+            cmd.Parameters.AddWithValue("?sizeY", data.sizeY.ToString());
+
+            if (ExecuteNonQuery(cmd) < 1)
+            {
+                string insert = $"INSERT INTO `{m_Realm}` (`uuid`, `ScopeID`, `locX`, `locY`, `sizeX`, `sizeY`, `regionName`, `" +
+                                string.Join("`, `", fields) +
+                                "`) VALUES ( ?regionID, ?scopeID, ?posX, ?posY, ?sizeX, ?sizeY, ?regionName, ?" + string.Join(", ?", fields) + ")";
+
+                cmd.CommandText = insert;
 
                 if (ExecuteNonQuery(cmd) < 1)
                 {
-                    string insert = "insert into `" + m_Realm + "` (`uuid`, `ScopeID`, `locX`, `locY`, `sizeX`, `sizeY`, `regionName`, `" +
-                            String.Join("`, `", fields) +
-                            "`) values ( ?regionID, ?scopeID, ?posX, ?posY, ?sizeX, ?sizeY, ?regionName, ?" + String.Join(", ?", fields) + ")";
-
-                    cmd.CommandText = insert;
-
-                    if (ExecuteNonQuery(cmd) < 1)
-                    {
-                        return false;
-                    }
+                    return false;
                 }
             }
 
@@ -350,27 +348,25 @@ namespace OpenSim.Data.MySQL
 
         public bool SetDataItem(UUID regionID, string item, string value)
         {
-            using (MySqlCommand cmd = new MySqlCommand("update `" + m_Realm + "` set `" + item + "` = ?" + item + " where uuid = ?UUID"))
-            {
-                cmd.Parameters.AddWithValue("?" + item, value);
-                cmd.Parameters.AddWithValue("?UUID", regionID.ToString());
+            using MySqlCommand cmd = new($"UPDATE `{m_Realm}` SET `" + item + "` = ?" + item + " WHERE `uuid` = ?UUID");
 
-                if (ExecuteNonQuery(cmd) > 0)
-                    return true;
-            }
+            cmd.Parameters.AddWithValue("?" + item, value);
+            cmd.Parameters.AddWithValue("?UUID", regionID.ToString());
+
+            if (ExecuteNonQuery(cmd) > 0)
+                return true;
 
             return false;
         }
 
         public bool Delete(UUID regionID)
         {
-            using (MySqlCommand cmd = new MySqlCommand("delete from `" + m_Realm + "` where uuid = ?UUID"))
-            {
-                cmd.Parameters.AddWithValue("?UUID", regionID.ToString());
+            using MySqlCommand cmd = new($"DELETE FROM `{m_Realm}` WHERE `uuid` = ?UUID");
 
-                if (ExecuteNonQuery(cmd) > 0)
-                    return true;
-            }
+            cmd.Parameters.AddWithValue("?UUID", regionID.ToString());
+
+            if (ExecuteNonQuery(cmd) > 0)
+                return true;
 
             return false;
         }
@@ -402,16 +398,15 @@ namespace OpenSim.Data.MySQL
 
         private List<RegionData> Get(int regionFlags, UUID scopeID)
         {
-            string command = "select * from `" + m_Realm + "` where (flags & " + regionFlags.ToString() + ") <> 0";
+            string command = $"SELECT * FROM `{m_Realm}` WHERE (`flags` & " + regionFlags.ToString() + ") <> 0";
             if (!scopeID.IsZero())
-                command += " and ScopeID = ?scopeID";
+                command += " AND `ScopeID` = ?scopeID";
 
-            using (MySqlCommand cmd = new MySqlCommand(command))
-            {
-                cmd.Parameters.AddWithValue("?scopeID", scopeID.ToString());
+            using MySqlCommand cmd = new(command);
 
-                return RunCommand(cmd);
-            }
+            cmd.Parameters.AddWithValue("?scopeID", scopeID.ToString());
+
+            return RunCommand(cmd);
         }
     }
 }

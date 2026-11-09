@@ -45,38 +45,40 @@ namespace OpenSim.Data.MySQL
 
         public override bool Delete(string principalID, string friend)
         {
-            using (MySqlCommand cmd = new MySqlCommand())
-            {
-                cmd.CommandText = String.Format("delete from {0} where PrincipalID = ?PrincipalID and Friend = ?Friend", m_Realm);
-                cmd.Parameters.AddWithValue("?PrincipalID", principalID.ToString());
-                cmd.Parameters.AddWithValue("?Friend", friend);
+            using MySqlCommand cmd = new();
 
-                ExecuteNonQuery(cmd);
-            }
+            cmd.CommandText = $"DELETE FROM {m_Realm} WHERE `PrincipalID` = ?PrincipalID AND `Friend` = ?Friend";
+
+            cmd.Parameters.AddWithValue("?PrincipalID", principalID.ToString());
+            cmd.Parameters.AddWithValue("?Friend", friend);
+
+            ExecuteNonQuery(cmd);
 
             return true;
         }
 
         public FriendsData[] GetFriends(UUID principalID)
         {
-            using (MySqlCommand cmd = new MySqlCommand())
-            {
-                cmd.CommandText = String.Format("select a.*,case when b.Flags is null then -1 else b.Flags end as TheirFlags from {0} as a left join {0} as b on a.PrincipalID = b.Friend and a.Friend = b.PrincipalID where a.PrincipalID = ?PrincipalID", m_Realm);
-                cmd.Parameters.AddWithValue("?PrincipalID", principalID.ToString());
+            using MySqlCommand cmd = new();
 
-                return DoQuery(cmd);
-            }
+            cmd.CommandText = $"SELECT a.*, CASE WHEN b.`Flags` IS NULL THEN -1 ELSE b.`Flags` END AS TheirFlags FROM {m_Realm} AS a " +
+                              $"LEFT JOIN {m_Realm} AS b ON a.`PrincipalID` = b.`Friend` AND a.`Friend` = b.`PrincipalID` WHERE a.`PrincipalID` = ?PrincipalID";
+            
+            cmd.Parameters.AddWithValue("?PrincipalID", principalID.ToString());
+
+            return DoQuery(cmd);
         }
 
         public FriendsData[] GetFriends(string principalID)
         {
-            using (MySqlCommand cmd = new MySqlCommand())
-            {
-                cmd.CommandText = String.Format("select a.*,case when b.Flags is null then -1 else b.Flags end as TheirFlags from {0} as a left join {0} as b on a.PrincipalID = b.Friend and a.Friend = b.PrincipalID where a.PrincipalID LIKE ?PrincipalID", m_Realm);
-                cmd.Parameters.AddWithValue("?PrincipalID", principalID.ToString() + '%');
+            using MySqlCommand cmd = new();
 
-                return DoQuery(cmd);
-            }
+            cmd.CommandText = $"SELECT a.*, CASE WHEN b.`Flags` IS NULL THEN -1 ELSE b.`Flags` END AS TheirFlags FROM {m_Realm} AS a " +
+                              $"LEFT JOIN {m_Realm} AS b ON a.`PrincipalID` = b.Friend AND a.`Friend` = b.`PrincipalID` WHERE a.`PrincipalID` LIKE ?PrincipalID";
+
+            cmd.Parameters.AddWithValue("?PrincipalID", principalID.ToString() + '%');
+
+            return DoQuery(cmd);
         }
     }
 }

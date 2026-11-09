@@ -87,34 +87,35 @@ namespace OpenSim.Data.MySQL
 
             using (MySqlConnection dbcon = new(ConnectionString))
             {
-                const string query = "SELECT classifieduuid, name FROM classifieds WHERE creatoruuid = ?Id";
+                string query = "SELECT `classifieduuid`, `name` FROM `classifieds` WHERE `creatoruuid` = ?Id";
                 dbcon.Open();
-                using (MySqlCommand cmd = new MySqlCommand(query, dbcon))
+
+                using (MySqlCommand cmd = new(query, dbcon))
                 {
                     cmd.Parameters.AddWithValue("?Id", creatorId.ToString());
-                    using( MySqlDataReader reader = cmd.ExecuteReader(CommandBehavior.Default))
-                    {
-                        if(reader.HasRows)
-                        {
-                            while (reader.Read())
-                            {
-                                OSDMap n = new OSDMap();
-                                UUID Id = UUID.Zero;
 
-                                string Name = null;
-                                try
-                                {
-                                    UUID.TryParse(Convert.ToString( reader["classifieduuid"]), out Id);
-                                    Name = Convert.ToString(reader["name"]);
-                                }
-                                catch (Exception e)
-                                {
-                                    m_log.ErrorFormat("[PROFILES_DATA] GetClassifiedRecords exception {0}", e.Message);
-                                }
-                                n.Add("classifieduuid", OSD.FromUUID(Id));
-                                n.Add("name", OSD.FromString(Name));
-                                data.Add(n);
+                    using MySqlDataReader reader = cmd.ExecuteReader(CommandBehavior.Default);
+
+                    if (reader.HasRows)
+                    {
+                        while (reader.Read())
+                        {
+                            OSDMap n = [];
+                            UUID Id = UUID.Zero;
+
+                            string Name = null;
+                            try
+                            {
+                                UUID.TryParse(Convert.ToString(reader["classifieduuid"]), out Id);
+                                Name = Convert.ToString(reader["name"]);
                             }
+                            catch (Exception e)
+                            {
+                                m_log.ErrorFormat("[PROFILES_DATA] GetClassifiedRecords exception {0}", e.Message);
+                            }
+                            n.Add("classifieduuid", OSD.FromUUID(Id));
+                            n.Add("name", OSD.FromString(Name));
+                            data.Add(n);
                         }
                     }
                 }
@@ -125,51 +126,16 @@ namespace OpenSim.Data.MySQL
 
         public bool UpdateClassifiedRecord(UserClassifiedAdd ad, ref string result)
         {
-             const string query = 
-                "INSERT INTO classifieds ("
-                + "`classifieduuid`,"
-                +  "`creatoruuid`,"
-                +  "`creationdate`,"
-                +  "`expirationdate`,"
-                +  "`category`,"
-                +  "`name`,"
-                +  "`description`,"
-                +  "`parceluuid`,"
-                +  "`parentestate`,"
-                +  "`snapshotuuid`,"
-                +  "`simname`,"
-                +  "`posglobal`,"
-                +  "`parcelname`,"
-                +  "`classifiedflags`,"
-                +  "`priceforlisting`) "
-                + "VALUES ("
-                + "?ClassifiedId,"
-                + "?CreatorId,"
-                + "?CreatedDate,"
-                + "?ExpirationDate,"
-                + "?Category,"
-                + "?Name,"
-                + "?Description,"
-                + "?ParcelId,"
-                + "?ParentEstate,"
-                + "?SnapshotId,"
-                + "?SimName,"
-                + "?GlobalPos,"
-                + "?ParcelName,"
-                + "?Flags,"
-                + "?ListingPrice ) "
-                + "ON DUPLICATE KEY UPDATE "
-                + "category=?Category, "
-                + "expirationdate=?ExpirationDate, "
-                + "name=?Name, "
-                + "description=?Description, "
-                + "parentestate=?ParentEstate, "
-                + "posglobal=?GlobalPos, "
-                + "parcelname=?ParcelName, "
-                + "classifiedflags=?Flags, "
-                + "priceforlisting=?ListingPrice, "
-                + "snapshotuuid=?SnapshotId"
-                ;
+             string query = "INSERT INTO classifieds (`classifieduuid`, `creatoruuid`, `creationdate`, `expirationdate`, `category`, `name`, " +
+                            "`description`, `parceluuid`, `parentestate`, `snapshotuuid`, `simname`, `posglobal`, `parcelname`, `classifiedflags`, " +
+                            "`priceforlisting`) " +
+                            "VALUES (?ClassifiedId, ?CreatorId, ?CreatedDate, ?ExpirationDate, ?Category, ?Name, ?Description, ?ParcelId, " +
+                            "?ParentEstate, ?SnapshotId, ?SimName, ?GlobalPos, ?ParcelName, ?Flags, ?ListingPrice ) " +
+                            "ON DUPLICATE KEY UPDATE " +
+                            "`category` = VALUES(`category`), `expirationdate` = VALUES(`expirationdate`), `name` = VALUES(`name`), " +
+                            "`description` = VALUES(`description`), `parentestate` = VALUES(`parentestate`), `posglobal` = VALUES(`posglobal`), " +
+                            "`parcelname` = VALUES(`parcelname`), `classifiedflags` = VALUES(`classifiedflags`), " +
+                            "`priceforlisting` = VALUES(`priceforlisting`), `snapshotuuid` = VALUES(`snapshotuuid`)";
 
             if(string.IsNullOrEmpty(ad.ParcelName))
                 ad.ParcelName = "Unknown";
@@ -200,31 +166,30 @@ namespace OpenSim.Data.MySQL
 
             try
             {
-                using (MySqlConnection dbcon = new MySqlConnection(ConnectionString))
-                {
-                    dbcon.Open();
-                    using (MySqlCommand cmd = new MySqlCommand(query, dbcon))
-                    {
-                        cmd.Parameters.AddWithValue("?ClassifiedId", ad.ClassifiedId.ToString());
-                        cmd.Parameters.AddWithValue("?CreatorId", ad.CreatorId.ToString());
-                        cmd.Parameters.AddWithValue("?CreatedDate", ad.CreationDate.ToString());
-                        cmd.Parameters.AddWithValue("?ExpirationDate", ad.ExpirationDate.ToString());
-                        cmd.Parameters.AddWithValue("?Category", ad.Category.ToString());
-                        cmd.Parameters.AddWithValue("?Name", ad.Name.ToString());
-                        cmd.Parameters.AddWithValue("?Description", ad.Description.ToString());
-                        cmd.Parameters.AddWithValue("?ParcelId", ad.ParcelId.ToString());
-                        cmd.Parameters.AddWithValue("?ParentEstate", ad.ParentEstate.ToString());
-                        cmd.Parameters.AddWithValue("?SnapshotId", ad.SnapshotId.ToString ());
-                        cmd.Parameters.AddWithValue("?SimName", ad.SimName.ToString());
-                        cmd.Parameters.AddWithValue("?GlobalPos", ad.GlobalPos.ToString());
-                        cmd.Parameters.AddWithValue("?ParcelName", ad.ParcelName.ToString());
-                        cmd.Parameters.AddWithValue("?Flags", ad.Flags.ToString());
-                        cmd.Parameters.AddWithValue("?ListingPrice", ad.Price.ToString ());
+                using MySqlConnection dbcon = new(ConnectionString);
+                dbcon.Open();
 
-                        cmd.ExecuteNonQuery();
-                    }
-                    dbcon.Close();
-                }
+                using MySqlCommand cmd = new(query, dbcon);
+                
+                cmd.Parameters.AddWithValue("?ClassifiedId", ad.ClassifiedId.ToString());
+                cmd.Parameters.AddWithValue("?CreatorId", ad.CreatorId.ToString());
+                cmd.Parameters.AddWithValue("?CreatedDate", ad.CreationDate.ToString());
+                cmd.Parameters.AddWithValue("?ExpirationDate", ad.ExpirationDate.ToString());
+                cmd.Parameters.AddWithValue("?Category", ad.Category.ToString());
+                cmd.Parameters.AddWithValue("?Name", ad.Name.ToString());
+                cmd.Parameters.AddWithValue("?Description", ad.Description.ToString());
+                cmd.Parameters.AddWithValue("?ParcelId", ad.ParcelId.ToString());
+                cmd.Parameters.AddWithValue("?ParentEstate", ad.ParentEstate.ToString());
+                cmd.Parameters.AddWithValue("?SnapshotId", ad.SnapshotId.ToString());
+                cmd.Parameters.AddWithValue("?SimName", ad.SimName.ToString());
+                cmd.Parameters.AddWithValue("?GlobalPos", ad.GlobalPos.ToString());
+                cmd.Parameters.AddWithValue("?ParcelName", ad.ParcelName.ToString());
+                cmd.Parameters.AddWithValue("?Flags", ad.Flags.ToString());
+                cmd.Parameters.AddWithValue("?ListingPrice", ad.Price.ToString());
+
+                cmd.ExecuteNonQuery();
+                
+                dbcon.Close();
             }
             catch (Exception e)
             {
@@ -237,21 +202,19 @@ namespace OpenSim.Data.MySQL
 
         public bool DeleteClassifiedRecord(UUID recordId)
         {
-            const string query = "DELETE FROM classifieds WHERE classifieduuid = ?recordId";
+            string query = "DELETE FROM `classifieds` WHERE `classifieduuid` = ?recordId";
 
             try
             {
-                using (MySqlConnection dbcon = new MySqlConnection(ConnectionString))
-                {
-                    dbcon.Open();
+                using MySqlConnection dbcon = new(ConnectionString);
+                dbcon.Open();
 
-                    using (MySqlCommand cmd = new MySqlCommand(query, dbcon))
-                    {
-                        cmd.Parameters.AddWithValue("?recordId", recordId.ToString());
-                        cmd.ExecuteNonQuery();
-                    }
-                    dbcon.Close();
+                using (MySqlCommand cmd = new(query, dbcon))
+                {
+                    cmd.Parameters.AddWithValue("?recordId", recordId.ToString());
+                    cmd.ExecuteNonQuery();
                 }
+                dbcon.Close();
             }
             catch (Exception e)
             {
@@ -263,41 +226,37 @@ namespace OpenSim.Data.MySQL
 
         public bool GetClassifiedInfo(ref UserClassifiedAdd ad, ref string result)
         {
-
-            const string query = "SELECT * FROM classifieds WHERE classifieduuid = ?AdId";
+            string query = "SELECT * FROM `classifieds` WHERE `classifieduuid` = ?AdId";
 
             try
             {
-                using (MySqlConnection dbcon = new MySqlConnection(ConnectionString))
+                using MySqlConnection dbcon = new(ConnectionString);
+                dbcon.Open();
+                using (MySqlCommand cmd = new(query, dbcon))
                 {
-                    dbcon.Open();
-                    using (MySqlCommand cmd = new MySqlCommand(query, dbcon))
-                    {
-                        cmd.Parameters.AddWithValue("?AdId", ad.ClassifiedId.ToString());
+                    cmd.Parameters.AddWithValue("?AdId", ad.ClassifiedId.ToString());
 
-                        using (MySqlDataReader reader = cmd.ExecuteReader())
-                        {
-                            if(reader.Read ())
-                            {
-                                ad.CreatorId = DBGuid.FromDB(reader["creatoruuid"]);
-                                ad.ParcelId = DBGuid.FromDB(reader["parceluuid"]);
-                                ad.SnapshotId = DBGuid.FromDB(reader["snapshotuuid"]);
-                                ad.CreationDate = Convert.ToInt32(reader["creationdate"]);
-                                ad.ExpirationDate = Convert.ToInt32(reader["expirationdate"]);
-                                ad.ParentEstate = Convert.ToInt32(reader["parentestate"]);
-                                ad.Flags = (byte)reader.GetUInt32("classifiedflags");
-                                ad.Category = Convert.ToInt32(reader["category"]);
-                                ad.Price = reader.GetInt16("priceforlisting");
-                                ad.Name = reader.GetString("name");
-                                ad.Description = reader.GetString("description");
-                                ad.SimName = reader.GetString("simname");
-                                ad.GlobalPos = reader.GetString("posglobal");
-                                ad.ParcelName = reader.GetString("parcelname");
-                            }
-                        }
+                    using MySqlDataReader reader = cmd.ExecuteReader();
+
+                    if (reader.Read())
+                    {
+                        ad.CreatorId = DBGuid.FromDB(reader["creatoruuid"]);
+                        ad.ParcelId = DBGuid.FromDB(reader["parceluuid"]);
+                        ad.SnapshotId = DBGuid.FromDB(reader["snapshotuuid"]);
+                        ad.CreationDate = Convert.ToInt32(reader["creationdate"]);
+                        ad.ExpirationDate = Convert.ToInt32(reader["expirationdate"]);
+                        ad.ParentEstate = Convert.ToInt32(reader["parentestate"]);
+                        ad.Flags = (byte)reader.GetUInt32("classifiedflags");
+                        ad.Category = Convert.ToInt32(reader["category"]);
+                        ad.Price = reader.GetInt16("priceforlisting");
+                        ad.Name = reader.GetString("name");
+                        ad.Description = reader.GetString("description");
+                        ad.SimName = reader.GetString("simname");
+                        ad.GlobalPos = reader.GetString("posglobal");
+                        ad.ParcelName = reader.GetString("parcelname");
                     }
-                    dbcon.Close();
                 }
+                dbcon.Close();
             }
             catch (Exception e)
             {
@@ -310,36 +269,35 @@ namespace OpenSim.Data.MySQL
         #region Picks Queries
         public OSDArray GetAvatarPicks(UUID avatarId)
         {
-            const string query = "SELECT `pickuuid`,`name` FROM userpicks WHERE creatoruuid = ?Id";
+            string query = "SELECT `pickuuid`,`name` FROM `userpicks` WHERE `creatoruuid` = ?Id";
 
             OSDArray data = [];
 
             try
             {
-                using (MySqlConnection dbcon = new MySqlConnection(ConnectionString))
+                using MySqlConnection dbcon = new(ConnectionString);
+                dbcon.Open();
+
+                using (MySqlCommand cmd = new(query, dbcon))
                 {
-                    dbcon.Open();
-                    using (MySqlCommand cmd = new MySqlCommand(query, dbcon))
+                    cmd.Parameters.AddWithValue("?Id", avatarId.ToString());
+
+                    using MySqlDataReader reader = cmd.ExecuteReader();
+
+                    if (reader.HasRows)
                     {
-                        cmd.Parameters.AddWithValue("?Id", avatarId.ToString());
-
-                        using (MySqlDataReader reader = cmd.ExecuteReader())
+                        while (reader.Read())
                         {
-                            if(reader.HasRows)
-                            {
-                                while (reader.Read())
-                                {
-                                    OSDMap record = new OSDMap();
-
-                                    record.Add("pickuuid",OSD.FromString((string)reader["pickuuid"]));
-                                    record.Add("name",OSD.FromString((string)reader["name"]));
-                                    data.Add(record);
-                                }
-                            }
+                            OSDMap record = new OSDMap
+                                    {
+                                        { "pickuuid", OSD.FromString((string)reader["pickuuid"]) },
+                                        { "name", OSD.FromString((string)reader["name"]) }
+                                    };
+                            data.Add(record);
                         }
                     }
-                    dbcon.Close();
                 }
+                dbcon.Close();
             }
             catch (Exception e)
             {
@@ -350,49 +308,47 @@ namespace OpenSim.Data.MySQL
 
         public UserProfilePick GetPickInfo(UUID avatarId, UUID pickId)
         {
-            UserProfilePick pick = new UserProfilePick();
-            const string query = "SELECT * FROM userpicks WHERE creatoruuid = ?CreatorId AND pickuuid =  ?PickId";
+            UserProfilePick pick = new();
+            string query = "SELECT * FROM `userpicks` WHERE `creatoruuid` = ?CreatorId AND `pickuuid` = ?PickId";
 
             try
             {
-                using (MySqlConnection dbcon = new MySqlConnection(ConnectionString))
+                using MySqlConnection dbcon = new(ConnectionString);
+                dbcon.Open();
+
+                using (MySqlCommand cmd = new(query, dbcon))
                 {
-                    dbcon.Open();
-                    using (MySqlCommand cmd = new MySqlCommand(query, dbcon))
+                    cmd.Parameters.AddWithValue("?CreatorId", avatarId.ToString());
+                    cmd.Parameters.AddWithValue("?PickId", pickId.ToString());
+
+                    using MySqlDataReader reader = cmd.ExecuteReader();
+
+                    if (reader.HasRows)
                     {
-                        cmd.Parameters.AddWithValue("?CreatorId", avatarId.ToString());
-                        cmd.Parameters.AddWithValue("?PickId", pickId.ToString());
+                        reader.Read();
 
-                        using (MySqlDataReader reader = cmd.ExecuteReader())
-                        {
-                            if(reader.HasRows)
-                            {
-                                reader.Read();
+                        string description = (string)reader["description"];
 
-                                string description = (string)reader["description"];
+                        if (string.IsNullOrEmpty(description))
+                            description = "No description given.";
 
-                                if (string.IsNullOrEmpty(description))
-                                    description = "No description given.";
-
-                                UUID.TryParse((string)reader["pickuuid"], out pick.PickId);
-                                UUID.TryParse((string)reader["creatoruuid"], out pick.CreatorId);
-                                UUID.TryParse((string)reader["parceluuid"], out pick.ParcelId);
-                                UUID.TryParse((string)reader["snapshotuuid"], out pick.SnapshotId);
-                                pick.GlobalPos = (string)reader["posglobal"];
-                                pick.Gatekeeper = (string)reader["gatekeeper"];
-                                bool.TryParse((string)reader["toppick"], out pick.TopPick);
-                                bool.TryParse((string)reader["enabled"], out pick.Enabled);
-                                pick.Name = (string)reader["name"];
-                                pick.Desc = description;
-                                pick.ParcelName = (string)reader["user"];
-                                pick.OriginalName = (string)reader["originalname"];
-                                pick.SimName = (string)reader["simname"];
-                                pick.SortOrder = (int)reader["sortorder"];
-                            }
-                        }
+                        UUID.TryParse((string)reader["pickuuid"], out pick.PickId);
+                        UUID.TryParse((string)reader["creatoruuid"], out pick.CreatorId);
+                        UUID.TryParse((string)reader["parceluuid"], out pick.ParcelId);
+                        UUID.TryParse((string)reader["snapshotuuid"], out pick.SnapshotId);
+                        pick.GlobalPos = (string)reader["posglobal"];
+                        pick.Gatekeeper = (string)reader["gatekeeper"];
+                        bool.TryParse((string)reader["toppick"], out pick.TopPick);
+                        bool.TryParse((string)reader["enabled"], out pick.Enabled);
+                        pick.Name = (string)reader["name"];
+                        pick.Desc = description;
+                        pick.ParcelName = (string)reader["user"];
+                        pick.OriginalName = (string)reader["originalname"];
+                        pick.SimName = (string)reader["simname"];
+                        pick.SortOrder = (int)reader["sortorder"];
                     }
-                    dbcon.Close();
                 }
+                dbcon.Close();
             }
             catch (Exception e)
             {
@@ -403,60 +359,39 @@ namespace OpenSim.Data.MySQL
 
         public bool UpdatePicksRecord(UserProfilePick pick)
         {
-            const string query =
-                "INSERT INTO userpicks VALUES ("
-                + "?PickId,"
-                + "?CreatorId,"
-                + "?TopPick,"
-                + "?ParcelId,"
-                + "?Name,"
-                + "?Desc,"
-                + "?SnapshotId,"
-                + "?User,"
-                + "?Original,"
-                + "?SimName,"
-                + "?GlobalPos,"
-                + "?SortOrder,"
-                + "?Enabled,"
-                + "?Gatekeeper)"
-                + "ON DUPLICATE KEY UPDATE "
-                + "parceluuid=?ParcelId,"
-                + "name=?Name,"
-                + "description=?Desc,"
-                + "user=?User,"
-                + "simname=?SimName,"
-                + "snapshotuuid=?SnapshotId,"
-                + "pickuuid=?PickId,"
-                + "posglobal=?GlobalPos,"
-                + "gatekeeper=?Gatekeeper"
-                ;
+            string query = "INSERT INTO `userpicks` (`pickuuid`, `creatoruuid`, `toppick`, `parceluuid`, `name`, `description`, `snapshotuuid`, " +
+                           "`user`, `originalname`, `simname`, `posglobal`, `sortorder`, `enabled`, `gatekeeper`) " +
+                           "VALUES ( ?PickId, ?CreatorId, ?TopPick, ?ParcelId, ?Name, ?Desc, ?SnapshotId, ?User, ?Original, ?SimName, " +
+                           "?GlobalPos, ?SortOrder, ?Enabled, ?Gatekeeper) ON DUPLICATE KEY UPDATE " +
+                           "`parceluuid` = VALUES(`parceluuid`), `name` = VALUES(`name`), `description` = VALUES(`description`), " +
+                           "`user` = VALUES(`user`), `simname` = VALUES(`simname`), `snapshotuuid` = VALUES(`snapshotuuid`), " +
+                           "`posglobal` = VALUES(`posglobal`), `gatekeeper` = VALUES(`gatekeeper`)";
 
             try
             {
-                using (MySqlConnection dbcon = new MySqlConnection(ConnectionString))
-                {
-                    dbcon.Open();
-                    using (MySqlCommand cmd = new MySqlCommand(query, dbcon))
-                    {
-                        cmd.Parameters.AddWithValue("?PickId", pick.PickId.ToString());
-                        cmd.Parameters.AddWithValue("?CreatorId", pick.CreatorId.ToString());
-                        cmd.Parameters.AddWithValue("?TopPick", pick.TopPick.ToString());
-                        cmd.Parameters.AddWithValue("?ParcelId", pick.ParcelId.ToString());
-                        cmd.Parameters.AddWithValue("?Name", pick.Name.ToString());
-                        cmd.Parameters.AddWithValue("?Desc", pick.Desc.ToString());
-                        cmd.Parameters.AddWithValue("?SnapshotId", pick.SnapshotId.ToString());
-                        cmd.Parameters.AddWithValue("?User", pick.ParcelName.ToString());
-                        cmd.Parameters.AddWithValue("?Original", pick.OriginalName.ToString());
-                        cmd.Parameters.AddWithValue("?SimName",pick.SimName.ToString());
-                        cmd.Parameters.AddWithValue("?GlobalPos", pick.GlobalPos);
-                        cmd.Parameters.AddWithValue("?Gatekeeper",pick.Gatekeeper);
-                        cmd.Parameters.AddWithValue("?SortOrder", pick.SortOrder.ToString ());
-                        cmd.Parameters.AddWithValue("?Enabled", pick.Enabled.ToString());
+                using MySqlConnection dbcon = new(ConnectionString);
+                dbcon.Open();
 
-                        cmd.ExecuteNonQuery();
-                    }
-                    dbcon.Close();
-                }
+                using MySqlCommand cmd = new(query, dbcon);
+                
+                cmd.Parameters.AddWithValue("?PickId", pick.PickId.ToString());
+                cmd.Parameters.AddWithValue("?CreatorId", pick.CreatorId.ToString());
+                cmd.Parameters.AddWithValue("?TopPick", pick.TopPick.ToString());
+                cmd.Parameters.AddWithValue("?ParcelId", pick.ParcelId.ToString());
+                cmd.Parameters.AddWithValue("?Name", pick.Name.ToString());
+                cmd.Parameters.AddWithValue("?Desc", pick.Desc.ToString());
+                cmd.Parameters.AddWithValue("?SnapshotId", pick.SnapshotId.ToString());
+                cmd.Parameters.AddWithValue("?User", pick.ParcelName.ToString());
+                cmd.Parameters.AddWithValue("?Original", pick.OriginalName.ToString());
+                cmd.Parameters.AddWithValue("?SimName", pick.SimName.ToString());
+                cmd.Parameters.AddWithValue("?GlobalPos", pick.GlobalPos);
+                cmd.Parameters.AddWithValue("?Gatekeeper", pick.Gatekeeper);
+                cmd.Parameters.AddWithValue("?SortOrder", pick.SortOrder.ToString());
+                cmd.Parameters.AddWithValue("?Enabled", pick.Enabled.ToString());
+
+                cmd.ExecuteNonQuery();
+                
+                dbcon.Close();
             }
             catch (Exception e)
             {
@@ -468,22 +403,20 @@ namespace OpenSim.Data.MySQL
 
         public bool DeletePicksRecord(UUID pickId)
         {
-            string query = "DELETE FROM userpicks WHERE pickuuid = ?PickId";
+            string query = "DELETE FROM `userpicks` WHERE `pickuuid` = ?PickId";
 
             try
             {
-                using (MySqlConnection dbcon = new MySqlConnection(ConnectionString))
+                using MySqlConnection dbcon = new(ConnectionString);
+                dbcon.Open();
+
+                using (MySqlCommand cmd = new(query, dbcon))
                 {
-                    dbcon.Open();
+                    cmd.Parameters.AddWithValue("?PickId", pickId.ToString());
 
-                    using (MySqlCommand cmd = new MySqlCommand(query, dbcon))
-                    {
-                        cmd.Parameters.AddWithValue("?PickId", pickId.ToString());
-
-                        cmd.ExecuteNonQuery();
-                    }
-                    dbcon.Close();
+                    cmd.ExecuteNonQuery();
                 }
+                dbcon.Close();
             }
             catch (Exception e)
             {
@@ -497,33 +430,31 @@ namespace OpenSim.Data.MySQL
         #region Avatar Notes Queries
         public bool GetAvatarNotes(ref UserProfileNotes notes)
         {  // WIP
-            const string query = "SELECT `notes` FROM usernotes WHERE useruuid = ?Id AND targetuuid = ?TargetId";
+            string query = "SELECT `notes` FROM `usernotes` WHERE `useruuid` = ?Id AND `targetuuid` = ?TargetId";
 
             try
             {
-                using (MySqlConnection dbcon = new MySqlConnection(ConnectionString))
-                {
-                    dbcon.Open();
-                    using (MySqlCommand cmd = new MySqlCommand(query, dbcon))
-                    {
-                        cmd.Parameters.AddWithValue("?Id", notes.UserId.ToString());
-                        cmd.Parameters.AddWithValue("?TargetId", notes.TargetId.ToString());
+                using MySqlConnection dbcon = new(ConnectionString);
+                dbcon.Open();
 
-                        using (MySqlDataReader reader = cmd.ExecuteReader(CommandBehavior.SingleRow))
-                        {
-                            if(reader.HasRows)
-                            {
-                                reader.Read();
-                                notes.Notes = OSD.FromString((string)reader["notes"]);
-                            }
-                            else
-                            {
-                                notes.Notes = OSD.FromString("");
-                            }
-                        }
+                using (MySqlCommand cmd = new(query, dbcon))
+                {
+                    cmd.Parameters.AddWithValue("?Id", notes.UserId.ToString());
+                    cmd.Parameters.AddWithValue("?TargetId", notes.TargetId.ToString());
+
+                    using MySqlDataReader reader = cmd.ExecuteReader(CommandBehavior.SingleRow);
+
+                    if (reader.HasRows)
+                    {
+                        reader.Read();
+                        notes.Notes = OSD.FromString((string)reader["notes"]);
                     }
-                    dbcon.Close();
+                    else
+                    {
+                        notes.Notes = OSD.FromString("");
+                    }
                 }
+                dbcon.Close();
             }
             catch (Exception e)
             {
@@ -540,37 +471,30 @@ namespace OpenSim.Data.MySQL
             if(string.IsNullOrEmpty(note.Notes))
             {
                 remove = true;
-                query = "DELETE FROM usernotes WHERE useruuid=?UserId AND targetuuid=?TargetId";
+                query = "DELETE FROM `usernotes` WHERE `useruuid` = ?UserId AND `targetuuid` = ?TargetId";
             }
             else
             {
                 remove = false;
-                query = "INSERT INTO usernotes VALUES (" 
-                    + "?UserId,"
-                    + "?TargetId,"
-                    + "?Notes )"
-                    + "ON DUPLICATE KEY "
-                    + "UPDATE "
-                    + "notes=?Notes"
-                    ;
+                query = "INSERT INTO `usernotes` (`useruuid`, `targetuuid`, `notes`) VALUES (?UserId, ?TargetId, ?Notes )" +
+                        "ON DUPLICATE KEY UPDATE `notes` = ?Notes";
             }
 
             try
             {
-                using (MySqlConnection dbcon = new MySqlConnection(ConnectionString))
-                {
-                    dbcon.Open();
-                    using (MySqlCommand cmd = new MySqlCommand(query, dbcon))
-                    {
-                        if(!remove)
-                            cmd.Parameters.AddWithValue("?Notes", note.Notes);
-                        cmd.Parameters.AddWithValue("?TargetId", note.TargetId.ToString ());
-                        cmd.Parameters.AddWithValue("?UserId", note.UserId.ToString());
+                using MySqlConnection dbcon = new(ConnectionString);
+                dbcon.Open();
 
-                        cmd.ExecuteNonQuery();
-                    }
-                    dbcon.Close();
+                using (MySqlCommand cmd = new(query, dbcon))
+                {
+                    if (!remove)
+                        cmd.Parameters.AddWithValue("?Notes", note.Notes);
+                    cmd.Parameters.AddWithValue("?TargetId", note.TargetId.ToString());
+                    cmd.Parameters.AddWithValue("?UserId", note.UserId.ToString());
+
+                    cmd.ExecuteNonQuery();
                 }
+                dbcon.Close();
             }
             catch (Exception e)
             {
@@ -585,113 +509,84 @@ namespace OpenSim.Data.MySQL
         #region Avatar Properties
         public bool GetAvatarProperties(ref UserProfileProperties props, ref string result)
         {
-            string query = "SELECT * FROM userprofile WHERE useruuid = ?Id";
+            string query = "SELECT * FROM `userprofile` WHERE `useruuid` = ?Id";
 
             try
             {
-                using (MySqlConnection dbcon = new MySqlConnection(ConnectionString))
+                using MySqlConnection dbcon = new(ConnectionString);
+                dbcon.Open();
+
+                using (MySqlCommand cmd = new(query, dbcon))
                 {
-                    dbcon.Open();
-                    using (MySqlCommand cmd = new MySqlCommand(query, dbcon))
+                    cmd.Parameters.AddWithValue("?Id", props.UserId.ToString());
+
+                    using MySqlDataReader reader = cmd.ExecuteReader(CommandBehavior.SingleRow);
+
+                    if (reader.HasRows)
                     {
-                        cmd.Parameters.AddWithValue("?Id", props.UserId.ToString());
-
-                        using (MySqlDataReader reader = cmd.ExecuteReader(CommandBehavior.SingleRow))
-                        {
-                            if(reader.HasRows)
-                            {
-                                m_log.DebugFormat("[PROFILES_DATA]" +
-                                                  ": Getting data for {0}.", props.UserId);
-                                reader.Read();
-                                props.WebUrl = (string)reader["profileURL"];
-                                UUID.TryParse((string)reader["profileImage"], out props.ImageId);
-                                props.AboutText = (string)reader["profileAboutText"];
-                                UUID.TryParse((string)reader["profileFirstImage"], out props.FirstLifeImageId);
-                                props.FirstLifeText = (string)reader["profileFirstText"];
-                                UUID.TryParse((string)reader["profilePartner"], out props.PartnerId);
-                                props.WantToMask = (int)reader["profileWantToMask"];
-                                props.WantToText = (string)reader["profileWantToText"];
-                                props.SkillsMask = (int)reader["profileSkillsMask"];
-                                props.SkillsText = (string)reader["profileSkillsText"];
-                                props.Language = (string)reader["profileLanguages"];
-                            }
-                            else
-                            {
-                                m_log.DebugFormat("[PROFILES_DATA]" +
-                                                 ": No data for {0}", props.UserId);
-
-                                props.WebUrl = string.Empty;
-                                props.ImageId = UUID.Zero;
-                                props.AboutText = string.Empty;
-                                props.FirstLifeImageId = UUID.Zero;
-                                props.FirstLifeText = string.Empty;
-                                props.PartnerId = UUID.Zero;
-                                props.WantToMask = 0;
-                                props.WantToText = string.Empty;
-                                props.SkillsMask = 0;
-                                props.SkillsText = string.Empty;
-                                props.Language = string.Empty;
-                                props.PublishProfile = false;
-                                props.PublishMature = false;
-
-                                query = "INSERT INTO userprofile ("
-                                    + "useruuid, "
-                                    + "profilePartner, "
-                                    + "profileAllowPublish, "
-                                    + "profileMaturePublish, "
-                                    + "profileURL, "
-                                    + "profileWantToMask, "
-                                    + "profileWantToText, "
-                                    + "profileSkillsMask, "
-                                    + "profileSkillsText, "
-                                    + "profileLanguages, "
-                                    + "profileImage, "
-                                    + "profileAboutText, "
-                                    + "profileFirstImage, "
-                                    + "profileFirstText) VALUES ("
-                                    + "?userId, "
-                                    + "?profilePartner, "
-                                    + "?profileAllowPublish, "
-                                    + "?profileMaturePublish, "
-                                    + "?profileURL, "
-                                    + "?profileWantToMask, "
-                                    + "?profileWantToText, "
-                                    + "?profileSkillsMask, "
-                                    + "?profileSkillsText, "
-                                    + "?profileLanguages, "
-                                    + "?profileImage, "
-                                    + "?profileAboutText, "
-                                    + "?profileFirstImage, "
-                                    + "?profileFirstText)"
-                                    ;
-
-                                dbcon.Close();
-                                dbcon.Open();
-
-                                using (MySqlCommand put = new MySqlCommand(query, dbcon))
-                                {
-                                    put.Parameters.AddWithValue("?userId", props.UserId.ToString());
-                                    put.Parameters.AddWithValue("?profilePartner", props.PartnerId.ToString());
-                                    put.Parameters.AddWithValue("?profileAllowPublish", props.PublishProfile);
-                                    put.Parameters.AddWithValue("?profileMaturePublish", props.PublishMature);
-                                    put.Parameters.AddWithValue("?profileURL", props.WebUrl);
-                                    put.Parameters.AddWithValue("?profileWantToMask", props.WantToMask);
-                                    put.Parameters.AddWithValue("?profileWantToText", props.WantToText);
-                                    put.Parameters.AddWithValue("?profileSkillsMask", props.SkillsMask);
-                                    put.Parameters.AddWithValue("?profileSkillsText", props.SkillsText);
-                                    put.Parameters.AddWithValue("?profileLanguages", props.Language);
-                                    put.Parameters.AddWithValue("?profileImage", props.ImageId.ToString());
-                                    put.Parameters.AddWithValue("?profileAboutText", props.AboutText);
-                                    put.Parameters.AddWithValue("?profileFirstImage", props.FirstLifeImageId.ToString());
-                                    put.Parameters.AddWithValue("?profileFirstText", props.FirstLifeText);
-
-                                    put.ExecuteNonQuery();
-                                }
-                            }
-                        }
+                        m_log.DebugFormat("[PROFILES_DATA]: Getting data for {0}", props.UserId);
+                        reader.Read();
+                        props.WebUrl = (string)reader["profileURL"];
+                        UUID.TryParse((string)reader["profileImage"], out props.ImageId);
+                        props.AboutText = (string)reader["profileAboutText"];
+                        UUID.TryParse((string)reader["profileFirstImage"], out props.FirstLifeImageId);
+                        props.FirstLifeText = (string)reader["profileFirstText"];
+                        UUID.TryParse((string)reader["profilePartner"], out props.PartnerId);
+                        props.WantToMask = (int)reader["profileWantToMask"];
+                        props.WantToText = (string)reader["profileWantToText"];
+                        props.SkillsMask = (int)reader["profileSkillsMask"];
+                        props.SkillsText = (string)reader["profileSkillsText"];
+                        props.Language = (string)reader["profileLanguages"];
                     }
-                    dbcon.Close();
+                    else
+                    {
+                        m_log.DebugFormat("[PROFILES_DATA]: No data for {0}", props.UserId);
+
+                        props.WebUrl = string.Empty;
+                        props.ImageId = UUID.Zero;
+                        props.AboutText = string.Empty;
+                        props.FirstLifeImageId = UUID.Zero;
+                        props.FirstLifeText = string.Empty;
+                        props.PartnerId = UUID.Zero;
+                        props.WantToMask = 0;
+                        props.WantToText = string.Empty;
+                        props.SkillsMask = 0;
+                        props.SkillsText = string.Empty;
+                        props.Language = string.Empty;
+                        props.PublishProfile = false;
+                        props.PublishMature = false;
+
+                        query = "INSERT INTO `userprofile` (`useruuid`, `profilePartner`, `profileAllowPublish`, `profileMaturePublish`, " +
+                                "`profileURL`, `profileWantToMask`, `profileWantToText`, `profileSkillsMask`, `profileSkillsText`, " +
+                                "`profileLanguages`, `profileImage`, `profileAboutText`, `profileFirstImage`, `profileFirstText`) " +
+                                "VALUES (?userId, ?profilePartner, ?profileAllowPublish, ?profileMaturePublish, ?profileURL, " +
+                                "?profileWantToMask, ?profileWantToText, ?profileSkillsMask, ?profileSkillsText, ?profileLanguages, " +
+                                "?profileImage, ?profileAboutText, ?profileFirstImage, ?profileFirstText)";
+
+                        dbcon.Close();
+                        dbcon.Open();
+
+                        using MySqlCommand put = new(query, dbcon);
+
+                        put.Parameters.AddWithValue("?userId", props.UserId.ToString());
+                        put.Parameters.AddWithValue("?profilePartner", props.PartnerId.ToString());
+                        put.Parameters.AddWithValue("?profileAllowPublish", props.PublishProfile);
+                        put.Parameters.AddWithValue("?profileMaturePublish", props.PublishMature);
+                        put.Parameters.AddWithValue("?profileURL", props.WebUrl);
+                        put.Parameters.AddWithValue("?profileWantToMask", props.WantToMask);
+                        put.Parameters.AddWithValue("?profileWantToText", props.WantToText);
+                        put.Parameters.AddWithValue("?profileSkillsMask", props.SkillsMask);
+                        put.Parameters.AddWithValue("?profileSkillsText", props.SkillsText);
+                        put.Parameters.AddWithValue("?profileLanguages", props.Language);
+                        put.Parameters.AddWithValue("?profileImage", props.ImageId.ToString());
+                        put.Parameters.AddWithValue("?profileAboutText", props.AboutText);
+                        put.Parameters.AddWithValue("?profileFirstImage", props.FirstLifeImageId.ToString());
+                        put.Parameters.AddWithValue("?profileFirstText", props.FirstLifeText);
+
+                        put.ExecuteNonQuery();
+                    }
                 }
+                dbcon.Close();
             }
             catch (Exception e)
             {
@@ -704,29 +599,26 @@ namespace OpenSim.Data.MySQL
 
         public bool UpdateAvatarProperties(ref UserProfileProperties props, ref string result)
         {
-            const string query = "UPDATE userprofile SET profileURL=?profileURL,"
-                + "profileImage=?image, profileAboutText=?abouttext,"
-                + "profileFirstImage=?firstlifeimage, profileFirstText=?firstlifetext "
-                + "WHERE useruuid=?uuid";
+            string query = "UPDATE `userprofile` SET `profileURL` = ?profileURL, `profileImage` = ?image, `profileAboutText` = ?abouttext, " +
+                           "`profileFirstImage` = ?firstlifeimage, `profileFirstText` = ?firstlifetext WHERE `useruuid` = ?uuid";
 
             try
             {
-                using (MySqlConnection dbcon = new MySqlConnection(ConnectionString))
-                {
-                    dbcon.Open();
-                    using (MySqlCommand cmd = new MySqlCommand(query, dbcon))
-                    {
-                        cmd.Parameters.AddWithValue("?profileURL", props.WebUrl);
-                        cmd.Parameters.AddWithValue("?image", props.ImageId.ToString());
-                        cmd.Parameters.AddWithValue("?abouttext", props.AboutText);
-                        cmd.Parameters.AddWithValue("?firstlifeimage", props.FirstLifeImageId.ToString());
-                        cmd.Parameters.AddWithValue("?firstlifetext", props.FirstLifeText);
-                        cmd.Parameters.AddWithValue("?uuid", props.UserId.ToString());
+                using MySqlConnection dbcon = new(ConnectionString);
+                dbcon.Open();
 
-                        cmd.ExecuteNonQuery();
-                    }
-                    dbcon.Close();
-                }
+                using MySqlCommand cmd = new(query, dbcon);
+                
+                 cmd.Parameters.AddWithValue("?profileURL", props.WebUrl);
+                 cmd.Parameters.AddWithValue("?image", props.ImageId.ToString());
+                 cmd.Parameters.AddWithValue("?abouttext", props.AboutText);
+                 cmd.Parameters.AddWithValue("?firstlifeimage", props.FirstLifeImageId.ToString());
+                 cmd.Parameters.AddWithValue("?firstlifetext", props.FirstLifeText);
+                 cmd.Parameters.AddWithValue("?uuid", props.UserId.ToString());
+
+                 cmd.ExecuteNonQuery();
+                
+                dbcon.Close();
             }
             catch (Exception e)
             {
@@ -741,31 +633,25 @@ namespace OpenSim.Data.MySQL
         #region Avatar Interests
         public bool UpdateAvatarInterests(UserProfileProperties up, ref string result)
         {
-            const string query = "UPDATE userprofile SET "
-                + "profileWantToMask=?WantMask, "
-                + "profileWantToText=?WantText,"
-                + "profileSkillsMask=?SkillsMask,"
-                + "profileSkillsText=?SkillsText, "
-                + "profileLanguages=?Languages "
-                + "WHERE useruuid=?uuid";
+            string query = "UPDATE `userprofile` SET `profileWantToMask` = ?WantMask, `profileWantToText` = ?WantText, " +
+                           "`profileSkillsMask` = ?SkillsMask, `profileSkillsText` = ?SkillsText, `profileLanguages` = ?Languages " +
+                           "WHERE `useruuid` = ?uuid";
 
             try
             {
-                using (MySqlConnection dbcon = new MySqlConnection(ConnectionString))
-                {
-                    dbcon.Open();
-                    using (MySqlCommand cmd = new MySqlCommand(query, dbcon))
-                    {
-                        cmd.Parameters.AddWithValue("?WantMask", up.WantToMask);
-                        cmd.Parameters.AddWithValue("?WantText", up.WantToText);
-                        cmd.Parameters.AddWithValue("?SkillsMask", up.SkillsMask);
-                        cmd.Parameters.AddWithValue("?SkillsText", up.SkillsText);
-                        cmd.Parameters.AddWithValue("?Languages", up.Language);
-                        cmd.Parameters.AddWithValue("?uuid", up.UserId.ToString());
+                using MySqlConnection dbcon = new(ConnectionString);
+                dbcon.Open();
 
-                        cmd.ExecuteNonQuery();
-                    }
-                }
+                using MySqlCommand cmd = new(query, dbcon);
+
+                cmd.Parameters.AddWithValue("?WantMask", up.WantToMask);
+                cmd.Parameters.AddWithValue("?WantText", up.WantToText);
+                cmd.Parameters.AddWithValue("?SkillsMask", up.SkillsMask);
+                cmd.Parameters.AddWithValue("?SkillsText", up.SkillsText);
+                cmd.Parameters.AddWithValue("?Languages", up.Language);
+                cmd.Parameters.AddWithValue("?uuid", up.UserId.ToString());
+
+                cmd.ExecuteNonQuery();
             }
             catch (Exception e)
             {
@@ -779,8 +665,7 @@ namespace OpenSim.Data.MySQL
 
         public OSDArray GetUserImageAssets(UUID avatarId)
         {
-            OSDArray data = new OSDArray();
-            const string queryA = "SELECT `snapshotuuid` FROM {0} WHERE `creatoruuid` = ?Id";
+            OSDArray data = [];
 
             // Get classified image assets
 
@@ -790,7 +675,7 @@ namespace OpenSim.Data.MySQL
                 {
                     dbcon.Open();
 
-                    using (MySqlCommand cmd = new MySqlCommand(string.Format (queryA,"`classifieds`"), dbcon))
+                    using (MySqlCommand cmd = new("SELECT `snapshotuuid` FROM `classifieds` WHERE `creatoruuid` = ?Id", dbcon))
                     {
                         cmd.Parameters.AddWithValue("?Id", avatarId.ToString());
 
@@ -809,7 +694,7 @@ namespace OpenSim.Data.MySQL
                     dbcon.Close();
                     dbcon.Open();
 
-                    using (MySqlCommand cmd = new MySqlCommand(string.Format (queryA,"`userpicks`"), dbcon))
+                    using (MySqlCommand cmd = new("SELECT `snapshotuuid` FROM `userpicks` WHERE `creatoruuid` = ?Id", dbcon))
                     {
                         cmd.Parameters.AddWithValue("?Id", avatarId.ToString());
 
@@ -828,9 +713,7 @@ namespace OpenSim.Data.MySQL
                     dbcon.Close();
                     dbcon.Open();
 
-                    const string queryB = "SELECT `profileImage`, `profileFirstImage` FROM `userprofile` WHERE `useruuid` = ?Id";
-
-                    using (MySqlCommand cmd = new MySqlCommand(queryB, dbcon))
+                    using (MySqlCommand cmd = new("SELECT `profileImage`, `profileFirstImage` FROM `userprofile` WHERE `useruuid` = ?Id", dbcon))
                     {
                         cmd.Parameters.AddWithValue("?Id", avatarId.ToString());
 
@@ -859,45 +742,44 @@ namespace OpenSim.Data.MySQL
         #region User Preferences
         public bool GetUserPreferences(ref UserPreferences pref, ref string result)
         {
-            const string query = "SELECT imviaemail,visible,email FROM usersettings WHERE useruuid = ?Id";
+            string query = "SELECT `imviaemail`, `visible`, `email` FROM `usersettings` WHERE `useruuid` = ?Id";
 
             try
             {
-                using (MySqlConnection dbcon = new MySqlConnection(ConnectionString))
+                using MySqlConnection dbcon = new(ConnectionString);
+                dbcon.Open();
+
+                using (MySqlCommand cmd = new(query, dbcon))
                 {
-                    dbcon.Open();
-                    using (MySqlCommand cmd = new MySqlCommand(query, dbcon))
+                    cmd.Parameters.AddWithValue("?Id", pref.UserId.ToString());
+                    using (MySqlDataReader reader = cmd.ExecuteReader())
                     {
-                        cmd.Parameters.AddWithValue("?Id", pref.UserId.ToString());
-                        using (MySqlDataReader reader = cmd.ExecuteReader())
+                        if (reader.HasRows)
                         {
-                            if (reader.HasRows)
+                            reader.Read();
+                            bool.TryParse((string)reader["imviaemail"], out pref.IMViaEmail);
+                            bool.TryParse((string)reader["visible"], out pref.Visible);
+                            pref.EMail = (string)reader["email"];
+                        }
+                        else
+                        {
+                            dbcon.Close();
+                            dbcon.Open();
+
+                            string queryB = "INSERT INTO usersettings VALUES (?uuid,'false','false', ?Email)";
+
+                            using (MySqlCommand put = new(queryB, dbcon))
                             {
-                                reader.Read();
-                                bool.TryParse((string)reader["imviaemail"], out pref.IMViaEmail);
-                                bool.TryParse((string)reader["visible"], out pref.Visible);
-                                pref.EMail = (string)reader["email"];
-                            }
-                            else
-                            {
-                                dbcon.Close();
-                                dbcon.Open();
 
-                                const string queryB = "INSERT INTO usersettings VALUES (?uuid,'false','false', ?Email)";
+                                put.Parameters.AddWithValue("?Email", pref.EMail);
+                                put.Parameters.AddWithValue("?uuid", pref.UserId.ToString());
 
-                                using (MySqlCommand put = new MySqlCommand(queryB, dbcon))
-                                {
-
-                                    put.Parameters.AddWithValue("?Email", pref.EMail);
-                                    put.Parameters.AddWithValue("?uuid", pref.UserId.ToString());
-
-                                    put.ExecuteNonQuery();
-                                }
+                                put.ExecuteNonQuery();
                             }
                         }
                     }
-                    dbcon.Close();
                 }
+                dbcon.Close();
             }
             catch (Exception e)
             {
@@ -910,26 +792,23 @@ namespace OpenSim.Data.MySQL
 
         public bool UpdateUserPreferences(ref UserPreferences pref, ref string result)
         {
-            const string query = "UPDATE usersettings SET imviaemail=?ImViaEmail," 
-                + "visible=?Visible, email=?EMail "
-                + "WHERE useruuid=?uuid";
+            string query = "UPDATE `usersettings` SET `imviaemail` = ?ImViaEmail, `visible` = ?Visible, `email` = ?EMail WHERE `useruuid` = ?uuid";
 
             try
             {
-                using (MySqlConnection dbcon = new MySqlConnection(ConnectionString))
-                {
-                    dbcon.Open();
-                    using (MySqlCommand cmd = new MySqlCommand(query, dbcon))
-                    {
-                        cmd.Parameters.AddWithValue("?ImViaEmail", pref.IMViaEmail.ToString().ToLower());
-                        cmd.Parameters.AddWithValue("?Visible", pref.Visible.ToString().ToLower());
-                        cmd.Parameters.AddWithValue("?uuid", pref.UserId.ToString());
-                        cmd.Parameters.AddWithValue("?EMail", pref.EMail.ToString().ToLower());
+                using MySqlConnection dbcon = new(ConnectionString);
+                dbcon.Open();
 
-                        cmd.ExecuteNonQuery();
-                    }
-                    dbcon.Close();
+                using (MySqlCommand cmd = new(query, dbcon))
+                {
+                    cmd.Parameters.AddWithValue("?ImViaEmail", pref.IMViaEmail.ToString().ToLower());
+                    cmd.Parameters.AddWithValue("?Visible", pref.Visible.ToString().ToLower());
+                    cmd.Parameters.AddWithValue("?uuid", pref.UserId.ToString());
+                    cmd.Parameters.AddWithValue("?EMail", pref.EMail.ToString().ToLower());
+
+                    cmd.ExecuteNonQuery();
                 }
+                dbcon.Close();
             }
             catch (Exception e)
             {
@@ -944,7 +823,7 @@ namespace OpenSim.Data.MySQL
         #region Integration
         public bool GetUserAppData(ref UserAppData props, ref string result)
         {
-            const string query = "SELECT * FROM `userdata` WHERE UserId = ?Id AND TagId = ?TagId";
+            string query = "SELECT * FROM `userdata` WHERE `UserId` = ?Id AND `TagId` = ?TagId";
 
             try
             {
@@ -966,8 +845,13 @@ namespace OpenSim.Data.MySQL
                             }
                             else
                             {
-                                const string queryB = "INSERT INTO userdata VALUES (?UserId, ?TagId, ?DataKey, ?DataVal)";
-                                using (MySqlCommand put = new MySqlCommand(queryB, dbcon))
+                                dbcon.Close();
+                                dbcon.Open();
+
+                                string queryB = "INSERT INTO `userdata` (`UserId`, `TagId`, `DataKey`, `DataVal`) " +
+                                                "VALUES (?UserId, ?TagId, ?DataKey, ?DataVal)";
+
+                                using (MySqlCommand put = new(queryB, dbcon))
                                 {
                                     put.Parameters.AddWithValue("?UserId", props.UserId.ToString());
                                     put.Parameters.AddWithValue("?TagId", props.TagId.ToString());
@@ -993,7 +877,7 @@ namespace OpenSim.Data.MySQL
 
         public bool SetUserAppData(UserAppData props, ref string result)
         {
-            const string query = "UPDATE userdata SET TagId = ?TagId, DataKey = ?DataKey, DataVal = ?DataVal WHERE UserId = ?UserId AND TagId = ?TagId";
+            string query = "UPDATE `userdata` SET `TagId` = ?TagId, `DataKey` = ?DataKey, `DataVal` = ?DataVal WHERE `UserId` = ?UserId AND `TagId` = ?TagId";
 
             try
             {

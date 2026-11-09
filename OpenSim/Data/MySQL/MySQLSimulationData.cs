@@ -89,7 +89,7 @@ namespace OpenSim.Data.MySQL
             dbcon.Close();
         }
 
-        private IDataReader ExecuteReader(MySqlCommand c)
+        private MySqlDataReader ExecuteReader(MySqlCommand c)
         {
             try
             {
@@ -121,129 +121,119 @@ namespace OpenSim.Data.MySQL
         {
             lock (m_dbLock)
             {
-                using (MySqlConnection dbcon = new MySqlConnection(m_connectionString))
+                using MySqlConnection dbcon = new(m_connectionString);
+                dbcon.Open();
+
+                using (MySqlCommand cmd = dbcon.CreateCommand())
                 {
-                    dbcon.Open();
-
-                    using (MySqlCommand cmd = dbcon.CreateCommand())
+                    foreach (SceneObjectPart prim in obj.Parts)
                     {
-                        foreach (SceneObjectPart prim in obj.Parts)
-                        {
-                            cmd.Parameters.Clear();
+                        cmd.Parameters.Clear();
 
-                            cmd.CommandText = "replace into prims (" +
-                                    "UUID, CreationDate, " +
-                                    "Name, Text, Description, " +
-                                    "SitName, TouchName, ObjectFlags, " +
-                                    "OwnerMask, NextOwnerMask, GroupMask, " +
-                                    "EveryoneMask, BaseMask, " +
-                                    "PositionX, PositionY, PositionZ, " +
-                                    "GroupPositionX, GroupPositionY, GroupPositionZ, " +
-                                    "VelocityX, VelocityY, VelocityZ, " +
-                                    "AngularVelocityX, AngularVelocityY, AngularVelocityZ, " +
-                                    "AccelerationX, AccelerationY, AccelerationZ, " +
-                                    "standtargetx, standtargety, standtargetz, " +
-                                    "RotationX, RotationY, RotationZ, RotationW, " +
-                                    "SitTargetOffsetX, SitTargetOffsetY, SitTargetOffsetZ, " +
-                                    "SitTargetOrientW, SitTargetOrientX, " +
-                                    "SitTargetOrientY, SitTargetOrientZ, " +
-                                    "RegionUUID, CreatorID, " +
-                                    "OwnerID, GroupID, " +
-                                    "LastOwnerID, RezzerID, SceneGroupID, " +
-                                    "PayPrice, PayButton1, " +
-                                    "PayButton2, PayButton3, " +
-                                    "PayButton4, LoopedSound, " +
-                                    "LoopedSoundGain, TextureAnimation, " +
-                                    "CameraEyeOffsetX, CameraEyeOffsetY, " +
-                                    "CameraEyeOffsetZ, CameraAtOffsetX, " +
-                                    "CameraAtOffsetY, CameraAtOffsetZ, " +
-                                    "ForceMouselook, ScriptAccessPin, " +
-                                    "AllowedDrop, DieAtEdge, " +
-                                    "SalePrice, SaleType, " +
-                                    "ColorR, ColorG, ColorB, ColorA, " +
-                                    "ParticleSystem, ClickAction, Material, " +
-                                    "CollisionSound, CollisionSoundVolume, " +
-                                    "PassTouches, " +
-                                    "PassCollisions, " +
-                                    "LinkNumber, MediaURL, KeyframeMotion, AttachedPosX, " +
-                                    "AttachedPosY, AttachedPosZ, " +
-                                    "PhysicsShapeType, Density, GravityModifier, " +
-                                    "Friction, Restitution, Vehicle, PhysInertia, DynAttrs, " +
-                                    "RotationAxisLocks, sopanims, sitactrange, pseudocrc, " +
-                                    "lnkstBinData, StartStr" +
-                                    ") values (" + "?UUID, " +
-                                    "?CreationDate, ?Name, ?Text, " +
-                                    "?Description, ?SitName, ?TouchName, " +
-                                    "?ObjectFlags, ?OwnerMask, ?NextOwnerMask, " +
-                                    "?GroupMask, ?EveryoneMask, ?BaseMask, " +
-                                    "?PositionX, ?PositionY, ?PositionZ, " +
-                                    "?GroupPositionX, ?GroupPositionY, ?GroupPositionZ, " +
-                                    "?VelocityX, ?VelocityY, ?VelocityZ, "+
-                                    "?AngularVelocityX, ?AngularVelocityY, ?AngularVelocityZ, " +
-                                    "?AccelerationX, ?AccelerationY, ?AccelerationZ, " +
-                                    "?standtargetx, ?standtargety, ?standtargetz, " +
-                                    "?RotationX, ?RotationY, ?RotationZ, " +
-                                    "?RotationW, ?SitTargetOffsetX, " +
-                                    "?SitTargetOffsetY, ?SitTargetOffsetZ, " +
-                                    "?SitTargetOrientW, ?SitTargetOrientX, " +
-                                    "?SitTargetOrientY, ?SitTargetOrientZ, " +
-                                    "?RegionUUID, ?CreatorID, ?OwnerID, " +
-                                    "?GroupID, ?LastOwnerID, ?RezzerID, ?SceneGroupID, " +
-                                    "?PayPrice, ?PayButton1, ?PayButton2, " +
-                                    "?PayButton3, ?PayButton4, ?LoopedSound, " +
-                                    "?LoopedSoundGain, ?TextureAnimation, " +
-                                    "?CameraEyeOffsetX, ?CameraEyeOffsetY, " +
-                                    "?CameraEyeOffsetZ, ?CameraAtOffsetX, " +
-                                    "?CameraAtOffsetY, ?CameraAtOffsetZ, " +
-                                    "?ForceMouselook, ?ScriptAccessPin, " +
-                                    "?AllowedDrop, ?DieAtEdge, ?SalePrice, " +
-                                    "?SaleType, ?ColorR, ?ColorG, " +
-                                    "?ColorB, ?ColorA, ?ParticleSystem, " +
-                                    "?ClickAction, ?Material, ?CollisionSound, " +
-                                    "?CollisionSoundVolume, ?PassTouches, ?PassCollisions, " +
-                                    "?LinkNumber, ?MediaURL, ?KeyframeMotion, ?AttachedPosX, " +
-                                    "?AttachedPosY, ?AttachedPosZ, " +
-                                    "?PhysicsShapeType, ?Density, ?GravityModifier, " +
-                                    "?Friction, ?Restitution, ?Vehicle, ?PhysInertia, ?DynAttrs, " +
-                                    "?RotationAxisLocks, ?sopanims, ?sitactrange, ?pseudocrc, " +
-                                    "?lnkstBinData, ?StartStr)";
+                        cmd.CommandText = "INSERT INTO `prims` (" +
+                                          "`UUID`, `CreationDate`, `Name`, `Text`, `Description`, `SitName`, `TouchName`, `ObjectFlags`, " +
+                                          "`OwnerMask`, `NextOwnerMask`, `GroupMask`, `EveryoneMask`, `BaseMask`, `PositionX`, `PositionY`, `PositionZ`, " +
+                                          "`GroupPositionX`, `GroupPositionY`, `GroupPositionZ`, `VelocityX`, `VelocityY`, `VelocityZ`, " +
+                                          "`AngularVelocityX`, `AngularVelocityY`, `AngularVelocityZ`, `AccelerationX`, `AccelerationY`, `AccelerationZ`, " +
+                                          "`standtargetx`, `standtargety`, `standtargetz`, `RotationX`, `RotationY`, `RotationZ`, `RotationW`, " +
+                                          "`SitTargetOffsetX`, `SitTargetOffsetY`, `SitTargetOffsetZ`, `SitTargetOrientW`, `SitTargetOrientX`, " +
+                                          "`SitTargetOrientY`, `SitTargetOrientZ`, `RegionUUID`, `CreatorID`, `OwnerID`, `GroupID`, " +
+                                          "`LastOwnerID`, `RezzerID`, `SceneGroupID`, `PayPrice`, `PayButton1`, `PayButton2`, `PayButton3`, `PayButton4`, " +
+                                          "`LoopedSound`, `LoopedSoundGain`, `TextureAnimation`, `CameraEyeOffsetX`, `CameraEyeOffsetY`, " +
+                                          "`CameraEyeOffsetZ`, `CameraAtOffsetX`, `CameraAtOffsetY`, `CameraAtOffsetZ`, `ForceMouselook`, `ScriptAccessPin`, " +
+                                          "`AllowedDrop`, `DieAtEdge`, `SalePrice`, `SaleType`, `ColorR`, `ColorG`, `ColorB`, `ColorA`, " +
+                                          "`ParticleSystem`, `ClickAction`, `Material`, `CollisionSound`, `CollisionSoundVolume`, `PassTouches`, " +
+                                          "`PassCollisions`, `LinkNumber`, `MediaURL`, `KeyframeMotion`, `AttachedPosX`, `AttachedPosY`, `AttachedPosZ`, " +
+                                          "`PhysicsShapeType`, `Density`, `GravityModifier`, `Friction`, `Restitution`, `Vehicle`, `PhysInertia`, " +
+                                          "`DynAttrs`, `RotationAxisLocks`, `sopanims`, `sitactrange`, `pseudocrc`, `lnkstBinData`, `StartStr`" +
+                                          ") VALUES ( " +
+                                          "?UUID, ?CreationDate, ?Name, ?Text, ?Description, ?SitName, ?TouchName, ?ObjectFlags, ?OwnerMask, ?NextOwnerMask, " +
+                                          "?GroupMask, ?EveryoneMask, ?BaseMask, ?PositionX, ?PositionY, ?PositionZ, ?GroupPositionX, ?GroupPositionY, ?GroupPositionZ, " +
+                                          "?VelocityX, ?VelocityY, ?VelocityZ, ?AngularVelocityX, ?AngularVelocityY, ?AngularVelocityZ, " +
+                                          "?AccelerationX, ?AccelerationY, ?AccelerationZ, ?standtargetx, ?standtargety, ?standtargetz, " +
+                                          "?RotationX, ?RotationY, ?RotationZ, ?RotationW, ?SitTargetOffsetX, ?SitTargetOffsetY, ?SitTargetOffsetZ, " +
+                                          "?SitTargetOrientW, ?SitTargetOrientX, ?SitTargetOrientY, ?SitTargetOrientZ, ?RegionUUID, ?CreatorID, ?OwnerID, " +
+                                          "?GroupID, ?LastOwnerID, ?RezzerID, ?SceneGroupID, ?PayPrice, ?PayButton1, ?PayButton2, ?PayButton3, ?PayButton4, ?LoopedSound, " +
+                                          "?LoopedSoundGain, ?TextureAnimation, ?CameraEyeOffsetX, ?CameraEyeOffsetY, ?CameraEyeOffsetZ, ?CameraAtOffsetX, " +
+                                          "?CameraAtOffsetY, ?CameraAtOffsetZ, ?ForceMouselook, ?ScriptAccessPin, ?AllowedDrop, ?DieAtEdge, ?SalePrice, " +
+                                          "?SaleType, ?ColorR, ?ColorG, ?ColorB, ?ColorA, ?ParticleSystem, ?ClickAction, ?Material, ?CollisionSound, " +
+                                          "?CollisionSoundVolume, ?PassTouches, ?PassCollisions, ?LinkNumber, ?MediaURL, ?KeyframeMotion, ?AttachedPosX, " +
+                                          "?AttachedPosY, ?AttachedPosZ, ?PhysicsShapeType, ?Density, ?GravityModifier, ?Friction, ?Restitution, ?Vehicle, " +
+                                          "?PhysInertia, ?DynAttrs, ?RotationAxisLocks, ?sopanims, ?sitactrange, ?pseudocrc, ?lnkstBinData, ?StartStr) " +
+                                          "ON DUPLICATE KEY UPDATE " +
+                                          "`CreationDate` = VALUES(`CreationDate`), `Name` = VALUES(`Name`), `Text` =  VALUES(`Text`), " +
+                                          "`Description` = VALUES(`Description`), `SitName` = VALUES(`SitName`), `TouchName` = VALUES(`TouchName`), " +
+                                          "`ObjectFlags` = VALUES(`ObjectFlags`), `OwnerMask` = VALUES(`OwnerMask`), `NextOwnerMask` = VALUES(`NextOwnerMask`), " +
+                                          "`GroupMask` = VALUES(`GroupMask`), `EveryoneMask` = VALUES(`EveryoneMask`), `BaseMask` = VALUES(`BaseMask`), " +
+                                          "`PositionX` = VALUES(`PositionX`), `PositionY` = VALUES(`PositionY`), `PositionZ` = VALUES(`PositionZ`), " +
+                                          "`GroupPositionX` = VALUES(`GroupPositionX`), `GroupPositionY` = VALUES(`GroupPositionY`), " +
+                                          "`GroupPositionZ` = VALUES(`GroupPositionZ`), `VelocityX` = VALUES(`VelocityX`), `VelocityY` = VALUES(`VelocityY`), " +
+                                          "`VelocityZ` = VALUES(`VelocityZ`), `AngularVelocityX` = VALUES(`AngularVelocityX`), " +
+                                          "`AngularVelocityY` = VALUES(`AngularVelocityY`), `AngularVelocityZ` = VALUES(`AngularVelocityZ`), " +
+                                          "`AccelerationX` = VALUES(`AccelerationX`), `AccelerationY` = VALUES(`AccelerationY`), " +
+                                          "`AccelerationZ` = VALUES(`AccelerationZ`), `standtargetx` = VALUES(`standtargetx`), " +
+                                          "`standtargety` = VALUES(`standtargety`), `standtargetz` = VALUES(`standtargetz`), `RotationX` = VALUES(`RotationX`), " +
+                                          "`RotationY` = VALUES(`RotationY`), `RotationZ` = VALUES(`RotationZ`), `RotationW` = VALUES(`RotationW`), " +
+                                          "`SitTargetOffsetX` = VALUES(`SitTargetOffsetX`), `SitTargetOffsetY` = VALUES(`SitTargetOffsetY`), " +
+                                          "`SitTargetOffsetZ` = VALUES(`SitTargetOffsetZ`), `SitTargetOrientW` = VALUES(`SitTargetOrientW`), " +
+                                          "`SitTargetOrientX` = VALUES(`SitTargetOrientX`), `SitTargetOrientY` = VALUES(`SitTargetOrientY`), " +
+                                          "`SitTargetOrientZ` = VALUES(`SitTargetOrientZ`), `RegionUUID` = VALUES(`RegionUUID`), " +
+                                          "`CreatorID` = VALUES(`CreatorID`), `OwnerID` = VALUES(`OwnerID`), `GroupID` = VALUES(`GroupID`), " +
+                                          "`LastOwnerID` = VALUES(`LastOwnerID`), `RezzerID` = VALUES(`RezzerID`), `SceneGroupID` = VALUES(`SceneGroupID`), " +
+                                          "`PayPrice` = VALUES(`PayPrice`), `PayButton1` = VALUES(`PayButton1`), `PayButton2` = VALUES(`PayButton2`), " +
+                                          "`PayButton3` = VALUES(`PayButton3`), `PayButton4` = VALUES(`PayButton4`), `LoopedSound` = VALUES(`LoopedSound`), " +
+                                          "`LoopedSoundGain` = VALUES(`LoopedSoundGain`), `TextureAnimation` = VALUES(`TextureAnimation`), " +
+                                          "`CameraEyeOffsetX` = VALUES(`CameraEyeOffsetX`), `CameraEyeOffsetY` = VALUES(`CameraEyeOffsetY`), " +
+                                          "`CameraEyeOffsetZ` = VALUES(`CameraEyeOffsetZ`), `CameraAtOffsetX` = VALUES(`CameraAtOffsetX`), " +
+                                          "`CameraAtOffsetY` = VALUES(`CameraAtOffsetY`), `CameraAtOffsetZ` = VALUES(`CameraAtOffsetZ`), " +
+                                          "`ForceMouselook` = VALUES(`ForceMouselook`), `ScriptAccessPin` = VALUES(`ScriptAccessPin`), " +
+                                          "`AllowedDrop` = VALUES(`AllowedDrop`), `DieAtEdge` = VALUES(`DieAtEdge`), `SalePrice` = VALUES(`SalePrice`), " +
+                                          "`SaleType` = VALUES(`SaleType`), `ColorR` = VALUES(`ColorR`), `ColorG` = VALUES(`ColorG`), " +
+                                          "`ColorB` = VALUES(`ColorB`), `ColorA` = VALUES(`ColorA`), `ParticleSystem` = VALUES(`ParticleSystem`), " +
+                                          "`ClickAction` = VALUES(`ClickAction`), `Material` = VALUES(`Material`), `CollisionSound` = VALUES(`CollisionSound`), " +
+                                          "`CollisionSoundVolume` = VALUES(`CollisionSoundVolume`), `PassTouches` = VALUES(`PassTouches`), " +
+                                          "`PassCollisions` = VALUES(`PassCollisions`), `LinkNumber` = VALUES(`LinkNumber`), `MediaURL` = VALUES(`MediaURL`), " +
+                                          "`KeyframeMotion` = VALUES(`KeyframeMotion`), `AttachedPosX` = VALUES(`AttachedPosX`), " +
+                                          "`AttachedPosY` = VALUES(`AttachedPosY`), `AttachedPosZ` = VALUES(`AttachedPosZ`), " +
+                                          "`PhysicsShapeType` = VALUES(`PhysicsShapeType`), `Density` = VALUES(`Density`), " +
+                                          "`GravityModifier` = VALUES(`GravityModifier`), `Friction` = VALUES(`Friction`), " +
+                                          "`Restitution` = VALUES(`Restitution`), `Vehicle` = VALUES(`Vehicle`), `PhysInertia` = VALUES(`PhysInertia`), " +
+                                          "`DynAttrs` = VALUES(`DynAttrs`), `RotationAxisLocks` = VALUES(`RotationAxisLocks`), " +
+                                          "`sopanims` = VALUES(`sopanims`), `sitactrange` = VALUES(`sitactrange`), `pseudocrc` = VALUES(`pseudocrc`), " +
+                                          "`lnkstBinData` = VALUES(`lnkstBinData`), `StartStr` = VALUES(`StartStr`)";
 
-                            FillPrimCommand(cmd, prim, obj.UUID, regionUUID);
+                        FillPrimCommand(cmd, prim, obj.UUID, regionUUID);
 
-                            ExecuteNonQuery(cmd);
+                        ExecuteNonQuery(cmd);
 
-                            cmd.Parameters.Clear();
+                        cmd.Parameters.Clear();
 
-                            cmd.CommandText = "replace into primshapes (" +
-                                    "UUID, Shape, ScaleX, ScaleY, " +
-                                    "ScaleZ, PCode, PathBegin, PathEnd, " +
-                                    "PathScaleX, PathScaleY, PathShearX, " +
-                                    "PathShearY, PathSkew, PathCurve, " +
-                                    "PathRadiusOffset, PathRevolutions, " +
-                                    "PathTaperX, PathTaperY, PathTwist, " +
-                                    "PathTwistBegin, ProfileBegin, ProfileEnd, " +
-                                    "ProfileCurve, ProfileHollow, Texture, " +
-                                    "ExtraParams, State, LastAttachPoint, Media, MatOvrd) " +
-                                    "values (?UUID, " +
-                                    "?Shape, ?ScaleX, ?ScaleY, ?ScaleZ, " +
-                                    "?PCode, ?PathBegin, ?PathEnd, " +
-                                    "?PathScaleX, ?PathScaleY, " +
-                                    "?PathShearX, ?PathShearY, " +
-                                    "?PathSkew, ?PathCurve, ?PathRadiusOffset, " +
-                                    "?PathRevolutions, ?PathTaperX, " +
-                                    "?PathTaperY, ?PathTwist, " +
-                                    "?PathTwistBegin, ?ProfileBegin, " +
-                                    "?ProfileEnd, ?ProfileCurve, " +
-                                    "?ProfileHollow, ?Texture, ?ExtraParams, " +
-                                    "?State, ?LastAttachPoint, ?Media, ?MatOvrd)";
+                        cmd.CommandText = "INSERT INTO `primshapes` (`UUID`, `Shape`, `ScaleX`, `ScaleY`, `ScaleZ`, `PCode`, `PathBegin`, " +
+                                          "`PathEnd`, `PathScaleX`, `PathScaleY`, `PathShearX`, `PathShearY`, `PathSkew`, `PathCurve`, `PathRadiusOffset`, " +
+                                          "`PathRevolutions`, `PathTaperX`, `PathTaperY`, `PathTwist`, `PathTwistBegin`, `ProfileBegin`, `ProfileEnd`, " +
+                                          "`ProfileCurve`, `ProfileHollow`, `Texture`, `ExtraParams`, `State`, `LastAttachPoint`, `Media`, `MatOvrd`) " +
+                                          "VALUES (?UUID, ?Shape, ?ScaleX, ?ScaleY, ?ScaleZ, ?PCode, ?PathBegin, ?PathEnd, ?PathScaleX, ?PathScaleY, " +
+                                          "?PathShearX, ?PathShearY, ?PathSkew, ?PathCurve, ?PathRadiusOffset, ?PathRevolutions, ?PathTaperX, " +
+                                          "?PathTaperY, ?PathTwist, ?PathTwistBegin, ?ProfileBegin, ?ProfileEnd, ?ProfileCurve, ?ProfileHollow, ?Texture, " +
+                                          "?ExtraParams, ?State, ?LastAttachPoint, ?Media, ?MatOvrd) ON DUPLICATE KEY UPDATE " +
+                                          "`Shape` = VALUES(`Shape`), `ScaleX` = VALUES(`ScaleX`), `ScaleY` = VALUES(`ScaleY`), `ScaleZ` = VALUES(`ScaleZ`), " +
+                                          "`PCode` = VAlUES(`PCode`), `PathBegin` = VALUES(`PathBegin`), `PathEnd` = VALUES(`PathEnd`), " +
+                                          "`PathScaleX` = VALUES(`PathScaleX`), `PathScaleY` = VALUES(`PathScaleY`), `PathShearX` = VALUES(`PathShearX`), " +
+                                          "`PathShearY` = VALUES(`PathShearY`), `PathSkew` = VALUES(`PathSkew`), `PathCurve` = VALUES(`PathCurve`), " +
+                                          "`PathRadiusOffset` = VALUES(`PathRadiusOffset`), `PathRevolutions` = VALUES(`PathRevolutions`), " +
+                                          "`PathTaperX` = VALUES(`PathTaperX`), `PathTaperY` = VALUES(`PathTaperY`), `PathTwist` = VALUES(`PathTwist`), " +
+                                          "`PathTwistBegin` = VALUES(`PathTwistBegin`), `ProfileBegin` = VALUES(`ProfileBegin`), " +
+                                          "`ProfileEnd` = VALUES(`ProfileEnd`), `ProfileCurve` = VALUES(`ProfileCurve`), " +
+                                          "`ProfileHollow` = VALUES(`ProfileHollow`), `Texture` = VALUES(`Texture`), `ExtraParams` = VALUES(`ExtraParams`), " +
+                                          "`State` = VALUES(`State`), `LastAttachPoint` = VALUES(`LastAttachPoint`), `Media` = VALUES(`Media`), " +
+                                          "`MatOvrd` =  VALUES(`MatOvrd`)";
 
-                            FillShapeCommand(cmd, prim);
+                        FillShapeCommand(cmd, prim);
 
-                            ExecuteNonQuery(cmd);
-                        }
+                        ExecuteNonQuery(cmd);
                     }
-                    dbcon.Close();
                 }
+                dbcon.Close();
             }
         }
 
@@ -254,61 +244,58 @@ namespace OpenSim.Data.MySQL
             List<string> uuids = [];
             lock (m_dbLock)
             {
-                using (MySqlConnection dbcon = new MySqlConnection(m_connectionString))
+                using MySqlConnection dbcon = new(m_connectionString);
+                dbcon.Open();
+
+                using MySqlCommand cmd = dbcon.CreateCommand();
+
+                cmd.CommandText = "SELECT `UUID` FROM `prims` WHERE `SceneGroupID` = ?UUID";
+                cmd.Parameters.AddWithValue("UUID", obj.ToString());
+
+                using (MySqlDataReader reader = ExecuteReader(cmd))
                 {
-                    dbcon.Open();
-
-                    using (MySqlCommand cmd = dbcon.CreateCommand())
-                    {
-                        cmd.CommandText = "select UUID from prims where SceneGroupID= ?UUID";
-                        cmd.Parameters.AddWithValue("UUID", obj.ToString());
-
-                        using (IDataReader reader = ExecuteReader(cmd))
-                        {
-                            while (reader.Read())
-                                uuids.Add(reader["UUID"].ToString());
-                        }
-
-                        if(uuids.Count == 0)
-                        {
-                            dbcon.Close();
-                            return;
-                        }
-
-                        // delete the main prims
-                        cmd.CommandText = "delete from prims where SceneGroupID= ?UUID";
-                        ExecuteNonQuery(cmd);
-
-                        cmd.Parameters.Clear();
-
-                        string sqlparams;
-                        if (uuids.Count > 1)
-                        {
-                            StringBuilder sb = new StringBuilder(uuids.Count * 39 + 5);
-                            sb.Append("IN (");
-                            for(int i = 0; i < uuids.Count - 1; ++i )
-                            {
-                                sb.Append('\'');
-                                sb.Append(uuids[i]);
-                                sb.Append("',");
-                            }
-                            sb.Append('\'');
-                            sb.Append(uuids[uuids.Count - 1]);
-                            sb.Append("')");
-                            sqlparams = sb.ToString();
-                        }
-                        else
-                            sqlparams = $"='{uuids[0]}'";
-
-                        cmd.CommandText = "delete from primshapes where UUID " + sqlparams;
-                        ExecuteNonQuery(cmd);
-
-                        cmd.CommandText = "delete from primitems where primID " + sqlparams;
-                        ExecuteNonQuery(cmd);
-
-                        dbcon.Close();
-                    }
+                    while (reader.Read())
+                        uuids.Add(reader["UUID"].ToString());
                 }
+
+                if (uuids.Count == 0)
+                {
+                    dbcon.Close();
+                    return;
+                }
+
+                // delete the main prims
+                cmd.CommandText = "DELETE FROM `prims` WHERE `SceneGroupID` = ?UUID";
+                ExecuteNonQuery(cmd);
+
+                cmd.Parameters.Clear();
+
+                string sqlparams;
+                if (uuids.Count > 1)
+                {
+                    StringBuilder sb = new(uuids.Count * 39 + 5);
+                    sb.Append("IN (");
+                    for (int i = 0; i < uuids.Count - 1; ++i)
+                    {
+                        sb.Append('\'');
+                        sb.Append(uuids[i]);
+                        sb.Append("',");
+                    }
+                    sb.Append('\'');
+                    sb.Append(uuids[uuids.Count - 1]);
+                    sb.Append("')");
+                    sqlparams = sb.ToString();
+                }
+                else
+                    sqlparams = $"='{uuids[0]}'";
+
+                cmd.CommandText = "DELETE FROM `primshapes` WHERE `UUID` " + sqlparams;
+                ExecuteNonQuery(cmd);
+
+                cmd.CommandText = "DELETE FROM `primitems` WHERE `primID` " + sqlparams;
+                ExecuteNonQuery(cmd);
+
+                dbcon.Close();
             }
         }
 
@@ -324,61 +311,60 @@ namespace OpenSim.Data.MySQL
 
             lock (m_dbLock)
             {
-                using (MySqlConnection dbcon = new MySqlConnection(m_connectionString))
+                using MySqlConnection dbcon = new(m_connectionString);
+                dbcon.Open();
+
+                using (MySqlCommand cmd = dbcon.CreateCommand())
                 {
-                    dbcon.Open();
+                    cmd.CommandText = "SELECT * FROM `prims` LEFT JOIN `primshapes` ON `prims`.`UUID` = `primshapes`.`UUID` " +
+                                      "WHERE `RegionUUID` = ?RegionUUID";
 
-                    using (MySqlCommand cmd = dbcon.CreateCommand())
+                    cmd.Parameters.AddWithValue("RegionUUID", regionID.ToString());
+                    cmd.CommandTimeout = 3600;
+
+                    using MySqlDataReader reader = ExecuteReader(cmd);
+
+                    while (reader.Read())
                     {
-                        cmd.CommandText =
-                            "SELECT * FROM prims LEFT JOIN primshapes ON prims.UUID = primshapes.UUID WHERE RegionUUID = ?RegionUUID";
-                        cmd.Parameters.AddWithValue("RegionUUID", regionID.ToString());
-                        cmd.CommandTimeout = 3600;
+                        SceneObjectPart prim = BuildPrim(reader);
 
-                        using (IDataReader reader = ExecuteReader(cmd))
+                        if (reader["Shape"] is DBNull)
+                            prim.Shape = PrimitiveBaseShape.Default;
+                        else
+                            prim.Shape = BuildShape(reader);
+
+                        prims[prim.UUID] = prim;
+
+                        UUID parentID = DBGuid.FromDB(reader["SceneGroupID"].ToString());
+                        if (parentID.NotEqual(prim.UUID))
+                            prim.ParentUUID = parentID;
+                        else
                         {
-                            while (reader.Read())
+                            //create linkset and extract its data stored on root
+                            SceneObjectGroup newSog = new(prim);
+                            if (objects.TryAdd(prim.UUID, newSog))
                             {
-                                SceneObjectPart prim = BuildPrim(reader);
-
-                                if (reader["Shape"] is DBNull)
-                                    prim.Shape = PrimitiveBaseShape.Default;
-                                else
-                                    prim.Shape = BuildShape(reader);
-
-                                prims[prim.UUID] = prim;
-
-                                UUID parentID = DBGuid.FromDB(reader["SceneGroupID"].ToString());
-                                if (parentID.NotEqual(prim.UUID))
-                                    prim.ParentUUID = parentID;
-                                else
+                                if (reader["lnkstBinData"] is not DBNull)
                                 {
-                                    //create linkset and extract its data stored on root
-                                    SceneObjectGroup newSog = new SceneObjectGroup(prim);
-                                    if(objects.TryAdd(prim.UUID, newSog))
-                                    {
-                                        if(reader["lnkstBinData"] is not  DBNull)
-                                        {
-                                            byte[] data = (byte[])reader["lnkstBinData"];
-                                            newSog.LinksetData = LinksetData.FromBin(data);
-                                        }
-                                        if(reader["StartStr"] is not  DBNull)
-                                        {
-                                            newSog.RezStringParameter = (string)reader["StartStr"];
-                                        }
-                                    }
-                                    else
-                                        m_log.Warn($"[REGION DB]: duplicated SOG with root prim \"{prim.Name}\" {prim.UUID} in region {regionID}");
+                                    byte[] data = (byte[])reader["lnkstBinData"];
+                                    newSog.LinksetData = LinksetData.FromBin(data);
                                 }
-
-                                ++count;
-                                if (count % ROWS_PER_QUERY == 0)
-                                    m_log.Debug("[REGION DB]: Loaded " + count + " prims...");
+                                if (reader["StartStr"] is not DBNull)
+                                {
+                                    newSog.RezStringParameter = (string)reader["StartStr"];
+                                }
                             }
+                            else
+                                m_log.WarnFormat("[REGION DB]: duplicated SOG with root prim \"{0}\" {1} in region {2}",
+                                    prim.Name, prim.UUID.ToString(), regionID.ToString());
                         }
+
+                        ++count;
+                        if (count % ROWS_PER_QUERY == 0)
+                            m_log.Debug("[REGION DB]: Loaded " + count + " prims...");
                     }
-                    dbcon.Close();
                 }
+                dbcon.Close();
             }
 
             #endregion Prim Loading
@@ -418,28 +404,26 @@ namespace OpenSim.Data.MySQL
             List<SceneObjectPart> primsWithInventory = [];
             lock (m_dbLock)
             {
-                using (MySqlConnection dbcon = new MySqlConnection(m_connectionString))
-                {
-                    dbcon.Open();
+                using MySqlConnection dbcon = new(m_connectionString);
+                dbcon.Open();
 
-                    using (MySqlCommand itemCmd = dbcon.CreateCommand())
+                using (MySqlCommand itemCmd = dbcon.CreateCommand())
+                {
+                    itemCmd.CommandText = "SELECT DISTINCT `primID` FROM `primitems`";
+
+                    using MySqlDataReader itemReader = ExecuteReader(itemCmd);
+
+                    while (itemReader.Read())
                     {
-                        itemCmd.CommandText = "SELECT DISTINCT primID FROM primitems";
-                        using (IDataReader itemReader = ExecuteReader(itemCmd))
+                        if (itemReader["primID"] is not DBNull)
                         {
-                            while (itemReader.Read())
-                            {
-                                if (!(itemReader["primID"] is DBNull))
-                                {
-                                    UUID primID = DBGuid.FromDB(itemReader["primID"].ToString());
-                                    if (prims.ContainsKey(primID))
-                                        primsWithInventory.Add(prims[primID]);
-                                }
-                            }
+                            UUID primID = DBGuid.FromDB(itemReader["primID"].ToString());
+                            if (prims.ContainsKey(primID))
+                                primsWithInventory.Add(prims[primID]);
                         }
                     }
-                    dbcon.Close();
                 }
+                dbcon.Close();
             }
 
             foreach (SceneObjectPart prim in primsWithInventory)
@@ -470,18 +454,17 @@ namespace OpenSim.Data.MySQL
 
                     using (MySqlCommand cmd = dbcon.CreateCommand())
                     {
-                        cmd.CommandText = "select * from primitems where PrimID = ?PrimID";
+                        cmd.CommandText = "SELECT * FROM `primitems` WHERE `PrimID` = ?PrimID";
                         cmd.Parameters.AddWithValue("PrimID", prim.UUID.ToString());
 
-                        using (IDataReader reader = ExecuteReader(cmd))
-                        {
-                            while (reader.Read())
-                            {
-                                TaskInventoryItem item = BuildItem(reader);
+                        using MySqlDataReader reader = ExecuteReader(cmd);
 
-                                item.ParentID = prim.UUID; // Values in database are often wrong
-                                inventory.Add(item);
-                            }
+                        while (reader.Read())
+                        {
+                            TaskInventoryItem item = BuildItem(reader);
+
+                            item.ParentID = prim.UUID; // Values in database are often wrong
+                            inventory.Add(item);
                         }
                     }
                     dbcon.Close();
@@ -591,32 +574,27 @@ namespace OpenSim.Data.MySQL
 
             lock (m_dbLock)
             {
+                using MySqlConnection dbcon = new(m_connectionString);
+                dbcon.Open();
 
                 using (MySqlCommand cmd = dbcon.CreateCommand())
                 {
-                    dbcon.Open();
+                    cmd.CommandText = "SELECT `RegionUUID`, `Revision`, `Heightfield` FROM `terrain` WHERE `RegionUUID` = ?RegionUUID " +
+                        "ORDER BY `Revision` DESC LIMIT 1";
+                    cmd.Parameters.AddWithValue("RegionUUID", regionID.ToString());
 
-                    using (MySqlCommand cmd = dbcon.CreateCommand())
+                    using MySqlDataReader reader = ExecuteReader(cmd);
+
+                    while (reader.Read())
                     {
-                        cmd.CommandText = "select RegionUUID, Revision, Heightfield " +
-                            "from terrain where RegionUUID = ?RegionUUID " +
-                            "order by Revision desc limit 1";
-                        cmd.Parameters.AddWithValue("RegionUUID", regionID.ToString());
-
-                        using (IDataReader reader = ExecuteReader(cmd))
+                        rev = Convert.ToInt32(reader["Revision"]);
+                        if ((reader["Heightfield"] != DBNull.Value))
                         {
-                            while (reader.Read())
-                            {
-                                rev = Convert.ToInt32(reader["Revision"]);
-                                if ((reader["Heightfield"] != DBNull.Value))
-                                {
-                                    blob = (byte[])reader["Heightfield"];
-                                }
-                            }
+                            blob = (byte[])reader["Heightfield"];
                         }
                     }
-                    dbcon.Close();
                 }
+                dbcon.Close();
             }
 
             if(blob != null)
@@ -633,30 +611,26 @@ namespace OpenSim.Data.MySQL
 
             lock (m_dbLock)
             {
-                using (MySqlConnection dbcon = new MySqlConnection(m_connectionString))
+                using MySqlConnection dbcon = new(m_connectionString);
+                dbcon.Open();
+
+                using (MySqlCommand cmd = dbcon.CreateCommand())
                 {
-                    dbcon.Open();
+                    cmd.CommandText = "SELECT `RegionUUID`, `Revision`, `Heightfield` FROM `bakedterrain` WHERE `RegionUUID` = ?RegionUUID ";
+                    cmd.Parameters.AddWithValue("RegionUUID", regionID.ToString());
 
-                    using (MySqlCommand cmd = dbcon.CreateCommand())
+                    using MySqlDataReader reader = ExecuteReader(cmd);
+
+                    while (reader.Read())
                     {
-                        cmd.CommandText = "select RegionUUID, Revision, Heightfield " +
-                            "from bakedterrain where RegionUUID = ?RegionUUID ";
-                        cmd.Parameters.AddWithValue("RegionUUID", regionID.ToString());
-
-                        using (IDataReader reader = ExecuteReader(cmd))
+                        rev = Convert.ToInt32(reader["Revision"]);
+                        if ((reader["Heightfield"] != DBNull.Value))
                         {
-                            while (reader.Read())
-                            {
-                                rev = Convert.ToInt32(reader["Revision"]);
-                                if ((reader["Heightfield"] != DBNull.Value))
-                                {
-                                    blob = (byte[])reader["Heightfield"];
-                                }
-                            }
+                            blob = (byte[])reader["Heightfield"];
                         }
                     }
-                    dbcon.Close();
                 }
+                dbcon.Close();
             }
             if(blob != null)
                 terrData = TerrainData.CreateFromDatabaseBlobFactory(pSizeX, pSizeY, pSizeZ, rev, blob);
@@ -668,19 +642,17 @@ namespace OpenSim.Data.MySQL
         {
             lock (m_dbLock)
             {
-                using (MySqlConnection dbcon = new MySqlConnection(m_connectionString))
+                using MySqlConnection dbcon = new(m_connectionString);
+                dbcon.Open();
+
+                using (MySqlCommand cmd = dbcon.CreateCommand())
                 {
-                    dbcon.Open();
+                    cmd.CommandText = "DELETE FROM `land` WHERE `UUID` = ?UUID";
+                    cmd.Parameters.AddWithValue("UUID", globalID.ToString());
 
-                    using (MySqlCommand cmd = dbcon.CreateCommand())
-                    {
-                        cmd.CommandText = "delete from land where UUID = ?UUID";
-                        cmd.Parameters.AddWithValue("UUID", globalID.ToString());
-
-                        ExecuteNonQuery(cmd);
-                    }
-                    dbcon.Close();
+                    ExecuteNonQuery(cmd);
                 }
+                dbcon.Close();
             }
         }
 
@@ -688,59 +660,62 @@ namespace OpenSim.Data.MySQL
         {
             lock (m_dbLock)
             {
-                using (MySqlConnection dbcon = new MySqlConnection(m_connectionString))
+                using MySqlConnection dbcon = new(m_connectionString);
+                dbcon.Open();
+
+                using (MySqlCommand cmd = dbcon.CreateCommand())
                 {
-                    dbcon.Open();
+                    cmd.CommandText = "INSERT INTO `land` (`UUID`, `RegionUUID`, `LocalLandID`, `Bitmap`, `Name`, `Description`, " +
+                                      "`OwnerUUID`, `IsGroupOwned`, `Area`, `AuctionID`, `Category`, `ClaimDate`, `ClaimPrice`, `GroupUUID`, " +
+                                      "`SalePrice`, `LandStatus`, `LandFlags`, `LandingType`, `MediaAutoScale`, `MediaTextureUUID`, `MediaURL`, " +
+                                      "`MusicURL`, `PassHours`, `PassPrice`, `SnapshotUUID`, `UserLocationX`, `UserLocationY`, `UserLocationZ`, " +
+                                      "`UserLookAtX`, `UserLookAtY`, `UserLookAtZ`, `AuthbuyerID`, `OtherCleanTime`, `Dwell`, `MediaType`, " +
+                                      "`MediaDescription`, `MediaSize`, `MediaLoop`, `ObscureMusic`, `ObscureMedia`, `SeeAVs`, `AnyAVSounds`, " +
+                                      "`GroupAVSounds`, `environment`) " +
+                                      "VALUES (" +
+                                      "?UUID, ?RegionUUID, ?LocalLandID, ?Bitmap, ?Name, ?Description, ?OwnerUUID, ?IsGroupOwned, ?Area, ?AuctionID, " +
+                                      "?Category, ?ClaimDate, ?ClaimPrice, ?GroupUUID, ?SalePrice, ?LandStatus, ?LandFlags, ?LandingType, " +
+                                      "?MediaAutoScale, ?MediaTextureUUID, ?MediaURL, ?MusicURL, ?PassHours, ?PassPrice, ?SnapshotUUID, " +
+                                      "?UserLocationX, ?UserLocationY, ?UserLocationZ, ?UserLookAtX, ?UserLookAtY, ?UserLookAtZ, ?AuthbuyerID, " +
+                                      "?OtherCleanTime, ?Dwell, ?MediaType, ?MediaDescription, CONCAT(?MediaWidth, ',', ?MediaHeight), ?MediaLoop, " +
+                                      "?ObscureMusic, ?ObscureMedia, ?SeeAVs, ?AnyAVSounds, ?GroupAVSounds, ?environment) " +
+                                      "ON DUPLICATE KEY UPDATE " +
+                                      "`RegionUUID` = VALUES(`RegionUUID`), `LocalLandID` = VALUES(`LocalLandID`), `Bitmap` = VALUES(`Bitmap`), " +
+                                      "`Name` = VALUES(`Name`), `Description` = VALUES(`Description`), `OwnerUUID` = VALUES(`OwnerUUID`), " +
+                                      "`IsGroupOwned` = VALUES(`IsGroupOwned`), `Area` = VALUES(`Area`), `AuctionID` = VALUES(`AuctionID`), " +
+                                      "`Category` = VALUES(`Category`), `ClaimDate` = VALUES(`ClaimDate`), `ClaimPrice` = VALUES(`ClaimPrice`), " +
+                                      "`GroupUUID` = VALUES(`GroupUUID`), `SalePrice` = VALUES(`SalePrice`), `LandStatus` = VALUES(`LandStatus`), " +
+                                      "`LandFlags` = VALUES(`LandFlags`), `LandingType` = VALUES(`LandingType`), `MediaAutoScale` = VALUES(`MediaAutoScale`), " +
+                                      "`MediaTextureUUID` = VALUES(`MediaTextureUUID`), `MediaURL` = VALUES(`MediaURL`), `MusicURL` = VALUES(`MusicURL`), " +
+                                      "`PassHours` = VALUES(`PassHours`), `PassPrice` = VALUES(`PassPrice`), `SnapshotUUID` = VALUES(`SnapshotUUID`), " +
+                                      "`UserLocationX` = VALUES(`UserLocationX`), `UserLocationY` = VALUES(`UserLocationY`), " +
+                                      "`UserLocationZ` = VALUES(`UserLocationZ`), `UserLookAtX` = VALUES(`UserLookAtX`), `UserLookAtY` = VALUES(`UserLookAtY`), " +
+                                      "`UserLookAtZ` = VALUES(`UserLookAtZ`), `AuthbuyerID` = VALUES(`AuthbuyerID`), `OtherCleanTime` = VALUES(`OtherCleanTime`), " +
+                                      "`Dwell` = VALUES(`Dwell`), `MediaType` = VALUES(`MediaType`), `MediaDescription` = VALUES(`MediaDescription`), " +
+                                      "`MediaSize` = VALUES(`MediaSize`), `MediaLoop` = VALUES(`MediaLoop`), `ObscureMusic` = VALUES(`ObscureMusic`), " +
+                                      "`ObscureMedia` = VALUES(`ObscureMedia`), `SeeAVs` = VALUES(`SeeAVs`), `AnyAVSounds` = VALUES(`AnyAVSounds`), " +
+                                      "`GroupAVSounds` = VALUES(`GroupAVSounds`), `environment` = VALUES(`environment`)";
 
-                    using (MySqlCommand cmd = dbcon.CreateCommand())
+                    FillLandCommand(cmd, parcel.LandData, parcel.RegionUUID);
+
+                    ExecuteNonQuery(cmd);
+
+                    cmd.CommandText = "DELETE FROM `landaccesslist` WHERE `LandUUID` = ?UUID";
+
+                    ExecuteNonQuery(cmd);
+
+                    cmd.Parameters.Clear();
+                    cmd.CommandText = "INSERT INTO `landaccesslist` (`LandUUID`, `AccessUUID`, `Flags`, `Expires`) " +
+                                      "VALUES (?LandUUID, ?AccessUUID, ?Flags, ?Expires)";
+
+                    foreach (LandAccessEntry entry in parcel.LandData.ParcelAccessList)
                     {
-                        cmd.CommandText = "replace into land (UUID, RegionUUID, " +
-                            "LocalLandID, Bitmap, Name, Description, " +
-                            "OwnerUUID, IsGroupOwned, Area, AuctionID, " +
-                            "Category, ClaimDate, ClaimPrice, GroupUUID, " +
-                            "SalePrice, LandStatus, LandFlags, LandingType, " +
-                            "MediaAutoScale, MediaTextureUUID, MediaURL, " +
-                            "MusicURL, PassHours, PassPrice, SnapshotUUID, " +
-                            "UserLocationX, UserLocationY, UserLocationZ, " +
-                            "UserLookAtX, UserLookAtY, UserLookAtZ, " +
-                            "AuthbuyerID, OtherCleanTime, Dwell, MediaType, MediaDescription, " +
-                            "MediaSize, MediaLoop, ObscureMusic, ObscureMedia, " +
-                            "SeeAVs, AnyAVSounds, GroupAVSounds, environment) values (" +
-                            "?UUID, ?RegionUUID, " +
-                            "?LocalLandID, ?Bitmap, ?Name, ?Description, " +
-                            "?OwnerUUID, ?IsGroupOwned, ?Area, ?AuctionID, " +
-                            "?Category, ?ClaimDate, ?ClaimPrice, ?GroupUUID, " +
-                            "?SalePrice, ?LandStatus, ?LandFlags, ?LandingType, " +
-                            "?MediaAutoScale, ?MediaTextureUUID, ?MediaURL, " +
-                            "?MusicURL, ?PassHours, ?PassPrice, ?SnapshotUUID, " +
-                            "?UserLocationX, ?UserLocationY, ?UserLocationZ, " +
-                            "?UserLookAtX, ?UserLookAtY, ?UserLookAtZ, " +
-                            "?AuthbuyerID, ?OtherCleanTime, ?Dwell, ?MediaType, ?MediaDescription, "+
-                            "CONCAT(?MediaWidth, ',', ?MediaHeight), ?MediaLoop, ?ObscureMusic, ?ObscureMedia, " +
-                            "?SeeAVs, ?AnyAVSounds, ?GroupAVSounds, ?environment)";
-
-                        FillLandCommand(cmd, parcel.LandData, parcel.RegionUUID);
-
+                        FillLandAccessCommand(cmd, entry, parcel.LandData.GlobalID);
                         ExecuteNonQuery(cmd);
-
-                        cmd.CommandText = "delete from landaccesslist where LandUUID = ?UUID";
-
-                        ExecuteNonQuery(cmd);
-
                         cmd.Parameters.Clear();
-                        cmd.CommandText = "insert into landaccesslist (LandUUID, " +
-                                "AccessUUID, Flags, Expires) values (?LandUUID, ?AccessUUID, " +
-                                "?Flags, ?Expires)";
-
-                        foreach (LandAccessEntry entry in parcel.LandData.ParcelAccessList)
-                        {
-                            FillLandAccessCommand(cmd, entry, parcel.LandData.GlobalID);
-                            ExecuteNonQuery(cmd);
-                            cmd.Parameters.Clear();
-                        }
                     }
-                    dbcon.Close();
                 }
+                dbcon.Close();
             }
         }
 
@@ -751,34 +726,33 @@ namespace OpenSim.Data.MySQL
 
             lock (m_dbLock)
             {
-                using (MySqlConnection dbcon = new MySqlConnection(m_connectionString))
+                using MySqlConnection dbcon = new(m_connectionString);
+                dbcon.Open();
+
+                using (MySqlCommand cmd = dbcon.CreateCommand())
                 {
-                    dbcon.Open();
+                    cmd.CommandText = "SELECT * FROM `regionsettings` WHERE `regionUUID` = ?RegionUUID";
+                    cmd.Parameters.AddWithValue("regionUUID", regionUUID.ToString());
 
-                    using (MySqlCommand cmd = dbcon.CreateCommand())
+                    using MySqlDataReader reader = ExecuteReader(cmd);
+
+                    if (reader.Read())
                     {
-                        cmd.CommandText = "select * from regionsettings where regionUUID = ?RegionUUID";
-                        cmd.Parameters.AddWithValue("regionUUID", regionUUID.ToString());
-
-                        using (IDataReader reader = ExecuteReader(cmd))
-                        {
-                            if (reader.Read())
-                            {
-                                rs = BuildRegionSettings(reader);
-                                rs.OnSave += StoreRegionSettings;
-                            }
-                            else
-                            {
-                                rs = new RegionSettings();
-                                rs.RegionUUID = regionUUID;
-                                rs.OnSave += StoreRegionSettings;
-
-                                needStore = true;
-                            }
-                        }
+                        rs = BuildRegionSettings(reader);
+                        rs.OnSave += StoreRegionSettings;
                     }
-                    dbcon.Close();
+                    else
+                    {
+                        rs = new()
+                        {
+                            RegionUUID = regionUUID
+                        };
+                        rs.OnSave += StoreRegionSettings;
+
+                        needStore = true;
+                    }
                 }
+                dbcon.Close();
             }
 
             if(needStore)
@@ -792,125 +766,113 @@ namespace OpenSim.Data.MySQL
         #region RegionEnvironmentSettings
         public string LoadRegionEnvironmentSettings(UUID regionUUID)
         {
-            using (MySqlConnection dbcon = new MySqlConnection(m_connectionString))
+            using MySqlConnection dbcon = new(m_connectionString);
+            dbcon.Open();
+
+            string command = "SELECT * FROM `regionenvironment` WHERE `region_id` = ?region_id";
+
+            using MySqlCommand cmd = new(command, dbcon);
+
+            cmd.Parameters.AddWithValue("?region_id", regionUUID.ToString());
+
+            using MySqlDataReader result = ExecuteReader(cmd);
+
+            if (!result.Read())
             {
-                dbcon.Open();
-
-                string command = "select * from `regionenvironment` where region_id = ?region_id";
-
-                using (MySqlCommand cmd = new MySqlCommand(command))
-                {
-                    cmd.Connection = dbcon;
-
-                    cmd.Parameters.AddWithValue("?region_id", regionUUID.ToString());
-
-                    using(IDataReader result = ExecuteReader(cmd))
-                    {
-                        if(!result.Read())
-                        {
-                            dbcon.Close();
-                            return String.Empty;
-                        }
-                        else
-                        {
-                            string ret = Convert.ToString(result["llsd_settings"]);
-                            dbcon.Close();
-                            return ret;
-                        }
-                    }
-                }
+                dbcon.Close();
+                return string.Empty;
+            }
+            else
+            {
+                string ret = Convert.ToString(result["llsd_settings"]);
+                dbcon.Close();
+                return ret;
             }
         }
 
         public void StoreRegionEnvironmentSettings(UUID regionUUID, string settings)
         {
-            using (MySqlConnection dbcon = new MySqlConnection(m_connectionString))
+            using MySqlConnection dbcon = new(m_connectionString);
+            dbcon.Open();
+
+            using (MySqlCommand cmd = dbcon.CreateCommand())
             {
-                dbcon.Open();
+                cmd.CommandText = "INSERT INTO `regionenvironment` (`region_id`, `llsd_settings`) " +
+                                  "VALUES (?region_id, ?llsd_settings) ON DUPLICATE KEY UPDATE `llsd_settings` = VALUES(`llsd_settings`)";
 
-                using (MySqlCommand cmd = dbcon.CreateCommand())
-                {
-                    cmd.CommandText = "REPLACE INTO `regionenvironment` (`region_id`, `llsd_settings`) VALUES (?region_id, ?llsd_settings)";
+                cmd.Parameters.AddWithValue("region_id", regionUUID.ToString());
+                cmd.Parameters.AddWithValue("llsd_settings", settings);
 
-                    cmd.Parameters.AddWithValue("region_id", regionUUID.ToString());
-                    cmd.Parameters.AddWithValue("llsd_settings", settings);
-
-                    ExecuteNonQuery(cmd);
-                }
-                dbcon.Close();
+                ExecuteNonQuery(cmd);
             }
+            dbcon.Close();
         }
 
         public void RemoveRegionEnvironmentSettings(UUID regionUUID)
         {
-            using (MySqlConnection dbcon = new MySqlConnection(m_connectionString))
-            {
-                dbcon.Open();
+            using MySqlConnection dbcon = new(m_connectionString);
+            dbcon.Open();
 
-                using (MySqlCommand cmd = dbcon.CreateCommand())
-                {
-                    cmd.CommandText = "delete from `regionenvironment` where region_id = ?region_id";
-                    cmd.Parameters.AddWithValue("?region_id", regionUUID.ToString());
-                    ExecuteNonQuery(cmd);
-                }
-                dbcon.Close();
+            using (MySqlCommand cmd = dbcon.CreateCommand())
+            {
+                cmd.CommandText = "DELETE FROM `regionenvironment` WHERE `region_id` = ?region_id";
+                cmd.Parameters.AddWithValue("?region_id", regionUUID.ToString());
+                ExecuteNonQuery(cmd);
             }
+            dbcon.Close();
         }
         #endregion
 
         public virtual void StoreRegionSettings(RegionSettings rs)
         {
-            using (MySqlConnection dbcon = new MySqlConnection(m_connectionString))
+            using MySqlConnection dbcon = new(m_connectionString);
+            dbcon.Open();
+
+            using (MySqlCommand cmd = dbcon.CreateCommand())
             {
-                dbcon.Open();
+                cmd.CommandText = "INSERT INTO `regionsettings` (`regionUUID`, `block_terraform`, `block_fly`, `allow_damage`, `restrict_pushing`, " +
+                                  "`allow_land_resell`, `allow_land_join_divide`, `block_show_in_search`, `agent_limit`, `object_bonus`, `maturity`, " +
+                                  "`disable_scripts`, `disable_collisions`, `disable_physics`, `terrain_texture_1`, `terrain_texture_2`, `terrain_texture_3`, " +
+                                  "`terrain_texture_4`, `elevation_1_nw`, `elevation_2_nw`, `elevation_1_ne`, `elevation_2_ne`, `elevation_1_se`, `elevation_2_se`, " +
+                                  "`elevation_1_sw`, `elevation_2_sw`, `water_height`, `terrain_raise_limit`, `terrain_lower_limit`, `use_estate_sun`, `fixed_sun`, " +
+                                  "`sun_position`, `covenant`, `covenant_datetime`, `Sandbox`, `sunvectorx`, `sunvectory`, `sunvectorz`, `loaded_creation_datetime`, " +
+                                  "`loaded_creation_id`, `map_tile_ID`, `block_search`, `casino`, `TelehubObject`, `parcel_tile_ID`, `cacheID`, `TerrainPBR1`, " +
+                                  "`TerrainPBR2`, `TerrainPBR3`, `TerrainPBR4`)" +
+                                  "VALUES (?RegionUUID, ?BlockTerraform, ?BlockFly, ?AllowDamage, ?RestrictPushing, ?AllowLandResell, ?AllowLandJoinDivide, " +
+                                  "?BlockShowInSearch, ?AgentLimit, ?ObjectBonus, ?Maturity, ?DisableScripts, ?DisableCollisions, ?DisablePhysics, " +
+                                  "?TerrainTexture1, ?TerrainTexture2, ?TerrainTexture3, ?TerrainTexture4, ?Elevation1NW, ?Elevation2NW, " +
+                                  "?Elevation1NE, ?Elevation2NE, ?Elevation1SE, ?Elevation2SE, ?Elevation1SW, ?Elevation2SW, ?WaterHeight, ?TerrainRaiseLimit, " +
+                                  "?TerrainLowerLimit, ?UseEstateSun, ?FixedSun, ?SunPosition, ?Covenant, ?covenant_datetime, ?Sandbox, ?SunVectorX, " +
+                                  "?SunVectorY, ?SunVectorZ, ?loaded_creation_datetime, ?loaded_creation_id, ?map_tile_ID, ?block_search, ?casino, " +
+                                  "?TelehubObject, ?parcel_tile_ID, ?cacheID, ?TerrainPBR1, ?TerrainPBR2, ?TerrainPBR3, ?TerrainPBR4) " +
+                                  "ON DUPLICATE KEY UPDATE " +
+                                  "`block_terraform` = VALUES(`block_terraform`), `block_fly` = VALUES(`block_fly`), `allow_damage` = VALUES(`allow_damage`), " +
+                                  "`restrict_pushing` = VALUES(`restrict_pushing`), `allow_land_resell` = VALUES(`allow_land_resell`), " +
+                                  "`allow_land_join_divide` = VALUES(`allow_land_join_divide`), `block_show_in_search` = VALUES(`block_show_in_search`), " +
+                                  "`agent_limit` = VALUES(`agent_limit`), `object_bonus` = VALUES(`object_bonus`), `maturity` = VALUES(`maturity`), " +
+                                  "`disable_scripts` = VALUES(`disable_scripts`), `disable_collisions` = VALUES(`disable_collisions`), " +
+                                  "`disable_physics` = VALUES(`disable_physics`), `terrain_texture_1` = VALUES(`terrain_texture_1`), " +
+                                  "`terrain_texture_2` = VALUES(`terrain_texture_2`), `terrain_texture_3` = VALUES(`terrain_texture_3`), " +
+                                  "`terrain_texture_4` = VALUES(`terrain_texture_4`), `elevation_1_nw` = VALUES(`elevation_1_nw`), " +
+                                  "`elevation_2_nw` = VALUES(`elevation_2_nw`), `elevation_1_ne` = VALUES(`elevation_1_ne`), " +
+                                  "`elevation_2_ne` = VALUES(`elevation_2_ne`), `elevation_1_se` = VALUES(`elevation_1_se`), " +
+                                  "`elevation_2_se` = VALUES(`elevation_2_se`), `elevation_1_sw` = VALUES(`elevation_1_sw`), " +
+                                  "`elevation_2_sw` = VALUES(`elevation_2_sw`), `water_height` = VALUES(`water_height`), " +
+                                  "`terrain_raise_limit` = VALUES(`terrain_raise_limit`), `terrain_lower_limit` = VALUES(`terrain_lower_limit`), " +
+                                  "`use_estate_sun` = VALUES(`use_estate_sun`), `fixed_sun` = VALUES(`fixed_sun`), `sun_position` = VALUES(`sun_position`), " +
+                                  "`covenant` = VALUES(`covenant`), `covenant_datetime` = VALUES(`covenant_datetime`), `Sandbox` = VALUES(`Sandbox`), " +
+                                  "`sunvectorx` = VALUES(`sunvectorx`), `sunvectory` = VALUES(`sunvectory`), `sunvectorz` = VALUES(`sunvectorz`), " +
+                                  "`loaded_creation_datetime` = VALUES(`loaded_creation_datetime`), `loaded_creation_id` = VALUES(`loaded_creation_id`), " +
+                                  "`map_tile_ID` = VALUES(`map_tile_ID`), `block_search` = VALUES(`block_search`), `casino` = VALUES(`casino`), " +
+                                  "`TelehubObject` = VALUES(`TelehubObject`), `parcel_tile_ID` = VALUES(`parcel_tile_ID`), `cacheID` = VALUES(`cacheID`), " +
+                                  "`TerrainPBR1` = VALUES(`TerrainPBR1`), `TerrainPBR2` = VALUES(`TerrainPBR2`), `TerrainPBR3` = VALUES(`TerrainPBR3`), " +
+                                  "`TerrainPBR4` = VALUES(`TerrainPBR4`)";
 
-                using (MySqlCommand cmd = dbcon.CreateCommand())
-                {
-                    cmd.CommandText = "replace into regionsettings (regionUUID, " +
-                         "block_terraform, block_fly, allow_damage, " +
-                         "restrict_pushing, allow_land_resell, " +
-                         "allow_land_join_divide, block_show_in_search, " +
-                         "agent_limit, object_bonus, maturity, " +
-                         "disable_scripts, disable_collisions, " +
-                         "disable_physics, terrain_texture_1, " +
-                         "terrain_texture_2, terrain_texture_3, " +
-                         "terrain_texture_4, elevation_1_nw, " +
-                         "elevation_2_nw, elevation_1_ne, " +
-                         "elevation_2_ne, elevation_1_se, " +
-                         "elevation_2_se, elevation_1_sw, " +
-                         "elevation_2_sw, water_height, " +
-                         "terrain_raise_limit, terrain_lower_limit, " +
-                         "use_estate_sun, fixed_sun, sun_position, " +
-                         "covenant, covenant_datetime, Sandbox, sunvectorx, sunvectory, " +
-                         "sunvectorz, loaded_creation_datetime, " +
-                         "loaded_creation_id, map_tile_ID, block_search, casino, " +
-                         "TelehubObject, parcel_tile_ID, cacheID, " +
-                         "TerrainPBR1, TerrainPBR2, TerrainPBR3, TerrainPBR4)" +
-                          "values (?RegionUUID, ?BlockTerraform, " +
-                         "?BlockFly, ?AllowDamage, ?RestrictPushing, " +
-                         "?AllowLandResell, ?AllowLandJoinDivide, " +
-                         "?BlockShowInSearch, ?AgentLimit, ?ObjectBonus, " +
-                         "?Maturity, ?DisableScripts, ?DisableCollisions, " +
-                         "?DisablePhysics, ?TerrainTexture1, " +
-                         "?TerrainTexture2, ?TerrainTexture3, " +
-                         "?TerrainTexture4, ?Elevation1NW, ?Elevation2NW, " +
-                         "?Elevation1NE, ?Elevation2NE, ?Elevation1SE, " +
-                         "?Elevation2SE, ?Elevation1SW, ?Elevation2SW, " +
-                         "?WaterHeight, ?TerrainRaiseLimit, " +
-                         "?TerrainLowerLimit, ?UseEstateSun, ?FixedSun, " +
-                         "?SunPosition, ?Covenant, ?covenant_datetime, ?Sandbox, " +
-                         "?SunVectorX, ?SunVectorY, ?SunVectorZ, " +
-                         "?loaded_creation_datetime, ?loaded_creation_id, " +
-                         "?map_tile_ID, ?block_search, ?casino, " +
-                         "?TelehubObject, ?parcel_tile_ID, ?cacheID, " +
-                         "?TerrainPBR1, ?TerrainPBR2, ?TerrainPBR3, ?TerrainPBR4)";
-
-                    FillRegionSettingsCommand(cmd, rs);
-                    ExecuteNonQuery(cmd);
-                }
-                dbcon.Close();
-                SaveSpawnPoints(rs);
+                FillRegionSettingsCommand(cmd, rs);
+                ExecuteNonQuery(cmd);
             }
+            dbcon.Close();
+            SaveSpawnPoints(rs);
         }
 
         public virtual List<LandData> LoadLandObjects(UUID regionUUID)
@@ -919,44 +881,40 @@ namespace OpenSim.Data.MySQL
 
             lock (m_dbLock)
             {
-                using (MySqlConnection dbcon = new MySqlConnection(m_connectionString))
+                using MySqlConnection dbcon = new(m_connectionString);
+                dbcon.Open();
+
+                using (MySqlCommand cmd = dbcon.CreateCommand())
                 {
-                    dbcon.Open();
+                    cmd.CommandText = "SELECT * FROM `land` WHERE `RegionUUID` = ?RegionUUID";
+                    cmd.Parameters.AddWithValue("RegionUUID", regionUUID.ToString());
 
-                    using (MySqlCommand cmd = dbcon.CreateCommand())
+                    using MySqlDataReader reader = ExecuteReader(cmd);
+
+                    while (reader.Read())
                     {
-                        cmd.CommandText = "select * from land where RegionUUID = ?RegionUUID";
-                        cmd.Parameters.AddWithValue("RegionUUID", regionUUID.ToString());
-
-                        using (IDataReader reader = ExecuteReader(cmd))
-                        {
-                            while (reader.Read())
-                            {
-                                LandData newLand = BuildLandData(reader);
-                                landData.Add(newLand);
-                            }
-                        }
+                        LandData newLand = BuildLandData(reader);
+                        landData.Add(newLand);
                     }
-
-                    using (MySqlCommand cmd = dbcon.CreateCommand())
-                    {
-                        foreach (LandData land in landData)
-                        {
-                            cmd.Parameters.Clear();
-                            cmd.CommandText = "select * from landaccesslist where LandUUID = ?LandUUID";
-                            cmd.Parameters.AddWithValue("LandUUID", land.GlobalID.ToString());
-
-                            using (IDataReader reader = ExecuteReader(cmd))
-                            {
-                                while (reader.Read())
-                                {
-                                    land.ParcelAccessList.Add(BuildLandAccessData(reader));
-                                }
-                            }
-                        }
-                    }
-                    dbcon.Close();
                 }
+
+                using (MySqlCommand cmd = dbcon.CreateCommand())
+                {
+                    foreach (LandData land in landData)
+                    {
+                        cmd.Parameters.Clear();
+                        cmd.CommandText = "SELECT * FROM `landaccesslist` WHERE `LandUUID` = ?LandUUID";
+                        cmd.Parameters.AddWithValue("LandUUID", land.GlobalID.ToString());
+
+                        using MySqlDataReader reader = ExecuteReader(cmd);
+
+                        while (reader.Read())
+                        {
+                            land.ParcelAccessList.Add(BuildLandAccessData(reader));
+                        }
+                    }
+                }
+                dbcon.Close();
             }
 
             return landData;
@@ -966,106 +924,82 @@ namespace OpenSim.Data.MySQL
         {
         }
 
-        private SceneObjectPart BuildPrim(IDataReader row)
+        private SceneObjectPart BuildPrim(MySqlDataReader row)
         {
-            SceneObjectPart prim = new SceneObjectPart();
+            SceneObjectPart prim = new()
+            {
+                // depending on the MySQL connector version, CHAR(36) may be already converted to Guid!
+                UUID = DBGuid.FromDB(row["UUID"]),
+                CreatorIdentification = (string)row["CreatorID"],
+                OwnerID = DBGuid.FromDB(row["OwnerID"]),
+                GroupID = DBGuid.FromDB(row["GroupID"]),
+                LastOwnerID = DBGuid.FromDB(row["LastOwnerID"]),
 
-            // depending on the MySQL connector version, CHAR(36) may be already converted to Guid!
-            prim.UUID = DBGuid.FromDB(row["UUID"]);
-            prim.CreatorIdentification = (string)row["CreatorID"];
-            prim.OwnerID = DBGuid.FromDB(row["OwnerID"]);
-            prim.GroupID = DBGuid.FromDB(row["GroupID"]);
-            prim.LastOwnerID = DBGuid.FromDB(row["LastOwnerID"]);
-            if (row["RezzerID"] != DBNull.Value)
-                prim.RezzerID = DBGuid.FromDB(row["RezzerID"]);
-            else
-                prim.RezzerID = UUID.Zero;
+                Text = (string)row["Text"],
+                Color = Color.FromArgb((int)row["ColorA"],
+                                            (int)row["ColorR"],
+                                            (int)row["ColorG"],
+                                            (int)row["ColorB"]),
+                // Various text fields
+                Description = (string)row["Description"],
+                SitName = (string)row["SitName"],
+                TouchName = (string)row["TouchName"],
+                // Permissions
+                Flags = (PrimFlags)(int)row["ObjectFlags"],
+                OwnerMask = (uint)(int)row["OwnerMask"],
+                NextOwnerMask = (uint)(int)row["NextOwnerMask"],
+                GroupMask = (uint)(int)row["GroupMask"],
+                EveryoneMask = (uint)(int)row["EveryoneMask"],
+                BaseMask = (uint)(int)row["BaseMask"],
 
-            // explicit conversion of integers is required, which sort
-            // of sucks.  No idea if there is a shortcut here or not.
-            prim.CreationDate = (int)row["CreationDate"];
-            if (row["Name"] != DBNull.Value)
-                prim.Name = (string)row["Name"];
-            else
-                prim.Name = String.Empty;
-            // Various text fields
-            prim.Text = (string)row["Text"];
-            prim.Color = Color.FromArgb((int)row["ColorA"],
-                                        (int)row["ColorR"],
-                                        (int)row["ColorG"],
-                                        (int)row["ColorB"]);
-            prim.Description = (string)row["Description"];
-            prim.SitName = (string)row["SitName"];
-            prim.TouchName = (string)row["TouchName"];
-            // Permissions
-            prim.Flags = (PrimFlags)(int)row["ObjectFlags"];
-            prim.OwnerMask = (uint)(int)row["OwnerMask"];
-            prim.NextOwnerMask = (uint)(int)row["NextOwnerMask"];
-            prim.GroupMask = (uint)(int)row["GroupMask"];
-            prim.EveryoneMask = (uint)(int)row["EveryoneMask"];
-            prim.BaseMask = (uint)(int)row["BaseMask"];
+                // Vectors
+                OffsetPosition = new Vector3((float)row["PositionX"], (float)row["PositionY"], (float)row["PositionZ"]),
+                GroupPosition = new Vector3((float)row["GroupPositionX"], (float)row["GroupPositionY"], (float)row["GroupPositionZ"]),
+                Velocity = new Vector3((float)row["VelocityX"], (float)row["VelocityY"], (float)row["VelocityZ"]),
+                AngularVelocity = new Vector3((float)row["AngularVelocityX"], (float)row["AngularVelocityY"], (float)row["AngularVelocityZ"]),
+                Acceleration = new Vector3((float)row["AccelerationX"], (float)row["AccelerationY"], (float)row["AccelerationZ"]),
+                // quaternions
+                RotationOffset = new Quaternion((float)row["RotationX"], (float)row["RotationY"], (float)row["RotationZ"], (float)row["RotationW"]),
+                SitTargetPositionLL = new Vector3((float)row["SitTargetOffsetX"], (float)row["SitTargetOffsetY"], (float)row["SitTargetOffsetZ"]), 
+                SitTargetOrientationLL = new Quaternion( (float)row["SitTargetOrientX"], (float)row["SitTargetOrientY"], (float)row["SitTargetOrientZ"], (float)row["SitTargetOrientW"]),
 
-            // Vectors
-            prim.OffsetPosition = new Vector3(
-                (float)row["PositionX"],
-                (float)row["PositionY"],
-                (float)row["PositionZ"]
-                );
-            prim.GroupPosition = new Vector3(
-                (float)row["GroupPositionX"],
-                (float)row["GroupPositionY"],
-                (float)row["GroupPositionZ"]
-                );
-            prim.Velocity = new Vector3(
-                (float)row["VelocityX"],
-                (float)row["VelocityY"],
-                (float)row["VelocityZ"]
-                );
-            prim.AngularVelocity = new Vector3(
-                (float)row["AngularVelocityX"],
-                (float)row["AngularVelocityY"],
-                (float)row["AngularVelocityZ"]
-                );
-            prim.Acceleration = new Vector3(
-                (float)row["AccelerationX"],
-                (float)row["AccelerationY"],
-                (float)row["AccelerationZ"]
-                );
-            // quaternions
-            prim.RotationOffset = new Quaternion(
-                (float)row["RotationX"],
-                (float)row["RotationY"],
-                (float)row["RotationZ"],
-                (float)row["RotationW"]
-                );
-            prim.SitTargetPositionLL = new Vector3(
-                (float)row["SitTargetOffsetX"],
-                (float)row["SitTargetOffsetY"],
-                (float)row["SitTargetOffsetZ"]
-                );
-            prim.SitTargetOrientationLL = new Quaternion(
-                (float)row["SitTargetOrientX"],
-                (float)row["SitTargetOrientY"],
-                (float)row["SitTargetOrientZ"],
-                (float)row["SitTargetOrientW"]
-                );
+                StandOffset = new Vector3((float)row["standtargetx"], (float)row["standtargety"], (float)row["standtargetz"]),
+                SitActiveRange = (float)row["sitactrange"],
 
-            prim.StandOffset = new Vector3(
-                (float)row["standtargetx"],
-                (float)row["standtargety"],
-                (float)row["standtargetz"]
-                );
+                PayPrice= [(int)row["PayPrice"], (int)row["PayButton1"], (int)row["PayButton2"], (int)row["PayButton3"], (int)row["PayButton4"]],
 
-            prim.SitActiveRange = (float)row["sitactrange"];
+                Sound = DBGuid.FromDB(row["LoopedSound"].ToString()),
+                SoundGain = (float)row["LoopedSoundGain"],
 
-            prim.PayPrice[0] = (int)row["PayPrice"];
-            prim.PayPrice[1] = (int)row["PayButton1"];
-            prim.PayPrice[2] = (int)row["PayButton2"];
-            prim.PayPrice[3] = (int)row["PayButton3"];
-            prim.PayPrice[4] = (int)row["PayButton4"];
+                ScriptAccessPin = (int)row["ScriptAccessPin"],
+                AllowedDrop = ((sbyte)row["AllowedDrop"] != 0),
+                DIE_AT_EDGE = ((sbyte)row["DieAtEdge"] != 0),
 
-            prim.Sound = DBGuid.FromDB(row["LoopedSound"].ToString());
-            prim.SoundGain = (float)row["LoopedSoundGain"];
+                SalePrice = (int)row["SalePrice"],
+                ObjectSaleType = unchecked((byte)(sbyte)row["SaleType"]),
+
+                Material = unchecked((byte)(sbyte)row["Material"]),
+                CollisionSound = DBGuid.FromDB(row["CollisionSound"]),
+                CollisionSoundVolume = (float)(double)row["CollisionSoundVolume"],
+
+                PassTouches = ((sbyte)row["PassTouches"] != 0),
+                PassCollisions = ((sbyte)row["PassCollisions"] != 0),
+                LinkNum = (int)row["LinkNumber"],
+
+                PhysicsShapeType = (byte)Convert.ToInt32(row["PhysicsShapeType"].ToString()),
+                Density = (float)row["Density"],
+                GravityModifier = (float)row["GravityModifier"],
+                Friction = (float)row["Friction"],
+                Restitution = (float)row["Restitution"],
+                RotationAxisLocks = (byte)Convert.ToInt32(row["RotationAxisLocks"].ToString()),
+
+                CreationDate = (int)row["CreationDate"],
+                Name = ((row["Name"] != DBNull.Value) ? (string)row["Name"] : string.Empty),
+                RezzerID = (((row["RezzerID"] != DBNull.Value)) ? DBGuid.FromDB(row["RezzerID"]) : UUID.Zero),
+
+                DynAttrs = ((row["DynAttrs"] is not System.DBNull) ? DAMap.FromXml((string)row["DynAttrs"]) : null)
+            };
+
             if (prim.Sound.IsZero())
                 prim.SoundFlags = 0;
             else
@@ -1089,41 +1023,15 @@ namespace OpenSim.Data.MySQL
                 ));
 
             prim.SetForceMouselook((sbyte)row["ForceMouselook"] != 0);
-            prim.ScriptAccessPin = (int)row["ScriptAccessPin"];
-            prim.AllowedDrop = ((sbyte)row["AllowedDrop"] != 0);
-            prim.DIE_AT_EDGE = ((sbyte)row["DieAtEdge"] != 0);
-
-            prim.SalePrice = (int)row["SalePrice"];
-            prim.ObjectSaleType = unchecked((byte)(sbyte)row["SaleType"]);
-
-            prim.Material = unchecked((byte)(sbyte)row["Material"]);
 
             if (row["ClickAction"] is not DBNull)
                 prim.ClickAction = unchecked((byte)(sbyte)row["ClickAction"]);
-
-            prim.CollisionSound = DBGuid.FromDB(row["CollisionSound"]);
-            prim.CollisionSoundVolume = (float)(double)row["CollisionSoundVolume"];
-
-            prim.PassTouches = ((sbyte)row["PassTouches"] != 0);
-            prim.PassCollisions = ((sbyte)row["PassCollisions"] != 0);
-            prim.LinkNum = (int)row["LinkNumber"];
 
             if (row["MediaURL"] is not System.DBNull)
                 prim.MediaUrl = (string)row["MediaURL"];
 
             if (row["AttachedPosX"] is not System.DBNull)
-            {
-                prim.AttachedPos = new Vector3(
-                    (float)row["AttachedPosX"],
-                    (float)row["AttachedPosY"],
-                    (float)row["AttachedPosZ"]
-                    );
-            }
-
-            if (row["DynAttrs"] is not System.DBNull)
-                prim.DynAttrs = DAMap.FromXml((string)row["DynAttrs"]);
-            else
-                prim.DynAttrs = null;
+                prim.AttachedPos = new Vector3((float)row["AttachedPosX"], (float)row["AttachedPosY"], (float)row["AttachedPosZ"]);
 
             if (row["KeyframeMotion"] is not DBNull)
             {
@@ -1138,14 +1046,7 @@ namespace OpenSim.Data.MySQL
                 prim.KeyframeMotion = null;
             }
 
-            prim.PhysicsShapeType = (byte)Convert.ToInt32(row["PhysicsShapeType"].ToString());
-            prim.Density = (float)row["Density"];
-            prim.GravityModifier = (float)row["GravityModifier"];
-            prim.Friction = (float)row["Friction"];
-            prim.Restitution = (float)row["Restitution"];
-            prim.RotationAxisLocks = (byte)Convert.ToInt32(row["RotationAxisLocks"].ToString());
-
-            if (row["Vehicle"].ToString() != String.Empty)
+            if (row["Vehicle"].ToString() != string.Empty)
             {
                 SOPVehicle vehicle = SOPVehicle.FromXml2(row["Vehicle"].ToString());
                 if (vehicle != null)
@@ -1153,7 +1054,7 @@ namespace OpenSim.Data.MySQL
             }
 
             PhysicsInertiaData pdata = null;
-            if (row["PhysInertia"].ToString() != String.Empty)
+            if (row["PhysInertia"].ToString() != string.Empty)
                 pdata = PhysicsInertiaData.FromXml2(row["PhysInertia"].ToString());
             prim.PhysicsInertia = pdata;
 
@@ -1170,8 +1071,6 @@ namespace OpenSim.Data.MySQL
                 prim.Animations = null;
             }
 
-            prim.SitActiveRange = (float)row["sitactrange"];
-
             int pseudocrc = (int)row["pseudocrc"];
             if(pseudocrc != 0)
                 prim.PseudoCRC = pseudocrc;
@@ -1184,34 +1083,35 @@ namespace OpenSim.Data.MySQL
         /// </summary>
         /// <param name="row"></param>
         /// <returns></returns>
-        private static TaskInventoryItem BuildItem(IDataReader row)
+        private static TaskInventoryItem BuildItem(MySqlDataReader row)
         {
             try
             {
-                TaskInventoryItem taskItem = new TaskInventoryItem();
+                TaskInventoryItem taskItem = new()
+                {
+                    ItemID = DBGuid.FromDB(row["itemID"]),
+                    ParentPartID = DBGuid.FromDB(row["primID"]),
+                    AssetID = DBGuid.FromDB(row["assetID"]),
+                    ParentID = DBGuid.FromDB(row["parentFolderID"]),
 
-                taskItem.ItemID        = DBGuid.FromDB(row["itemID"]);
-                taskItem.ParentPartID  = DBGuid.FromDB(row["primID"]);
-                taskItem.AssetID       = DBGuid.FromDB(row["assetID"]);
-                taskItem.ParentID      = DBGuid.FromDB(row["parentFolderID"]);
+                    InvType = Convert.ToInt32(row["invType"]),
+                    Type = Convert.ToInt32(row["assetType"]),
 
-                taskItem.InvType       = Convert.ToInt32(row["invType"]);
-                taskItem.Type          = Convert.ToInt32(row["assetType"]);
+                    Name = (String)row["name"],
+                    Description = (String)row["description"],
+                    CreationDate = Convert.ToUInt32(row["creationDate"]),
+                    CreatorIdentification = (String)row["creatorID"],
+                    OwnerID = DBGuid.FromDB(row["ownerID"]),
+                    LastOwnerID = DBGuid.FromDB(row["lastOwnerID"]),
+                    GroupID = DBGuid.FromDB(row["groupID"]),
 
-                taskItem.Name          = (String)row["name"];
-                taskItem.Description   = (String)row["description"];
-                taskItem.CreationDate  = Convert.ToUInt32(row["creationDate"]);
-                taskItem.CreatorIdentification = (String)row["creatorID"];
-                taskItem.OwnerID       = DBGuid.FromDB(row["ownerID"]);
-                taskItem.LastOwnerID   = DBGuid.FromDB(row["lastOwnerID"]);
-                taskItem.GroupID       = DBGuid.FromDB(row["groupID"]);
-
-                taskItem.NextPermissions = Convert.ToUInt32(row["nextPermissions"]);
-                taskItem.CurrentPermissions     = Convert.ToUInt32(row["currentPermissions"]);
-                taskItem.BasePermissions      = Convert.ToUInt32(row["basePermissions"]);
-                taskItem.EveryonePermissions  = Convert.ToUInt32(row["everyonePermissions"]);
-                taskItem.GroupPermissions     = Convert.ToUInt32(row["groupPermissions"]);
-                taskItem.Flags         = Convert.ToUInt32(row["flags"]);
+                    NextPermissions = Convert.ToUInt32(row["nextPermissions"]),
+                    CurrentPermissions = Convert.ToUInt32(row["currentPermissions"]),
+                    BasePermissions = Convert.ToUInt32(row["basePermissions"]),
+                    EveryonePermissions = Convert.ToUInt32(row["everyonePermissions"]),
+                    GroupPermissions = Convert.ToUInt32(row["groupPermissions"]),
+                    Flags = Convert.ToUInt32(row["flags"])
+                };
 
                 return taskItem;
             }
@@ -1222,72 +1122,61 @@ namespace OpenSim.Data.MySQL
             }
         }
 
-        private static RegionSettings BuildRegionSettings(IDataReader row)
+        private static RegionSettings BuildRegionSettings(MySqlDataReader row)
         {
-            RegionSettings newSettings = new RegionSettings();
-
-            newSettings.RegionUUID = DBGuid.FromDB(row["regionUUID"]);
-            newSettings.BlockTerraform = Convert.ToBoolean(row["block_terraform"]);
-            newSettings.AllowDamage = Convert.ToBoolean(row["allow_damage"]);
-            newSettings.BlockFly = Convert.ToBoolean(row["block_fly"]);
-            newSettings.RestrictPushing = Convert.ToBoolean(row["restrict_pushing"]);
-            newSettings.AllowLandResell = Convert.ToBoolean(row["allow_land_resell"]);
-            newSettings.AllowLandJoinDivide = Convert.ToBoolean(row["allow_land_join_divide"]);
-            newSettings.BlockShowInSearch = Convert.ToBoolean(row["block_show_in_search"]);
-            newSettings.AgentLimit = Convert.ToInt32(row["agent_limit"]);
-            newSettings.ObjectBonus = Convert.ToDouble(row["object_bonus"]);
-            newSettings.Maturity = Convert.ToInt32(row["maturity"]);
-            newSettings.DisableScripts = Convert.ToBoolean(row["disable_scripts"]);
-            newSettings.DisableCollisions = Convert.ToBoolean(row["disable_collisions"]);
-            newSettings.DisablePhysics = Convert.ToBoolean(row["disable_physics"]);
-            newSettings.TerrainTexture1 = DBGuid.FromDB(row["terrain_texture_1"]);
-            newSettings.TerrainTexture2 = DBGuid.FromDB(row["terrain_texture_2"]);
-            newSettings.TerrainTexture3 = DBGuid.FromDB(row["terrain_texture_3"]);
-            newSettings.TerrainTexture4 = DBGuid.FromDB(row["terrain_texture_4"]);
-            newSettings.Elevation1NW = Convert.ToDouble(row["elevation_1_nw"]);
-            newSettings.Elevation2NW = Convert.ToDouble(row["elevation_2_nw"]);
-            newSettings.Elevation1NE = Convert.ToDouble(row["elevation_1_ne"]);
-            newSettings.Elevation2NE = Convert.ToDouble(row["elevation_2_ne"]);
-            newSettings.Elevation1SE = Convert.ToDouble(row["elevation_1_se"]);
-            newSettings.Elevation2SE = Convert.ToDouble(row["elevation_2_se"]);
-            newSettings.Elevation1SW = Convert.ToDouble(row["elevation_1_sw"]);
-            newSettings.Elevation2SW = Convert.ToDouble(row["elevation_2_sw"]);
-            newSettings.WaterHeight = Convert.ToDouble(row["water_height"]);
-            newSettings.TerrainRaiseLimit = Convert.ToDouble(row["terrain_raise_limit"]);
-            newSettings.TerrainLowerLimit = Convert.ToDouble(row["terrain_lower_limit"]);
-            newSettings.UseEstateSun = Convert.ToBoolean(row["use_estate_sun"]);
-            newSettings.Sandbox = Convert.ToBoolean(row["Sandbox"]);
-            newSettings.SunVector = new Vector3 (
-                                                 Convert.ToSingle(row["sunvectorx"]),
-                                                 Convert.ToSingle(row["sunvectory"]),
-                                                 Convert.ToSingle(row["sunvectorz"])
-                                                 );
-            newSettings.FixedSun = Convert.ToBoolean(row["fixed_sun"]);
-            newSettings.SunPosition = Convert.ToDouble(row["sun_position"]);
-            newSettings.Covenant = DBGuid.FromDB(row["covenant"]);
-            newSettings.CovenantChangedDateTime = Convert.ToInt32(row["covenant_datetime"]);
-            newSettings.LoadedCreationDateTime = Convert.ToInt32(row["loaded_creation_datetime"]);
-
-            if (row["loaded_creation_id"] is DBNull)
-                newSettings.LoadedCreationID = "";
-            else
-                newSettings.LoadedCreationID = (String) row["loaded_creation_id"];
-
-            newSettings.TerrainImageID = DBGuid.FromDB(row["map_tile_ID"]);
-            newSettings.ParcelImageID = DBGuid.FromDB(row["parcel_tile_ID"]);
-            newSettings.TelehubObject = DBGuid.FromDB(row["TelehubObject"]);
-
-            newSettings.GodBlockSearch = Convert.ToBoolean(row["block_search"]);
-            newSettings.Casino = Convert.ToBoolean(row["casino"]);
+            RegionSettings newSettings = new()
+            {
+                RegionUUID = DBGuid.FromDB(row["regionUUID"]),
+                BlockTerraform = Convert.ToBoolean(row["block_terraform"]),
+                AllowDamage = Convert.ToBoolean(row["allow_damage"]),
+                BlockFly = Convert.ToBoolean(row["block_fly"]),
+                RestrictPushing = Convert.ToBoolean(row["restrict_pushing"]),
+                AllowLandResell = Convert.ToBoolean(row["allow_land_resell"]),
+                AllowLandJoinDivide = Convert.ToBoolean(row["allow_land_join_divide"]),
+                BlockShowInSearch = Convert.ToBoolean(row["block_show_in_search"]),
+                AgentLimit = Convert.ToInt32(row["agent_limit"]),
+                ObjectBonus = Convert.ToDouble(row["object_bonus"]),
+                Maturity = Convert.ToInt32(row["maturity"]),
+                DisableScripts = Convert.ToBoolean(row["disable_scripts"]),
+                DisableCollisions = Convert.ToBoolean(row["disable_collisions"]),
+                DisablePhysics = Convert.ToBoolean(row["disable_physics"]),
+                TerrainTexture1 = DBGuid.FromDB(row["terrain_texture_1"]),
+                TerrainTexture2 = DBGuid.FromDB(row["terrain_texture_2"]),
+                TerrainTexture3 = DBGuid.FromDB(row["terrain_texture_3"]),
+                TerrainTexture4 = DBGuid.FromDB(row["terrain_texture_4"]),
+                Elevation1NW = Convert.ToDouble(row["elevation_1_nw"]),
+                Elevation2NW = Convert.ToDouble(row["elevation_2_nw"]),
+                Elevation1NE = Convert.ToDouble(row["elevation_1_ne"]),
+                Elevation2NE = Convert.ToDouble(row["elevation_2_ne"]),
+                Elevation1SE = Convert.ToDouble(row["elevation_1_se"]),
+                Elevation2SE = Convert.ToDouble(row["elevation_2_se"]),
+                Elevation1SW = Convert.ToDouble(row["elevation_1_sw"]),
+                Elevation2SW = Convert.ToDouble(row["elevation_2_sw"]),
+                WaterHeight = Convert.ToDouble(row["water_height"]),
+                TerrainRaiseLimit = Convert.ToDouble(row["terrain_raise_limit"]),
+                TerrainLowerLimit = Convert.ToDouble(row["terrain_lower_limit"]),
+                UseEstateSun = Convert.ToBoolean(row["use_estate_sun"]),
+                Sandbox = Convert.ToBoolean(row["Sandbox"]),
+                SunVector = new Vector3(Convert.ToSingle(row["sunvectorx"]), Convert.ToSingle(row["sunvectory"]), Convert.ToSingle(row["sunvectorz"])),
+                FixedSun = Convert.ToBoolean(row["fixed_sun"]),
+                SunPosition = Convert.ToDouble(row["sun_position"]),
+                Covenant = DBGuid.FromDB(row["covenant"]),
+                CovenantChangedDateTime = Convert.ToInt32(row["covenant_datetime"]),
+                LoadedCreationDateTime = Convert.ToInt32(row["loaded_creation_datetime"]),
+                TerrainImageID = DBGuid.FromDB(row["map_tile_ID"]),
+                ParcelImageID = DBGuid.FromDB(row["parcel_tile_ID"]),
+                TelehubObject = DBGuid.FromDB(row["TelehubObject"]),
+                GodBlockSearch = Convert.ToBoolean(row["block_search"]),
+                Casino = Convert.ToBoolean(row["casino"]),
+                TerrainPBR1 = DBGuid.FromDB(row["TerrainPBR1"]),
+                TerrainPBR2 = DBGuid.FromDB(row["TerrainPBR2"]),
+                TerrainPBR3 = DBGuid.FromDB(row["TerrainPBR3"]),
+                TerrainPBR4 = DBGuid.FromDB(row["TerrainPBR4"]),
+                LoadedCreationID = (row["loaded_creation_id"] is DBNull) ? string.Empty : (string)row["loaded_creation_id"]
+            };
 
             if (row["cacheID"] is not DBNull)
                 newSettings.CacheID = DBGuid.FromDB(row["cacheID"]);
-
-            newSettings.TerrainPBR1 = DBGuid.FromDB(row["TerrainPBR1"]);
-            newSettings.TerrainPBR2 = DBGuid.FromDB(row["TerrainPBR2"]);
-            newSettings.TerrainPBR3 = DBGuid.FromDB(row["TerrainPBR3"]);
-            newSettings.TerrainPBR4 = DBGuid.FromDB(row["TerrainPBR4"]);
-
 
             return newSettings;
         }
@@ -1297,75 +1186,77 @@ namespace OpenSim.Data.MySQL
         /// </summary>
         /// <param name="row"></param>
         /// <returns></returns>
-        private static LandData BuildLandData(IDataReader row)
+        private static LandData BuildLandData(MySqlDataReader row)
         {
-            LandData newData = new LandData();
+            LandData newData = new()
+            {
+                GlobalID = DBGuid.FromDB(row["UUID"]),
+                LocalID = Convert.ToInt32(row["LocalLandID"]),
 
-            newData.GlobalID = DBGuid.FromDB(row["UUID"]);
-            newData.LocalID = Convert.ToInt32(row["LocalLandID"]);
+                // Bitmap is a byte[512]
+                Bitmap = (Byte[])row["Bitmap"],
 
-            // Bitmap is a byte[512]
-            newData.Bitmap = (Byte[]) row["Bitmap"];
-
-            newData.Name = (String) row["Name"];
-            newData.Description = (String) row["Description"];
-            newData.OwnerID = DBGuid.FromDB(row["OwnerUUID"]);
-            newData.IsGroupOwned = Convert.ToBoolean(row["IsGroupOwned"]);
-            newData.Area = Convert.ToInt32(row["Area"]);
-            newData.AuctionID = Convert.ToUInt32(row["AuctionID"]); //Unimplemented
-            newData.Category = (ParcelCategory) Convert.ToInt32(row["Category"]);
+                Name = (String)row["Name"],
+                Description = (String)row["Description"],
+                OwnerID = DBGuid.FromDB(row["OwnerUUID"]),
+                IsGroupOwned = Convert.ToBoolean(row["IsGroupOwned"]),
+                Area = Convert.ToInt32(row["Area"]),
+                AuctionID = Convert.ToUInt32(row["AuctionID"]), //Unimplemented
+                Category = (ParcelCategory)Convert.ToInt32(row["Category"]),
                 //Enum libsecondlife.Parcel.ParcelCategory
-            newData.ClaimDate = Convert.ToInt32(row["ClaimDate"]);
-            newData.ClaimPrice = Convert.ToInt32(row["ClaimPrice"]);
-            newData.GroupID = DBGuid.FromDB(row["GroupUUID"]);
-            newData.SalePrice = Convert.ToInt32(row["SalePrice"]);
-            newData.Status = (ParcelStatus) Convert.ToInt32(row["LandStatus"]);
+                ClaimDate = Convert.ToInt32(row["ClaimDate"]),
+                ClaimPrice = Convert.ToInt32(row["ClaimPrice"]),
+                GroupID = DBGuid.FromDB(row["GroupUUID"]),
+                SalePrice = Convert.ToInt32(row["SalePrice"]),
+                Status = (ParcelStatus)Convert.ToInt32(row["LandStatus"]),
                 //Enum. libsecondlife.Parcel.ParcelStatus
-            newData.Flags = Convert.ToUInt32(row["LandFlags"]);
-            newData.LandingType = Convert.ToByte(row["LandingType"]);
-            newData.MediaAutoScale = Convert.ToByte(row["MediaAutoScale"]);
-            newData.MediaID = DBGuid.FromDB(row["MediaTextureUUID"]);
-            newData.MediaURL = (String) row["MediaURL"];
-            newData.MusicURL = (String) row["MusicURL"];
-            newData.PassHours = Convert.ToSingle(row["PassHours"]);
-            newData.PassPrice = Convert.ToInt32(row["PassPrice"]);
+                Flags = Convert.ToUInt32(row["LandFlags"]),
+                LandingType = Convert.ToByte(row["LandingType"]),
+                MediaAutoScale = Convert.ToByte(row["MediaAutoScale"]),
+                MediaID = DBGuid.FromDB(row["MediaTextureUUID"]),
+                MediaURL = (String)row["MediaURL"],
+                MusicURL = (String)row["MusicURL"],
+                PassHours = Convert.ToSingle(row["PassHours"]),
+                PassPrice = Convert.ToInt32(row["PassPrice"]),
+                OtherCleanTime = Convert.ToInt32(row["OtherCleanTime"]),
+                Dwell = Convert.ToSingle(row["Dwell"]),
+                MediaLoop = Convert.ToBoolean(row["MediaLoop"]),
+                ObscureMusic = Convert.ToBoolean(row["ObscureMusic"]),
+                ObscureMedia = Convert.ToBoolean(row["ObscureMedia"]),
+                MediaDescription = (string) row["MediaDescription"],
+                MediaType = (string) row["MediaType"],
+                ParcelAccessList = new List<LandAccessEntry>()
+            };
 
             UUID.TryParse((string)row["AuthBuyerID"], out UUID authedbuyer);
             UUID.TryParse((string)row["SnapshotUUID"], out UUID snapshotID);
-            newData.OtherCleanTime = Convert.ToInt32(row["OtherCleanTime"]);
-            newData.Dwell = Convert.ToSingle(row["Dwell"]);
 
             newData.AuthBuyerID = authedbuyer;
             newData.SnapshotID = snapshotID;
+
             try
             {
-                newData.UserLocation =
-                    new Vector3(Convert.ToSingle(row["UserLocationX"]), Convert.ToSingle(row["UserLocationY"]),
-                                  Convert.ToSingle(row["UserLocationZ"]));
-                newData.UserLookAt =
-                    new Vector3(Convert.ToSingle(row["UserLookAtX"]), Convert.ToSingle(row["UserLookAtY"]),
-                                  Convert.ToSingle(row["UserLookAtZ"]));
+                newData.UserLocation =new Vector3(Convert.ToSingle(row["UserLocationX"]), 
+                                                  Convert.ToSingle(row["UserLocationY"]),
+                                                  Convert.ToSingle(row["UserLocationZ"]));
+
+                newData.UserLookAt = new Vector3(Convert.ToSingle(row["UserLookAtX"]), 
+                                                 Convert.ToSingle(row["UserLookAtY"]),
+                                                 Convert.ToSingle(row["UserLookAtZ"]));
             }
             catch (InvalidCastException)
             {
                 newData.UserLocation = Vector3.Zero;
                 newData.UserLookAt = Vector3.Zero;
-                m_log.ErrorFormat("[PARCEL]: unable to get parcel telehub settings for {1}", newData.Name);
+                m_log.ErrorFormat("[PARCEL]: unable to get parcel telehub settings for {0}", newData.Name);
             }
 
-            newData.MediaDescription = (string) row["MediaDescription"];
-            newData.MediaType = (string) row["MediaType"];
             string[] sizes = ((string)row["MediaSize"]).Split(',');
             if (sizes.Length > 1)
             {
                 newData.MediaWidth = Convert.ToInt32(sizes[0]);
                 newData.MediaHeight = Convert.ToInt32(sizes[1]);
             }
-            newData.MediaLoop = Convert.ToBoolean(row["MediaLoop"]);
-            newData.ObscureMusic = Convert.ToBoolean(row["ObscureMusic"]);
-            newData.ObscureMedia = Convert.ToBoolean(row["ObscureMedia"]);
-
-            newData.ParcelAccessList = new List<LandAccessEntry>();
 
             if (row["SeeAVs"] is not System.DBNull)
                 newData.SeeAVs = Convert.ToInt32(row["SeeAVs"]) != 0;
@@ -1410,12 +1301,14 @@ namespace OpenSim.Data.MySQL
         /// </summary>
         /// <param name="row"></param>
         /// <returns></returns>
-        private static LandAccessEntry BuildLandAccessData(IDataReader row)
+        private static LandAccessEntry BuildLandAccessData(MySqlDataReader row)
         {
-            LandAccessEntry entry = new LandAccessEntry();
-            entry.AgentID = DBGuid.FromDB(row["AccessUUID"]);
-            entry.Flags = (AccessList) Convert.ToInt32(row["Flags"]);
-            entry.Expires = Convert.ToInt32(row["Expires"]);
+            LandAccessEntry entry = new()
+            {
+                AgentID = DBGuid.FromDB(row["AccessUUID"]),
+                Flags = (AccessList)Convert.ToInt32(row["Flags"]),
+                Expires = Convert.ToInt32(row["Expires"])
+            };
             return entry;
         }
 
@@ -1575,12 +1468,12 @@ namespace OpenSim.Data.MySQL
             if (prim.PhysicsInertia != null)
                 cmd.Parameters.AddWithValue("PhysInertia", prim.PhysicsInertia.ToXml2());
             else
-                cmd.Parameters.AddWithValue("PhysInertia", String.Empty);
+                cmd.Parameters.AddWithValue("PhysInertia", string.Empty);
 
             if (prim.VehicleParams != null)
                 cmd.Parameters.AddWithValue("Vehicle", prim.VehicleParams.ToXml2());
             else
-                cmd.Parameters.AddWithValue("Vehicle", String.Empty);
+                cmd.Parameters.AddWithValue("Vehicle", string.Empty);
 
             if (prim.DynAttrs != null && prim.DynAttrs.CountNamespaces > 0)
                 cmd.Parameters.AddWithValue("DynAttrs", prim.DynAttrs.ToXml());
@@ -1791,41 +1684,43 @@ namespace OpenSim.Data.MySQL
         /// </summary>
         /// <param name="row"></param>
         /// <returns></returns>
-        private PrimitiveBaseShape BuildShape(IDataReader row)
+        private PrimitiveBaseShape BuildShape(MySqlDataReader row)
         {
-            PrimitiveBaseShape s = new PrimitiveBaseShape();
-            s.Scale = new Vector3(
-                (float)(double)row["ScaleX"],
-                (float)(double)row["ScaleY"],
-                (float)(double)row["ScaleZ"]
-            );
-            // paths
-            s.PCode = (byte)(int)row["PCode"];
-            s.PathBegin = (ushort)(int)row["PathBegin"];
-            s.PathEnd = (ushort)(int)row["PathEnd"];
-            s.PathScaleX = (byte)(int)row["PathScaleX"];
-            s.PathScaleY = (byte)(int)row["PathScaleY"];
-            s.PathShearX = (byte)(int)row["PathShearX"];
-            s.PathShearY = (byte)(int)row["PathShearY"];
-            s.PathSkew = (sbyte)(int)row["PathSkew"];
-            s.PathCurve = (byte)(int)row["PathCurve"];
-            s.PathRadiusOffset = (sbyte)(int)row["PathRadiusOffset"];
-            s.PathRevolutions = (byte)(int)row["PathRevolutions"];
-            s.PathTaperX = (sbyte)(int)row["PathTaperX"];
-            s.PathTaperY = (sbyte)(int)row["PathTaperY"];
-            s.PathTwist = (sbyte)(int)row["PathTwist"];
-            s.PathTwistBegin = (sbyte)(int)row["PathTwistBegin"];
-            // profile
-            s.ProfileBegin = (ushort)(int)row["ProfileBegin"];
-            s.ProfileEnd = (ushort)(int)row["ProfileEnd"];
-            s.ProfileCurve = (byte)(int)row["ProfileCurve"];
-            s.ProfileHollow = (ushort)(int)row["ProfileHollow"];
-            s.TextureEntry = (byte[])row["Texture"];
+            PrimitiveBaseShape s = new()
+            {
+                Scale = new Vector3(
+                    (float)(double)row["ScaleX"],
+                    (float)(double)row["ScaleY"],
+                    (float)(double)row["ScaleZ"]
+                ),
+                // paths
+                PCode = (byte)(int)row["PCode"],
+                PathBegin = (ushort)(int)row["PathBegin"],
+                PathEnd = (ushort)(int)row["PathEnd"],
+                PathScaleX = (byte)(int)row["PathScaleX"],
+                PathScaleY = (byte)(int)row["PathScaleY"],
+                PathShearX = (byte)(int)row["PathShearX"],
+                PathShearY = (byte)(int)row["PathShearY"],
+                PathSkew = (sbyte)(int)row["PathSkew"],
+                PathCurve = (byte)(int)row["PathCurve"],
+                PathRadiusOffset = (sbyte)(int)row["PathRadiusOffset"],
+                PathRevolutions = (byte)(int)row["PathRevolutions"],
+                PathTaperX = (sbyte)(int)row["PathTaperX"],
+                PathTaperY = (sbyte)(int)row["PathTaperY"],
+                PathTwist = (sbyte)(int)row["PathTwist"],
+                PathTwistBegin = (sbyte)(int)row["PathTwistBegin"],
+                // profile
+                ProfileBegin = (ushort)(int)row["ProfileBegin"],
+                ProfileEnd = (ushort)(int)row["ProfileEnd"],
+                ProfileCurve = (byte)(int)row["ProfileCurve"],
+                ProfileHollow = (ushort)(int)row["ProfileHollow"],
+                TextureEntry = (byte[])row["Texture"],
 
-            s.ExtraParams = (byte[])row["ExtraParams"];
+                ExtraParams = (byte[])row["ExtraParams"],
 
-            s.State = (byte)(int)row["State"];
-            s.LastAttachPoint = (byte)(int)row["LastAttachPoint"];
+                State = (byte)(int)row["State"],
+                LastAttachPoint = (byte)(int)row["LastAttachPoint"]
+            };
 
             if (row["Media"] is not System.DBNull)
                 s.Media = PrimitiveBaseShape.MediaList.FromXml((string)row["Media"]);
@@ -1941,27 +1836,24 @@ namespace OpenSim.Data.MySQL
 
             lock (m_dbLock)
             {
-                using (MySqlConnection dbcon = new MySqlConnection(m_connectionString))
+                using MySqlConnection dbcon = new(m_connectionString);
+                dbcon.Open();
+
+                using (MySqlCommand cmd = dbcon.CreateCommand())
                 {
-                    dbcon.Open();
+                    cmd.CommandText = "SELECT `UUID` FROM `prims` WHERE `RegionUUID` = ?RegionUUID AND `SceneGroupID` = UUID";
+                    cmd.Parameters.AddWithValue("RegionUUID", regionID.ToString());
 
-                    using (MySqlCommand cmd = dbcon.CreateCommand())
+                    using MySqlDataReader reader = ExecuteReader(cmd);
+
+                    while (reader.Read())
                     {
-                        cmd.CommandText = "select UUID from prims where RegionUUID = ?RegionUUID and SceneGroupID = UUID";
-                        cmd.Parameters.AddWithValue("RegionUUID", regionID.ToString());
+                        UUID id = new(reader["UUID"].ToString().AsSpan());
 
-                        using (IDataReader reader = ExecuteReader(cmd))
-                        {
-                            while (reader.Read())
-                            {
-                                UUID id = new UUID(reader["UUID"].ToString().AsSpan());
-
-                                uuids.Add(id);
-                            }
-                        }
+                        uuids.Add(id);
                     }
-                    dbcon.Close();
                 }
+                dbcon.Close();
             }
 
             return uuids.ToArray();
@@ -1973,31 +1865,29 @@ namespace OpenSim.Data.MySQL
 
             lock (m_dbLock)
             {
-                using (MySqlConnection dbcon = new MySqlConnection(m_connectionString))
+                using MySqlConnection dbcon = new(m_connectionString);
+                dbcon.Open();
+
+                using (MySqlCommand cmd = dbcon.CreateCommand())
                 {
-                    dbcon.Open();
+                    cmd.CommandText = "SELECT `Yaw`, `Pitch`, `Distance` FROM `spawn_points` WHERE `RegionID` = ?RegionID";
+                    cmd.Parameters.AddWithValue("?RegionID", rs.RegionUUID.ToString());
 
-                    using (MySqlCommand cmd = dbcon.CreateCommand())
+                    using MySqlDataReader r = cmd.ExecuteReader();
+
+                    while (r.Read())
                     {
-                        cmd.CommandText = "select Yaw, Pitch, Distance from spawn_points where RegionID = ?RegionID";
-                        cmd.Parameters.AddWithValue("?RegionID", rs.RegionUUID.ToString());
-
-                        using (IDataReader r = cmd.ExecuteReader())
+                        SpawnPoint sp = new()
                         {
-                            while (r.Read())
-                            {
-                                SpawnPoint sp = new SpawnPoint();
+                            Yaw = (float)r["Yaw"],
+                            Pitch = (float)r["Pitch"],
+                            Distance = (float)r["Distance"]
+                        };
 
-                                sp.Yaw = (float)r["Yaw"];
-                                sp.Pitch = (float)r["Pitch"];
-                                sp.Distance = (float)r["Distance"];
-
-                                rs.AddSpawnPoint(sp);
-                            }
-                        }
+                        rs.AddSpawnPoint(sp);
                     }
-                    dbcon.Close();
                 }
+                dbcon.Close();
             }
         }
 
@@ -2005,96 +1895,93 @@ namespace OpenSim.Data.MySQL
         {
             lock (m_dbLock)
             {
-                using (MySqlConnection dbcon = new MySqlConnection(m_connectionString))
-                {
-                    dbcon.Open();
+                using MySqlConnection dbcon = new(m_connectionString);
+                dbcon.Open();
 
-                    using (MySqlCommand cmd = dbcon.CreateCommand())
+                using (MySqlCommand cmd = dbcon.CreateCommand())
+                {
+                    cmd.CommandText = "DELETE FROM `spawn_points` WHERE `RegionID` = ?RegionID";
+                    cmd.Parameters.AddWithValue("?RegionID", rs.RegionUUID.ToString());
+
+                    cmd.ExecuteNonQuery();
+
+                    cmd.Parameters.Clear();
+
+                    cmd.CommandText = "INSERT INTO `spawn_points` (`RegionID`, `Yaw`, `Pitch`, `Distance`) " +
+                                      "VALUES ( ?RegionID, ?Yaw, ?Pitch, ?Distance)";
+
+                    foreach (SpawnPoint p in rs.SpawnPoints())
                     {
-                        cmd.CommandText = "delete from spawn_points where RegionID = ?RegionID";
                         cmd.Parameters.AddWithValue("?RegionID", rs.RegionUUID.ToString());
+                        cmd.Parameters.AddWithValue("?Yaw", p.Yaw);
+                        cmd.Parameters.AddWithValue("?Pitch", p.Pitch);
+                        cmd.Parameters.AddWithValue("?Distance", p.Distance);
 
                         cmd.ExecuteNonQuery();
-
                         cmd.Parameters.Clear();
-
-                        cmd.CommandText = "insert into spawn_points (RegionID, Yaw, Pitch, Distance) values ( ?RegionID, ?Yaw, ?Pitch, ?Distance)";
-
-                        foreach (SpawnPoint p in rs.SpawnPoints())
-                        {
-                            cmd.Parameters.AddWithValue("?RegionID", rs.RegionUUID.ToString());
-                            cmd.Parameters.AddWithValue("?Yaw", p.Yaw);
-                            cmd.Parameters.AddWithValue("?Pitch", p.Pitch);
-                            cmd.Parameters.AddWithValue("?Distance", p.Distance);
-
-                            cmd.ExecuteNonQuery();
-                            cmd.Parameters.Clear();
-                        }
                     }
-                    dbcon.Close();
                 }
+                dbcon.Close();
             }
         }
 
         public void SaveExtra(UUID regionID, string name, string val)
         {
-            using (MySqlConnection dbcon = new MySqlConnection(m_connectionString))
+            using MySqlConnection dbcon = new(m_connectionString);
+            dbcon.Open();
+
+            using (MySqlCommand cmd = dbcon.CreateCommand())
             {
-                dbcon.Open();
+                cmd.CommandText = "INSERT INTO `regionextra` (`RegionID`, `Name`, `value`) " +
+                                  "VALUES (?RegionID, ?Name, ?value) ON DUPLICATE KEY UPDATE `value` = VALUES(`value`)";
 
-                using (MySqlCommand cmd = dbcon.CreateCommand())
-                {
-                    cmd.CommandText = "replace into regionextra values (?RegionID, ?Name, ?value)";
-                    cmd.Parameters.AddWithValue("?RegionID", regionID.ToString());
-                    cmd.Parameters.AddWithValue("?Name", name);
-                    cmd.Parameters.AddWithValue("?value", val);
+                cmd.Parameters.AddWithValue("?RegionID", regionID.ToString());
+                cmd.Parameters.AddWithValue("?Name", name);
+                cmd.Parameters.AddWithValue("?value", val);
 
-                    cmd.ExecuteNonQuery();
-                }
-                dbcon.Close();
+                cmd.ExecuteNonQuery();
             }
+            dbcon.Close();
         }
 
         public void RemoveExtra(UUID regionID, string name)
         {
-            using (MySqlConnection dbcon = new MySqlConnection(m_connectionString))
+            using MySqlConnection dbcon = new(m_connectionString);
+            dbcon.Open();
+
+            using (MySqlCommand cmd = dbcon.CreateCommand())
             {
-                dbcon.Open();
+                cmd.CommandText = "DELETE FROM `regionextra` WHERE `RegionID` = ?RegionID AND `Name` = ?Name";
 
-                using (MySqlCommand cmd = dbcon.CreateCommand())
-                {
-                    cmd.CommandText = "delete from regionextra where RegionID=?RegionID and Name=?Name";
-                    cmd.Parameters.AddWithValue("?RegionID", regionID.ToString());
-                    cmd.Parameters.AddWithValue("?Name", name);
+                cmd.Parameters.AddWithValue("?RegionID", regionID.ToString());
+                cmd.Parameters.AddWithValue("?Name", name);
 
-                    cmd.ExecuteNonQuery();
-                }
-                dbcon.Close();
+                cmd.ExecuteNonQuery();
             }
+            dbcon.Close();
         }
 
         public Dictionary<string, string> GetExtra(UUID regionID)
         {
             Dictionary<string, string> ret = [];
 
-            using (MySqlConnection dbcon = new MySqlConnection(m_connectionString))
-            {
-                dbcon.Open();
+            using MySqlConnection dbcon = new(m_connectionString);
+            dbcon.Open();
 
-                using (MySqlCommand cmd = dbcon.CreateCommand())
+            using (MySqlCommand cmd = dbcon.CreateCommand())
+            {
+                cmd.CommandText = "SELECT `Name`, `value` FROM `regionextra` WHERE `RegionID` = ?RegionID";
+
+                cmd.Parameters.AddWithValue("?RegionID", regionID.ToString());
+
+                using MySqlDataReader r = cmd.ExecuteReader();
+
+                while (r.Read())
                 {
-                    cmd.CommandText = "select * from regionextra where RegionID=?RegionID";
-                    cmd.Parameters.AddWithValue("?RegionID", regionID.ToString());
-                    using (IDataReader r = cmd.ExecuteReader())
-                    {
-                        while (r.Read())
-                        {
-                            ret[r["Name"].ToString()] = r["value"].ToString();
-                        }
-                    }
+                    ret[r["Name"].ToString()] = r["value"].ToString();
                 }
-                dbcon.Close();
             }
+            dbcon.Close();
 
             return ret;
         }

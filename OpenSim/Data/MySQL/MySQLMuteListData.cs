@@ -50,18 +50,17 @@ namespace OpenSim.Data.MySQL
 
         public bool Delete(UUID agentID, UUID muteID, string muteName)
         {
-            string cmnd ="delete from MuteList where AgentID = ?AgentID and MuteID = ?MuteID and MuteName = ?MuteName";
+            string query = "DELETE FROM `MuteList` WHERE `AgentID` = ?AgentID AND `MuteID` = ?MuteID AND `MuteName` = ?MuteName";
 
-            using (MySqlCommand cmd = new MySqlCommand(cmnd))
-            {
-                cmd.Parameters.AddWithValue("?AgentID", agentID.ToString());
-                cmd.Parameters.AddWithValue("?MuteID", muteID.ToString());
-                cmd.Parameters.AddWithValue("?MuteName", muteName);
+            using MySqlCommand cmd = new(query);
 
-                if (ExecuteNonQuery(cmd) > 0)
-                    return true;
-                return false;
-            }
+            cmd.Parameters.AddWithValue("?AgentID", agentID.ToString());
+            cmd.Parameters.AddWithValue("?MuteID", muteID.ToString());
+            cmd.Parameters.AddWithValue("?MuteName", muteName);
+
+            if (ExecuteNonQuery(cmd) > 0)
+                return true;
+            return false;
         }
     }
 }

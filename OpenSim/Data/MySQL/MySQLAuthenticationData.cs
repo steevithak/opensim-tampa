@@ -66,19 +66,20 @@ namespace OpenSim.Data.MySQL
 
         public AuthenticationData Get(UUID principalID)
         {
-            AuthenticationData ret = new AuthenticationData();
-            ret.Data = new Dictionary<string, object>();
+            AuthenticationData ret = new()
+            {
+                Data = new Dictionary<string, object>()
+            };
 
-            using (MySqlConnection dbcon = new MySqlConnection(m_connectionString))
+            using (MySqlConnection dbcon = new(m_connectionString))
             {
                 dbcon.Open();
 
-                using (MySqlCommand cmd
-                    = new MySqlCommand("select * from `" + m_Realm + "` where UUID = ?principalID", dbcon))
+                using (MySqlCommand cmd = new ("SELECT * FROM `" + m_Realm + "` WHERE `UUID` = ?principalID", dbcon))
                 {
                     cmd.Parameters.AddWithValue("?principalID", principalID.ToString());
 
-                    using(IDataReader result = cmd.ExecuteReader())
+                    using(MySqlDataReader result = cmd.ExecuteReader())
                     {
                          if(result.Read())
                         {
@@ -107,7 +108,7 @@ namespace OpenSim.Data.MySQL
             }
         }
 
-        private void CheckColumnNames(IDataReader result)
+        private void CheckColumnNames(MySqlDataReader result)
         {
             if (m_ColumnNames != null)
                 return;
@@ -129,7 +130,7 @@ namespace OpenSim.Data.MySQL
 
             using (MySqlCommand cmd = new())
             {
-                string update = "update `"+m_Realm+"` set ";
+                string update = "UPDATE `"+m_Realm+"` SET ";
                 bool first = true;
                 foreach (string field in fields)
                 {
@@ -142,16 +143,16 @@ namespace OpenSim.Data.MySQL
                     cmd.Parameters.AddWithValue("?"+field, data.Data[field]);
                 }
 
-                update += " where UUID = ?principalID";
+                update += " WHERE `UUID` = ?principalID";
 
                 cmd.CommandText = update;
                 cmd.Parameters.AddWithValue("?principalID", data.PrincipalID.ToString());
 
                 if (ExecuteNonQuery(cmd) < 1)
                 {
-                    string insert = "insert into `" + m_Realm + "` (`UUID`, `" +
-                            String.Join("`, `", fields) +
-                            "`) values (?principalID, ?" + String.Join(", ?", fields) + ")";
+                    string insert = "INSERT INTO `" + m_Realm + "` (`UUID`, `" +
+                            string.Join("`, `", fields) +
+                            "`) VALUES (?principalID, ?" + string.Join(", ?", fields) + ")";
 
                     cmd.CommandText = insert;
 
@@ -165,8 +166,10 @@ namespace OpenSim.Data.MySQL
 
         public bool SetDataItem(UUID principalID, string item, string value)
         {
-            using (MySqlCommand cmd
-                = new MySqlCommand("update `" + m_Realm + "` set `" + item + "` = ?" + item + " where UUID = ?UUID"))
+            if (!Regex.IsMatch(item, @"^\w+$") || !Regex.IsMatch(value, @"^\w+$"))
+                return false;
+
+            using (MySqlCommand cmd = new("UPDATE `" + m_Realm + "` SET `" + item + "` = ?" + item + " WHERE `UUID` = ?UUID"))
             {
                 cmd.Parameters.AddWithValue("?"+item, value);
                 cmd.Parameters.AddWithValue("?UUID", principalID.ToString());
@@ -183,9 +186,8 @@ namespace OpenSim.Data.MySQL
             if (System.Environment.TickCount - m_LastExpire > 30000)
                 DoExpire();
 
-            using (MySqlCommand cmd
-                = new MySqlCommand(
-                    "insert into tokens (UUID, token, validity) values (?principalID, ?token, date_add(now(), interval ?lifetime minute))"))
+            using (MySqlCommand cmd = new ("INSERT INTO `tokens` (`UUID`, `token`, `validity`) " +
+                                           "VALUES (?principalID, ?token, date_add(now(), interval ?lifetime minute))"))
             {
                 cmd.Parameters.AddWithValue("?principalID", principalID.ToString());
                 cmd.Parameters.AddWithValue("?token", token);
@@ -203,9 +205,8 @@ namespace OpenSim.Data.MySQL
             if (System.Environment.TickCount - m_LastExpire > 30000)
                 DoExpire();
 
-            using (MySqlCommand cmd
-                = new MySqlCommand(
-                    "update tokens set validity = date_add(now(), interval ?lifetime minute) where UUID = ?principalID and token = ?token and validity > now()"))
+            using (MySqlCommand cmd = new("UPDATE `tokens` SET `validity` = date_add(now(), interval ?lifetime minute) " +
+                                          "WHERE `UUID` = ?principalID AND `token` = ?token AND `validity` > now()"))
             {
                 cmd.Parameters.AddWithValue("?principalID", principalID.ToString());
                 cmd.Parameters.AddWithValue("?token", token);
@@ -220,7 +221,7 @@ namespace OpenSim.Data.MySQL
 
         private void DoExpire()
         {
-            using (MySqlCommand cmd = new MySqlCommand("delete from tokens where validity < now()"))
+            using (MySqlCommand cmd = new("DELETE FROM `tokens` WHERE `validity` < now()"))
             {
                 ExecuteNonQuery(cmd);
             }

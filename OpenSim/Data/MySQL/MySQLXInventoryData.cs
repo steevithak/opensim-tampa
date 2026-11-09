@@ -174,7 +174,7 @@ namespace OpenSim.Data.MySQL
 
             using (MySqlCommand cmd = new())
             {
-                cmd.CommandText = String.Format("update {0} set parentFolderID = ?ParentFolderID where inventoryID = ?InventoryID", m_Realm);
+                cmd.CommandText = $"UPDATE {m_Realm} SET `parentFolderID` = ?ParentFolderID WHERE `inventoryID` = ?InventoryID";
                 cmd.Parameters.AddWithValue("?ParentFolderID", newParent);
                 cmd.Parameters.AddWithValue("?InventoryID", id);
 
@@ -190,50 +190,40 @@ namespace OpenSim.Data.MySQL
 
         public XInventoryItem[] GetActiveGestures(UUID principalID)
         {
-            using (MySqlCommand cmd  = new MySqlCommand())
-            {
-                //cmd.CommandText = String.Format("select * from inventoryitems where avatarId = ?uuid and assetType = ?type and flags & 1", m_Realm);
+            using MySqlCommand cmd = new();
 
-                cmd.CommandText = "select * from inventoryitems where avatarId = ?uuid and assetType = ?type and flags & 1";
+            cmd.CommandText = "SELECT * FROM `inventoryitems` WHERE `avatarId` = ?uuid AND `assetType` = ?type AND `flags` & 1";
 
-                cmd.Parameters.AddWithValue("?uuid", principalID.ToString());
-                cmd.Parameters.AddWithValue("?type", (int)AssetType.Gesture);
+            cmd.Parameters.AddWithValue("?uuid", principalID.ToString());
+            cmd.Parameters.AddWithValue("?type", (int)AssetType.Gesture);
 
-                return DoQuery(cmd);
-            }
+            return DoQuery(cmd);
         }
 
         public int GetAssetPermissions(UUID principalID, UUID assetID)
         {
-            using (MySqlConnection dbcon = new MySqlConnection(m_connectionString))
-            {
-                dbcon.Open();
+            using MySqlConnection dbcon = new(m_connectionString);
+            dbcon.Open();
 
-                using (MySqlCommand cmd = new MySqlCommand())
-                {
-                    cmd.Connection = dbcon;
+            using MySqlCommand cmd = new();
+            cmd.Connection = dbcon;
 
-                    //cmd.CommandText = String.Format("select bit_or(inventoryCurrentPermissions) as inventoryCurrentPermissions from inventoryitems where avatarID = ?PrincipalID and assetID = ?AssetID group by assetID", m_Realm);
+            //cmd.CommandText = String.Format("select bit_or(inventoryCurrentPermissions) as inventoryCurrentPermissions from inventoryitems where avatarID = ?PrincipalID and assetID = ?AssetID group by assetID", m_Realm);
 
-                    cmd.CommandText = "select bit_or(inventoryCurrentPermissions) as inventoryCurrentPermissions from inventoryitems where avatarID = ?PrincipalID and assetID = ?AssetID group by assetID";
+            cmd.CommandText = "SELECT bit_or(inventoryCurrentPermissions) AS inventoryCurrentPermissions FROM `inventoryitems` " +
+                              "WHERE `avatarID` = ?PrincipalID AND `assetID` = ?AssetID GROUP BY `assetID`";
 
-                    cmd.Parameters.AddWithValue("?PrincipalID", principalID.ToString());
-                    cmd.Parameters.AddWithValue("?AssetID", assetID.ToString());
+            cmd.Parameters.AddWithValue("?PrincipalID", principalID.ToString());
+            cmd.Parameters.AddWithValue("?AssetID", assetID.ToString());
 
-                    using (IDataReader reader = cmd.ExecuteReader())
-                    {
+            using MySqlDataReader reader = cmd.ExecuteReader();
 
-                        int perms = 0;
+            int perms = 0;
 
-                        if (reader.Read())
-                        {
-                            perms = Convert.ToInt32(reader["inventoryCurrentPermissions"]);
-                        }
+            if (reader.Read())
+                perms = Convert.ToInt32(reader["inventoryCurrentPermissions"]);
 
-                        return perms;
-                    }
-                }
-            }
+            return perms;
         }
 
         public override bool Store(XInventoryItem item)
@@ -266,7 +256,8 @@ namespace OpenSim.Data.MySQL
 
             using (MySqlCommand cmd = new())
             {
-                cmd.CommandText = $"update {m_Realm} set parentFolderID = ?ParentFolderID where folderID = ?folderID";
+                cmd.CommandText = $"UPDATE {m_Realm} SET `parentFolderID` = ?ParentFolderID WHERE `folderID` = ?folderID";
+
                 cmd.Parameters.AddWithValue("?ParentFolderID", newParentFolderID);
                 cmd.Parameters.AddWithValue("?folderID", id);
 
@@ -305,29 +296,27 @@ namespace OpenSim.Data.MySQL
             //m_log.DebugFormat("[MYSQL FOLDER HANDLER]: Incrementing version on folder {0}", folderID);
             //Util.PrintCallStack();
 
-            using (MySqlConnection dbcon = new(m_connectionString))
+            using MySqlConnection dbcon = new(m_connectionString);
+            dbcon.Open();
+
+            using (MySqlCommand cmd = new())
             {
-                dbcon.Open();
+                cmd.Connection = dbcon;
 
-                using (MySqlCommand cmd = new())
+                cmd.CommandText = "UPDATE `inventoryfolders` set `version` = `version` + 1 WHERE `folderID` = ?folderID";
+                cmd.Parameters.AddWithValue("?folderID", folderID);
+
+                try
                 {
-                    cmd.Connection = dbcon;
-
-                    cmd.CommandText = "update inventoryfolders set version=version+1 where folderID = ?folderID";
-                    cmd.Parameters.AddWithValue("?folderID", folderID);
-
-                    try
-                    {
-                        cmd.ExecuteNonQuery();
-                    }
-                    catch (Exception)
-                    {
-                        return false;
-                    }
+                    cmd.ExecuteNonQuery();
                 }
-
-                dbcon.Close();
+                catch (Exception)
+                {
+                    return false;
+                }
             }
+
+            dbcon.Close();
 
             return true;
         }

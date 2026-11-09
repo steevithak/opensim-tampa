@@ -48,17 +48,13 @@ namespace OpenSim.Data.MySQL
 
         public bool Delete(UUID principalID, string name)
         {
-            using (MySqlCommand cmd = new MySqlCommand())
-            {
-                cmd.CommandText = String.Format("delete from {0} where `PrincipalID` = ?PrincipalID and `Name` = ?Name", m_Realm);
-                cmd.Parameters.AddWithValue("?PrincipalID", principalID.ToString());
-                cmd.Parameters.AddWithValue("?Name", name);
+            using MySqlCommand cmd = new();
 
-                if (ExecuteNonQuery(cmd) > 0)
-                    return true;
-            }
+            cmd.CommandText = $"DELETE FROM {m_Realm} WHERE `PrincipalID` = ?PrincipalID AND `Name` = ?Name";
+            cmd.Parameters.AddWithValue("?PrincipalID", principalID.ToString());
+            cmd.Parameters.AddWithValue("?Name", name);
 
-            return false;
+            return (ExecuteNonQuery(cmd) > 0);
         }
     }
 }

@@ -126,44 +126,45 @@ namespace OpenSim.Data.MySQL
             AssetBase asset = null;
             int accessTime = 0;
 
-            using (MySqlConnection dbcon = new MySqlConnection(m_connectionString))
+            string query = "SELECT `Name`, `Description`, `AccessTime`, `AssetType`, `Local`, `Temporary`, `AssetFlags`, `CreatorID`, `Data` FROM " +
+                           "`XAssetsMeta` JOIN `XAssetsData` ON `XAssetsMeta`.`Hash` = `XAssetsData`.`Hash` WHERE `ID` = ?ID";
+
+            using MySqlConnection dbcon = new(m_connectionString);
+            dbcon.Open();
+
+            using (MySqlCommand cmd = new(query, dbcon))
             {
-                dbcon.Open();
-
-                using (MySqlCommand cmd = new MySqlCommand(
-                    "SELECT Name, Description, AccessTime, AssetType, Local, Temporary, AssetFlags, CreatorID, Data FROM XAssetsMeta JOIN XAssetsData ON XAssetsMeta.Hash = XAssetsData.Hash WHERE ID=?ID",
-                    dbcon))
+                cmd.Parameters.AddWithValue("?ID", assetID.ToString());
+                try
                 {
-                    cmd.Parameters.AddWithValue("?ID", assetID.ToString());
-                    try
+                    using MySqlDataReader dbReader = cmd.ExecuteReader(CommandBehavior.SingleRow);
+
+                    if (dbReader.Read())
                     {
-                        using (MySqlDataReader dbReader = cmd.ExecuteReader(CommandBehavior.SingleRow))
+                        asset = new AssetBase(assetID, (string)dbReader["Name"], (sbyte)dbReader["AssetType"], dbReader["CreatorID"].ToString())
                         {
-                            if (dbReader.Read())
-                            {
-                                asset = new AssetBase(assetID, (string)dbReader["Name"], (sbyte)dbReader["AssetType"], dbReader["CreatorID"].ToString());
-                                asset.Data = (byte[])dbReader["Data"];
-                                asset.Description = (string)dbReader["Description"];
+                            Data = (byte[])dbReader["Data"],
+                            Description = (string)dbReader["Description"]
+                        };
 
-                                string local = dbReader["Local"].ToString();
-                                if (local.Equals("1") || local.Equals("true", StringComparison.InvariantCultureIgnoreCase))
-                                    asset.Local = true;
-                                else
-                                    asset.Local = false;
+                        string local = dbReader["Local"].ToString();
+                        if (local.Equals("1") || local.Equals("true", StringComparison.InvariantCultureIgnoreCase))
+                            asset.Local = true;
+                        else
+                            asset.Local = false;
 
-                                asset.Temporary = Convert.ToBoolean(dbReader["Temporary"]);
-                                asset.Flags = (AssetFlags)Convert.ToInt32(dbReader["AssetFlags"]);
-                                accessTime = (int)dbReader["AccessTime"];
-                            }
-                        }
-                    }
-                    catch (Exception e)
-                    {
-                        m_log.Error(string.Format("[MYSQL XASSET DATA]: Failure fetching asset {0}", assetID), e);
+                        asset.Temporary = Convert.ToBoolean(dbReader["Temporary"]);
+                        asset.Flags = (AssetFlags)Convert.ToInt32(dbReader["AssetFlags"]);
+                        accessTime = (int)dbReader["AccessTime"];
                     }
                 }
-                dbcon.Close();
+                catch (Exception e)
+                {
+                    m_log.ErrorFormat("[MYSQL XASSET DATA]: Failure fetching asset {0} {1}", assetID, e);
+                }
             }
+            dbcon.Close();
+            
 
             if(asset == null)
                 return asset;
@@ -179,19 +180,16 @@ namespace OpenSim.Data.MySQL
 
             if (m_enableCompression && asset.Data != null)
             {
-                using(MemoryStream ms = new MemoryStream(asset.Data))
-                using(GZipStream decompressionStream = new GZipStream(ms, CompressionMode.Decompress))
-                {
-                    using(MemoryStream outputStream = new MemoryStream())
-                    {
-                        decompressionStream.CopyTo(outputStream, int.MaxValue);
-//                                               int compressedLength = asset.Data.Length;
-                        asset.Data = outputStream.ToArray();
-                    }
-//                                        m_log.DebugFormat(
-//                                            "[XASSET DB]: Decompressed {0} {1} to {2} bytes from {3}",
-//                                            asset.ID, asset.Name, asset.Data.Length, compressedLength);
-                }                             
+                using MemoryStream ms = new(asset.Data);
+                using GZipStream decompressionStream = new(ms, CompressionMode.Decompress);
+                using MemoryStream outputStream = new();
+
+                decompressionStream.CopyTo(outputStream, int.MaxValue);
+                //                                               int compressedLength = asset.Data.Length;
+                asset.Data = outputStream.ToArray();
+                //                                        m_log.DebugFormat(
+                //                                            "[XASSET DB]: Decompressed {0} {1} to {2} bytes from {3}",
+                //                                            asset.ID, asset.Name, asset.Data.Length, compressedLength);
             }
         return asset;
         }
@@ -203,70 +201,93 @@ namespace OpenSim.Data.MySQL
         /// <remarks>On failure : Throw an exception and attempt to reconnect to database</remarks>
         public void StoreAsset(AssetBase asset)
         {
-//            m_log.DebugFormat("[XASSETS DB]: Storing asset {0} {1}", asset.Name, asset.ID);
+            //            m_log.DebugFormat("[XASSETS DB]: Storing asset {0} {1}", asset.Name, asset.ID);
 
-            using (MySqlConnection dbcon = new MySqlConnection(m_connectionString))
+            string query = "INSERT INTO `XAssetsMeta` (`ID`, `Hash`, `Name`, `Description`, `AssetType`, `Local`, `Temporary`, `CreateTime`, " +
+                           "`AccessTime`, `AssetFlags`, `CreatorID`) " +
+                           "VALUES (?ID, ?Hash, ?Name, ?Description, ?AssetType, ?Local, ?Temporary, ?CreateTime, ?AccessTime, ?AssetFlags, " +
+                           "?CreatorID) ON DUPLICATE KEY UPDATE `Hash` = VALUES(`Hash`), `Name` = VALUES(`Name`), " +
+                           "`Description` = VALUES(`Description`), `AssetType` = VALUES(`AssetType`), `Local` = VALUES(`Local`), " +
+                           "`Temporary` = VALUES(`Temporary`), `CreateTime` = VALUES(`CreateTime`), `AccessTime` = VALUES(`AccessTime`), " +
+                           "`AssetFlags` = VALUES(`AssetFlags`), `CreatorID` = VALUES(`CreatorID`)";
+
+            using MySqlConnection dbcon = new(m_connectionString);
+            dbcon.Open();
+
+            using (MySqlTransaction transaction = dbcon.BeginTransaction())
             {
-                dbcon.Open();
-
-                using (MySqlTransaction transaction = dbcon.BeginTransaction())
+                string assetName = asset.Name;
+                if (asset.Name.Length > AssetBase.MAX_ASSET_NAME)
                 {
-                    string assetName = asset.Name;
-                    if (asset.Name.Length > AssetBase.MAX_ASSET_NAME)
-                    {
-                        assetName = asset.Name.Substring(0, AssetBase.MAX_ASSET_NAME);
-                        m_log.WarnFormat(
-                            "[XASSET DB]: Name '{0}' for asset {1} truncated from {2} to {3} characters on add",
-                            asset.Name, asset.ID, asset.Name.Length, assetName.Length);
-                    }
+                    assetName = asset.Name.Substring(0, AssetBase.MAX_ASSET_NAME);
 
-                    string assetDescription = asset.Description;
-                    if (asset.Description.Length > AssetBase.MAX_ASSET_DESC)
-                    {
-                        assetDescription = asset.Description.Substring(0, AssetBase.MAX_ASSET_DESC);
-                        m_log.WarnFormat(
-                            "[XASSET DB]: Description '{0}' for asset {1} truncated from {2} to {3} characters on add",
-                            asset.Description, asset.ID, asset.Description.Length, assetDescription.Length);
-                    }
+                    m_log.WarnFormat("[XASSET DB]: Name '{0}' for asset {1} truncated from {2} to {3} characters on add",
+                        asset.Name, asset.ID, asset.Name.Length, assetName.Length);
+                }
 
-                    byte[] data;
-                    if (m_enableCompression)
-                    {
-                        using MemoryStream inMs = new(asset.Data);
-                        using MemoryStream outputStream = new();
-                        using GZipStream compressionStream = new(outputStream, CompressionMode.Compress);
-                        inMs.CopyTo(compressionStream);
-                        compressionStream.Flush();
-                        data = outputStream.ToArray();
-                    }
-                    else
-                        data = asset.Data;
+                string assetDescription = asset.Description;
+                if (asset.Description.Length > AssetBase.MAX_ASSET_DESC)
+                {
+                    assetDescription = asset.Description.Substring(0, AssetBase.MAX_ASSET_DESC);
 
-                    byte[] hash = SHA256.HashData(data);
+                    m_log.WarnFormat("[XASSET DB]: Description '{0}' for asset {1} truncated from {2} to {3} characters on add",
+                        asset.Description, asset.ID, asset.Description.Length, assetDescription.Length);
+                }
 
+                byte[] data;
+                if (m_enableCompression)
+                {
+                    using MemoryStream inMs = new(asset.Data);
+                    using MemoryStream outputStream = new();
+                    using GZipStream compressionStream = new(outputStream, CompressionMode.Compress);
+
+                    inMs.CopyTo(compressionStream);
+                    compressionStream.Close();
+                    compressionStream.Flush();
+                    data = outputStream.ToArray();
+                }
+                else
+                    data = asset.Data;
+
+                byte[] hash = SHA256.HashData(data);
+
+                try
+                {
+                    using MySqlCommand cmd = new(query, dbcon);
+                    // create unix epoch time
+                    int now = (int)Utils.DateTimeToUnixTime(DateTime.UtcNow);
+                    cmd.Parameters.AddWithValue("?ID", asset.ID);
+                    cmd.Parameters.AddWithValue("?Hash", hash);
+                    cmd.Parameters.AddWithValue("?Name", assetName);
+                    cmd.Parameters.AddWithValue("?Description", assetDescription);
+                    cmd.Parameters.AddWithValue("?AssetType", asset.Type);
+                    cmd.Parameters.AddWithValue("?Local", asset.Local);
+                    cmd.Parameters.AddWithValue("?Temporary", asset.Temporary);
+                    cmd.Parameters.AddWithValue("?CreateTime", now);
+                    cmd.Parameters.AddWithValue("?AccessTime", now);
+                    cmd.Parameters.AddWithValue("?CreatorID", asset.Metadata.CreatorID);
+                    cmd.Parameters.AddWithValue("?AssetFlags", (int)asset.Flags);
+                    cmd.ExecuteNonQuery();
+                }
+                catch (Exception e)
+                {
+                    m_log.ErrorFormat("[ASSET DB]: MySQL failure creating asset metadata {0} with name \"{1}\". Error: {2}",
+                        asset.FullID, asset.Name, e.Message);
+
+                    transaction.Rollback();
+
+                    return;
+                }
+
+                if (!ExistsData(dbcon, transaction, hash))
+                {
                     try
                     {
-                        using (MySqlCommand cmd =
-                            new MySqlCommand(
-                                "replace INTO XAssetsMeta(ID, Hash, Name, Description, AssetType, Local, Temporary, CreateTime, AccessTime, AssetFlags, CreatorID)" +
-                                "VALUES(?ID, ?Hash, ?Name, ?Description, ?AssetType, ?Local, ?Temporary, ?CreateTime, ?AccessTime, ?AssetFlags, ?CreatorID)",
-                                dbcon))
-                        {
-                            // create unix epoch time
-                            int now = (int)Utils.DateTimeToUnixTime(DateTime.UtcNow);
-                            cmd.Parameters.AddWithValue("?ID", asset.ID);
-                            cmd.Parameters.AddWithValue("?Hash", hash);
-                            cmd.Parameters.AddWithValue("?Name", assetName);
-                            cmd.Parameters.AddWithValue("?Description", assetDescription);
-                            cmd.Parameters.AddWithValue("?AssetType", asset.Type);
-                            cmd.Parameters.AddWithValue("?Local", asset.Local);
-                            cmd.Parameters.AddWithValue("?Temporary", asset.Temporary);
-                            cmd.Parameters.AddWithValue("?CreateTime", now);
-                            cmd.Parameters.AddWithValue("?AccessTime", now);
-                            cmd.Parameters.AddWithValue("?CreatorID", asset.Metadata.CreatorID);
-                            cmd.Parameters.AddWithValue("?AssetFlags", (int)asset.Flags);
-                            cmd.ExecuteNonQuery();
-                        }
+                        using MySqlCommand cmd = new("INSERT INTO `XAssetsData` (`Hash`, `Data`) VALUES (?Hash, ?Data)", dbcon);
+
+                        cmd.Parameters.AddWithValue("?Hash", hash);
+                        cmd.Parameters.AddWithValue("?Data", data);
+                        cmd.ExecuteNonQuery();
                     }
                     catch (Exception e)
                     {
@@ -277,36 +298,11 @@ namespace OpenSim.Data.MySQL
 
                         return;
                     }
-
-                    if (!ExistsData(dbcon, transaction, hash))
-                    {
-                        try
-                        {
-                            using (MySqlCommand cmd =
-                                new MySqlCommand(
-                                    "INSERT INTO XAssetsData(Hash, Data) VALUES(?Hash, ?Data)",
-                                    dbcon))
-                            {
-                                cmd.Parameters.AddWithValue("?Hash", hash);
-                                cmd.Parameters.AddWithValue("?Data", data);
-                                cmd.ExecuteNonQuery();
-                            }
-                        }
-                        catch (Exception e)
-                        {
-                            m_log.ErrorFormat("[XASSET DB]: MySQL failure creating asset data {0} with name \"{1}\". Error: {2}",
-                                asset.FullID, asset.Name, e.Message);
-
-                            transaction.Rollback();
-
-                            return;
-                        }
-                    }
-
-                    transaction.Commit();
                 }
-                dbcon.Close();
+
+                transaction.Commit();
             }
+            dbcon.Close();
         }
 
         /// <summary>
@@ -325,30 +321,26 @@ namespace OpenSim.Data.MySQL
             if ((now - Utils.UnixTimeToDateTime(accessTime)).TotalDays < DaysBetweenAccessTimeUpdates)
                 return;
 
-            using (MySqlConnection dbcon = new MySqlConnection(m_connectionString))
-            {
-                dbcon.Open();
-                MySqlCommand cmd =
-                    new MySqlCommand("update XAssetsMeta set AccessTime=?AccessTime where ID=?ID", dbcon);
+            string query = "UPDATE `XAssetsMeta` SET `AccessTime` = ?AccessTime WHERE `ID`= ?ID";
 
-                try
-                {
-                    using (cmd)
-                    {
-                        // create unix epoch time
-                        cmd.Parameters.AddWithValue("?ID", assetMetadata.ID);
-                        cmd.Parameters.AddWithValue("?AccessTime", (int)Utils.DateTimeToUnixTime(now));
-                        cmd.ExecuteNonQuery();
-                    }
-                }
-                catch (Exception)
-                {
-                    m_log.ErrorFormat(
-                        "[XASSET MYSQL DB]: Failure updating access_time for asset {0} with name {1}",
-                        assetMetadata.ID, assetMetadata.Name);
-                }
-                dbcon.Close();
+            using MySqlConnection dbcon = new(m_connectionString);
+            dbcon.Open();
+
+            try
+            {
+                using MySqlCommand cmd = new(query, dbcon);
+                
+                // create unix epoch time
+                cmd.Parameters.AddWithValue("?ID", assetMetadata.ID);
+                cmd.Parameters.AddWithValue("?AccessTime", (int)Utils.DateTimeToUnixTime(now));
+                cmd.ExecuteNonQuery();
             }
+            catch (Exception)
+            {
+                m_log.ErrorFormat("[XASSET MYSQL DB]: Failure updating access_time for asset {0} with name {1}",
+                    assetMetadata.ID, assetMetadata.Name);
+            }
+            dbcon.Close();
         }
 
         /// <summary>
@@ -365,25 +357,23 @@ namespace OpenSim.Data.MySQL
 
             bool exists = false;
 
-            using (MySqlCommand cmd = new MySqlCommand("SELECT Hash FROM XAssetsData WHERE Hash=?Hash", dbcon))
+            using (MySqlCommand cmd = new("SELECT `Hash` FROM `XAssetsData` WHERE `Hash` = ?Hash", dbcon))
             {
                 cmd.Parameters.AddWithValue("?Hash", hash);
 
                 try
                 {
-                    using (MySqlDataReader dbReader = cmd.ExecuteReader(CommandBehavior.SingleRow))
+                    using MySqlDataReader dbReader = cmd.ExecuteReader(CommandBehavior.SingleRow);
+
+                    if (dbReader.Read())
                     {
-                        if (dbReader.Read())
-                        {
-//                                    m_log.DebugFormat("[ASSETS DB]: Found asset {0}", uuid);
-                            exists = true;
-                        }
+                        //                                    m_log.DebugFormat("[ASSETS DB]: Found asset {0}", uuid);
+                        exists = true;
                     }
                 }
                 catch (Exception e)
                 {
-                    m_log.ErrorFormat(
-                        "[XASSETS DB]: MySql failure in ExistsData fetching hash {0}.  Exception {1}{2}",
+                    m_log.ErrorFormat("[XASSETS DB]: MySql failure in ExistsData fetching hash {0}.  Exception {1}{2}",
                         hash, e.Message, e.StackTrace);
                 }
             }
@@ -404,21 +394,19 @@ namespace OpenSim.Data.MySQL
             HashSet<UUID> exists = [];
 
             string ids = "'" + string.Join("','", uuids) + "'";
-            string sql = $"SELECT ID FROM XAssetsMeta WHERE ID IN ({ids})";
+            string sql = $"SELECT `ID` FROM `XAssetsMeta` WHERE `ID` IN ({ids})";
 
             using (MySqlConnection dbcon = new(m_connectionString))
             {
                 dbcon.Open();
-                using (MySqlCommand cmd = new MySqlCommand(sql, dbcon))
+
+                using MySqlCommand cmd = new(sql, dbcon);
+                using MySqlDataReader dbReader = cmd.ExecuteReader();
+
+                while (dbReader.Read())
                 {
-                    using (MySqlDataReader dbReader = cmd.ExecuteReader())
-                    {
-                        while (dbReader.Read())
-                        {
-                            UUID id = DBGuid.FromDB(dbReader["ID"]);
-                            exists.Add(id);
-                        }
-                    }
+                    UUID id = DBGuid.FromDB(dbReader["ID"]);
+                    exists.Add(id);
                 }
             }
 
@@ -441,36 +429,40 @@ namespace OpenSim.Data.MySQL
         {
             List<AssetMetadata> retList = new(count);
 
+            string query = "SELECT `Name`, `Description`, `AccessTime`, `AssetType`, `Temporary`, `ID`, `AssetFlags`, `CreatorID` " +
+                           "FROM `XAssetsMeta` LIMIT ?start, ?count";
+
             using (MySqlConnection dbcon = new(m_connectionString))
             {
                 dbcon.Open();
-                using(MySqlCommand cmd = new MySqlCommand("SELECT Name, Description, AccessTime, AssetType, Temporary, ID, AssetFlags, CreatorID FROM XAssetsMeta LIMIT ?start, ?count",dbcon))
+                using(MySqlCommand cmd = new(query, dbcon))
                 {
                     cmd.Parameters.AddWithValue("?start",start);
                     cmd.Parameters.AddWithValue("?count", count);
 
                     try
                     {
-                        using (MySqlDataReader dbReader = cmd.ExecuteReader())
+                        using MySqlDataReader dbReader = cmd.ExecuteReader();
+
+                        while (dbReader.Read())
                         {
-                            while (dbReader.Read())
+                            AssetMetadata metadata = new()
                             {
-                                AssetMetadata metadata = new AssetMetadata();
-                                metadata.Name = (string)dbReader["Name"];
-                                metadata.Description = (string)dbReader["Description"];
-                                metadata.Type = (sbyte)dbReader["AssetType"];
-                                metadata.Temporary = Convert.ToBoolean(dbReader["Temporary"]); // Not sure if this is correct.
-                                metadata.Flags = (AssetFlags)Convert.ToInt32(dbReader["AssetFlags"]);
-                                metadata.FullID = DBGuid.FromDB(dbReader["ID"]);
-                                metadata.CreatorID = dbReader["CreatorID"].ToString();
+                                Name = (string)dbReader["Name"],
+                                Description = (string)dbReader["Description"],
+                                Type = (sbyte)dbReader["AssetType"],
+                                Temporary = Convert.ToBoolean(dbReader["Temporary"]), // Not sure if this is correct.
+                                Flags = (AssetFlags)Convert.ToInt32(dbReader["AssetFlags"]),
+                                FullID = DBGuid.FromDB(dbReader["ID"]),
+                                CreatorID = dbReader["CreatorID"].ToString()
+                            };
 
-                                // We'll ignore this for now - it appears unused!
-    //                                metadata.SHA1 = dbReader["hash"]);
+                            // We'll ignore this for now - it appears unused!
+                            //                                metadata.SHA1 = dbReader["hash"]);
 
-                                UpdateAccessTime(metadata, (int)dbReader["AccessTime"]);
+                            UpdateAccessTime(metadata, (int)dbReader["AccessTime"]);
 
-                                retList.Add(metadata);
-                            }
+                            retList.Add(metadata);
                         }
                     }
                     catch (Exception e)
@@ -486,21 +478,19 @@ namespace OpenSim.Data.MySQL
 
         public bool Delete(string id)
         {
-//            m_log.DebugFormat("[XASSETS DB]: Deleting asset {0}", id);
+            //            m_log.DebugFormat("[XASSETS DB]: Deleting asset {0}", id);
 
-            using (MySqlConnection dbcon = new MySqlConnection(m_connectionString))
+            using MySqlConnection dbcon = new(m_connectionString);
+            dbcon.Open();
+
+            using (MySqlCommand cmd = new("DELETE FROM `XAssetsMeta` WHERE `ID` = ?ID", dbcon))
             {
-                dbcon.Open();
-
-                using (MySqlCommand cmd = new MySqlCommand("delete from XAssetsMeta where ID=?ID", dbcon))
-                {
-                    cmd.Parameters.AddWithValue("?ID", id);
-                    cmd.ExecuteNonQuery();
-                }
-                // TODO: How do we deal with data from deleted assets?  Probably not easily reapable unless we
-                // keep a reference count (?)
-                dbcon.Close();
+                cmd.Parameters.AddWithValue("?ID", id);
+                cmd.ExecuteNonQuery();
             }
+            // TODO: How do we deal with data from deleted assets?  Probably not easily reapable unless we
+            // keep a reference count (?)
+            dbcon.Close();
 
             return true;
         }
