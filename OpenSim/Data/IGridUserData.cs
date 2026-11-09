@@ -51,6 +51,8 @@ namespace OpenSim.Data
     {
         GridUserData Get(string userID);
         GridUserData[] GetAll(string query);
+        GridUserData[] GetOnline();
+        int GetActiveUserCount();
         bool Store(GridUserData data);
     }
 }

@@ -25,17 +25,19 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-using System;
-using System.Linq;
-using System.Collections.Generic;
-using System.Reflection;
-using System.Text;
 using log4net;
 using Nini.Config;
 using OpenMetaverse;
 using OpenSim.Data;
 using OpenSim.Framework;
 using OpenSim.Services.Interfaces;
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using System.Text;
+using static System.Formats.Asn1.AsnWriter;
 using GridRegion = OpenSim.Services.Interfaces.GridRegion;
 using PermissionMask = OpenSim.Framework.PermissionMask;
 
@@ -280,7 +282,7 @@ namespace OpenSim.Services.UserAccountService
 
         public List<UserAccount> GetUserAccounts(UUID scopeID, List<string> IDs)
         {
-            UserAccountData[] ret = m_Database.GetUsersWhere(scopeID, "PrincipalID in ('" + string.Join("', '", IDs) + "')");
+            UserAccountData[] ret = m_Database.GetUsersByIDs(IDs);
             if(ret == null || ret.Length == 0)
                 return [];
 
@@ -354,9 +356,9 @@ namespace OpenSim.Services.UserAccountService
             return ret;
         }
 
-        public List<UserAccount> GetUserAccountsWhere(UUID scopeID, string where)
+        public List<UserAccount> GetGods()
         {
-            UserAccountData[] d = m_Database.GetUsersWhere(scopeID, where);
+            UserAccountData[] d = m_Database.GetGods();
 
             if (d == null)
                 return [];

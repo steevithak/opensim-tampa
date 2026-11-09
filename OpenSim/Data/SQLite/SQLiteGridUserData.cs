@@ -25,14 +25,15 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
+using log4net;
+using OpenMetaverse;
+using OpenSim.Framework;
 using System;
 using System.Collections.Generic;
 using System.Data;
 using System.Reflection;
+using System.Text.RegularExpressions;
 using System.Threading;
-using log4net;
-using OpenMetaverse;
-using OpenSim.Framework;
 
 namespace OpenSim.Data.SQLite
 {
@@ -58,8 +59,20 @@ namespace OpenSim.Data.SQLite
 
         public GridUserData[] GetAll(string userID)
         {
-            return base.Get(String.Format("UserID LIKE '{0}%'", userID));
+            if (UUID.TryParse(userID, out UUID uuid))
+                return base.Get($"`UserID` LIKE '{uuid}%'");
+            else
+                return [];
         }
 
+        public GridUserData[] GetOnline()
+        {
+            return base.Get("`Online` = 'True'");
+        }
+
+        public int GetActiveUserCount()
+        {
+            return base.Get("CAST(`Login` AS INTEGER) > (strftime('%s', 'now') - (30*86400))").Length;
+        }
     }
 }

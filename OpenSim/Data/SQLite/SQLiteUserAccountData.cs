@@ -25,13 +25,14 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
+using OpenMetaverse;
+using OpenSim.Framework;
 using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Data;
-using OpenMetaverse;
-using OpenSim.Framework;
 using System.Data.SQLite;
+using System.Text;
 
 namespace OpenSim.Data.SQLite
 {
@@ -44,41 +45,62 @@ namespace OpenSim.Data.SQLite
 
         public UserAccountData[] GetUsers(UUID scopeID, string query)
         {
-            string[] words = query.Split(' ', StringSplitOptions.RemoveEmptyEntries);;
+            string[] words = query.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            List<string> names = [];
 
-            for (int i = 0 ; i < words.Length ; i++)
+            foreach (string word in words)
             {
-                if (words[i].Length < 3)
-                {
-                    if (i != words.Length - 1)
-                        Array.Copy(words, i + 1, words, i, words.Length - i - 1);
-                    Array.Resize(ref words, words.Length - 1);
-                }
+                if (word.Length < 3 || word.Length > 128)
+                    continue;
+                names.Add(word);
+                if (names.Count == 2)
+                    break;
             }
 
-            if (words.Length == 0 || words.Length > 2)
+            if (names.Count == 0)
                 return [];
 
-            using (SQLiteCommand cmd = new SQLiteCommand())
+            using (SQLiteCommand cmd = new())
             {
-                if (words.Length == 1)
-                {
-                    cmd.CommandText = String.Format("select * from {0} where (ScopeID='{1}' or ScopeID='00000000-0000-0000-0000-000000000000') and (FirstName like '{2}%' or LastName like '{2}%')",
-                        m_Realm, scopeID.ToString(), words[0]);
-                }
-                else
-                {
-                    cmd.CommandText = String.Format("select * from {0} where (ScopeID='{1}' or ScopeID='00000000-0000-0000-0000-000000000000') and (FirstName like '{2}%' or LastName like '{3}%')",
-                        m_Realm, scopeID.ToString(), words[0], words[1]);
-                }
+                cmd.CommandText = "SELECT * FROM " + m_Realm + " WHERE " +
+                    " (`ScopeID` = :ScopeID OR `ScopeID` = '00000000-0000-0000-0000-000000000000') AND " +
+                    " (`FirstName` LIKE :searchFirst " + ((names.Count == 1) ? "OR" : "AND") + " `LastName` LIKE :searchLast) AND `active` = 1";
+
+                cmd.Parameters.AddWithValue(":ScopeID", scopeID.ToString());
+                cmd.Parameters.AddWithValue(":searchFirst", "%" + names[0] + "%");
+                cmd.Parameters.AddWithValue(":searchLast", "%" + ((names.Count == 1) ? names[0] : names[1]) + "%");
 
                 return DoQuery(cmd);
             }
         }
 
-        public UserAccountData[] GetUsersWhere(UUID scopeID, string where)
+        public UserAccountData[] GetUsersByIDs(List<string> ids)
         {
-            return null;
+            using (SQLiteCommand cmd = new())
+            {
+                List<UUID> uuids = [];
+                foreach (string id in ids)
+                {
+                    if (UUID.TryParse(id, out UUID uuid))
+                        uuids.Add(uuid);
+                }
+
+                if (uuids.Count == 0)
+                    return [];
+
+                cmd.CommandText = $"SELECT * FROM {m_Realm} WHERE `PrincipalID` IN ({string.Join(",", uuids)})";
+
+                return DoQuery(cmd);
+            }
+        }
+
+        public UserAccountData[] GetGods()
+        {
+            using (SQLiteCommand cmd = new())
+            {
+                cmd.CommandText = "SELECT * FROM " + m_Realm + " WHERE `UserLevel` >= 200";
+                return DoQuery(cmd);
+            }
         }
     }
 }

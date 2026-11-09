@@ -228,6 +228,11 @@ namespace OpenSim.Region.CoreModules.ServiceConnectorsOut.UserAccounts
             return null;
         }
 
+        public List<UserAccount> GetGods()
+        {
+             return UserAccountService.GetGods();
+        }
+
         public List<UserAccount> GetUserAccounts(UUID scopeID, string query)
         {
             return UserAccountService.GetUserAccounts(scopeID, query);

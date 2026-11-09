@@ -86,6 +86,12 @@ namespace OpenSim.Services.HypergridService
             return null;
         }
 
+
+        public List<UserAccount> GetGods()
+        {
+            return null;
+        }
+
         public UserAccount GetUserAccount(UUID scopeID, string Email)
         {
             return null;

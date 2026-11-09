@@ -25,13 +25,14 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
+using MySql.Data.MySqlClient;
+using OpenMetaverse;
+using OpenSim.Framework;
 using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Data;
-using OpenMetaverse;
-using OpenSim.Framework;
-using MySql.Data.MySqlClient;
+using System.Text;
 
 namespace OpenSim.Data.MySQL
 {
@@ -77,20 +78,31 @@ namespace OpenSim.Data.MySQL
             }
         }
 
-        public UserAccountData[] GetUsersWhere(UUID scopeID, string where)
+        public UserAccountData[] GetUsersByIDs(List<string> ids)
         {
-            using (MySqlCommand cmd = new MySqlCommand())
+            using MySqlCommand cmd = new();
+
+            List<UUID> uuids = [];
+            for (int i = 0; i < ids.Count; i++)
             {
-                if (!scopeID.IsZero())
-                {
-                    where = "(ScopeID=?ScopeID or ScopeID='00000000-0000-0000-0000-000000000000') and (" + where + ")";
-                    cmd.Parameters.AddWithValue("?ScopeID", scopeID.ToString());
-                }
-
-                cmd.CommandText = String.Format("select * from {0} where " + where, m_Realm);
-
-                return DoQuery(cmd);
+                if (UUID.TryParse(ids[i], out UUID uuid))
+                    uuids.Add(uuid);
             }
+
+            if (uuids.Count == 0)
+                return [];
+
+            cmd.CommandText = $"SELECT * FROM {m_Realm} WHERE `PrincipalID` IN ({string.Join(",", uuids)})";
+
+            return DoQuery(cmd);
+        }
+        public UserAccountData[] GetGods()
+        {
+            using MySqlCommand cmd = new();
+
+            cmd.CommandText = "SELECT * FROM " + m_Realm + " WHERE `UserLevel` >= 200";
+
+            return DoQuery(cmd);
         }
     }
 }

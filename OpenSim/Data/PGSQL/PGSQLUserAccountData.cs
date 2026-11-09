@@ -25,14 +25,15 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
+using log4net;
+using Npgsql;
+using NpgsqlTypes;
+using OpenMetaverse;
 using System;
 using System.Collections.Generic;
 using System.Data;
-using OpenMetaverse;
-using System.Text;
-using Npgsql;
-using log4net;
 using System.Reflection;
+using System.Text;
 
 namespace OpenSim.Data.PGSQL
 {
@@ -272,72 +273,71 @@ namespace OpenSim.Data.PGSQL
         }
         */
 
-        public UserAccountData[] GetUsers(UUID scopeID, string query)
+        public UserAccountData[] GetUsers(UUID scopeID, string request)
         {
-            string[] words = query.Split(' ', StringSplitOptions.RemoveEmptyEntries);;
+            string[] words = request.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            List<string> names = [];
 
-            for (int i = 0; i < words.Length; i++)
+            foreach (string word in words)
             {
-                if (words[i].Length < 3)
-                {
-                    if (i != words.Length - 1)
-                        Array.Copy(words, i + 1, words, i, words.Length - i - 1);
-                    Array.Resize(ref words, words.Length - 1);
-                }
+                if (word.Length < 3 || word.Length > 128)
+                    continue;
+                names.Add(word);
+                if (names.Count == 2)
+                    break;
             }
 
-            if (words.Length == 0)
-                return new UserAccountData[0];
+            if (names.Count == 0)
+                return [];
 
-            if (words.Length > 2)
-                return new UserAccountData[0];
+            string query = "SELECT * FROM \"useraccounts\" WHERE " +
+                           " (\"ScopeID\" = :ScopeID OR \"ScopeID\" = :UUIDZero) AND " +
+                           " (LOWER(\"FirstName\" COLLATE \"en_US.utf8\") LIKE LOWER(:searchFirst) " +
+                           ((names.Count == 1) ? "OR" : "AND") +
+                           " LOWER(\"LastName\" COLLATE \"en_US.utf8\") LIKE LOWER(:searchLast))";
 
-            string sql = "";
-            using (NpgsqlConnection conn = new NpgsqlConnection(m_ConnectionString))
-            using (NpgsqlCommand cmd = new NpgsqlCommand())
+            using NpgsqlConnection conn = new(m_ConnectionString);
+            using NpgsqlCommand cmd = new(query, conn);
+
+            cmd.Parameters.Add(m_database.CreateParameter("searchFirst", "%" + names[0] + "%"));
+            cmd.Parameters.Add(m_database.CreateParameter("searchLast", "%" + ((names.Count == 1) ? names[0] : names[1]) + "%"));
+            cmd.Parameters.Add(m_database.CreateParameter("UUIDZero", UUID.Zero));
+            cmd.Parameters.Add(m_database.CreateParameter("ScopeID", scopeID));
+
+            conn.Open();
+            return DoQuery(cmd);
+        }
+
+        public UserAccountData[] GetUsersByIDs(List<string> IDs)
+        {
+            List<UUID> ids = [];
+            for (int i = 0; i < IDs.Count; i++)
             {
-                if (words.Length == 1)
+                if (UUID.TryParse(IDs[i], out UUID uuid))
+                    ids.Add(uuid);
+            }
+
+            string query = "SELECT * FROM \"useraccounts\" WHERE \"PrincipalID\" = ANY (:ids)";
+
+            using (NpgsqlConnection conn = new(m_ConnectionString))
+            using (NpgsqlCommand cmd = new(query, conn))
+            {            
+                cmd.Parameters.Add(new NpgsqlParameter("ids", NpgsqlDbType.Array | NpgsqlDbType.Uuid)
                 {
-                    sql = String.Format(@"select * from {0} where (""ScopeID""=:ScopeID or ""ScopeID""=:UUIDZero) and (LOWER(""FirstName"" COLLATE ""en_US.utf8"") like LOWER(:search) or LOWER(""LastName"" COLLATE ""en_US.utf8"") like LOWER(:search))", m_Realm);
-                    cmd.Parameters.Add(m_database.CreateParameter("ScopeID", scopeID));
-                    cmd.Parameters.Add (m_database.CreateParameter("UUIDZero", UUID.Zero));
-                    cmd.Parameters.Add(m_database.CreateParameter("search", "%" + words[0] + "%"));
-                }
-                else
-                {
-                    sql = String.Format(@"select * from {0} where (""ScopeID""=:ScopeID or ""ScopeID""=:UUIDZero) and (LOWER(""FirstName"" COLLATE ""en_US.utf8"") like LOWER(:searchFirst) or LOWER(""LastName"" COLLATE ""en_US.utf8"") like LOWER(:searchLast))", m_Realm);
-                    cmd.Parameters.Add(m_database.CreateParameter("searchFirst", "%" + words[0] + "%"));
-                    cmd.Parameters.Add(m_database.CreateParameter("searchLast", "%" + words[1] + "%"));
-                    cmd.Parameters.Add (m_database.CreateParameter("UUIDZero", UUID.Zero));
-                    cmd.Parameters.Add(m_database.CreateParameter("ScopeID", scopeID));
-                }
-                cmd.Connection = conn;
-                cmd.CommandText = sql;
+                    Value = Array.ConvertAll(ids.ToArray(), u => u.Guid)
+                });
                 conn.Open();
                 return DoQuery(cmd);
             }
         }
 
-        public UserAccountData[] GetUsersWhere(UUID scopeID, string where)
+        public UserAccountData[] GetGods()
         {
-            using (NpgsqlConnection conn = new NpgsqlConnection(m_ConnectionString))
-            using (NpgsqlCommand cmd = new NpgsqlCommand())
-            {
-                // Fix case sensitivity for PostgreSQL column names
-                where = where.Replace("PrincipalID", "\"PrincipalID\"")
-                            .Replace("ScopeID", "\"ScopeID\"")
-                            .Replace("FirstName", "\"FirstName\"")
-                            .Replace("LastName", "\"LastName\"");
-                            
-                if (!scopeID.IsZero())
-                {
-                    where = "(\"ScopeID\"=:ScopeID or \"ScopeID\"='00000000-0000-0000-0000-000000000000') and (" + where + ")";
-                    cmd.Parameters.Add(m_database.CreateParameter("ScopeID", scopeID));
-                }
+            string query = "SELECT * FROM \"useraccounts\" WHERE \"UserLevel\" >= 200";
 
-                cmd.CommandText = String.Format("select * from {0} where " + where, m_Realm);
-                cmd.Connection = conn;
-                
+            using (NpgsqlConnection conn = new(m_ConnectionString))
+            using (NpgsqlCommand cmd = new(query, conn))
+            {                
                 conn.Open();
                 return DoQuery(cmd);
             }

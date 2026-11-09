@@ -294,7 +294,12 @@ namespace OpenSim.Services.Connectors
         {
         }
 
-        public List<UserAccount> GetUserAccountsWhere(UUID scopeID, string where)
+        public List<UserAccount> GetGods()
+        {
+            return null; // Not implemented for regions
+        }
+
+        public List<UserAccount> GetUsersByID(List<string> IDs)
         {
             return null; // Not implemented for regions
         }

@@ -110,7 +110,7 @@ namespace OpenSim.Services.UserAccountService
 
             DateTime now = DateTime.UtcNow;
 
-            foreach (GridUserData gu in m_Database.GetAll(""))
+            foreach (GridUserData gu in m_Database.GetOnline())
             {
                 if (bool.Parse(gu.Data["Online"]))
                 {

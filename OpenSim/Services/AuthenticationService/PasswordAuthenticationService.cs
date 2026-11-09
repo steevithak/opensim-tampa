@@ -105,7 +105,7 @@ namespace OpenSim.Services.AuthenticationService
 
             m_log.Debug("[PASS AUTH]: Attempting impersonation");
 
-            List<UserAccount> accounts = m_UserAccountService.GetUserAccountsWhere(UUID.Zero, "UserLevel >= 200");
+            List<UserAccount> accounts = m_UserAccountService.GetGods();
             if (accounts == null || accounts.Count == 0)
             {
                 m_log.Debug("[PASS AUTH]: No suitable gods found");

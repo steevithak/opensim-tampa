@@ -196,7 +196,6 @@ namespace OpenSim.Services.Interfaces
         /// <param name="query"></param>
         /// <returns></returns>
         List<UserAccount> GetUserAccounts(UUID scopeID, string query);
-        List<UserAccount> GetUserAccountsWhere(UUID scopeID, string where);
         List<UserAccount> GetUserAccounts(UUID scopeID, List<string> IDs);
 
         /// <summary>
@@ -207,5 +206,6 @@ namespace OpenSim.Services.Interfaces
         bool StoreUserAccount(UserAccount data);
 
         void InvalidateCache(UUID userID);
+        List<UserAccount> GetGods();
     }
 }

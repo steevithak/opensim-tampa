@@ -25,15 +25,15 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
+using log4net;
+using OpenMetaverse;
+using OpenSim.Data;
+using OpenSim.Framework;
 using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Reflection;
 using System.Text;
-using log4net;
-using OpenMetaverse;
-using OpenSim.Framework;
-using OpenSim.Data;
 
 namespace OpenSim.Data.Null
 {
@@ -118,28 +118,28 @@ namespace OpenSim.Data.Null
             //   "[NULL USER ACCOUNT DATA]: Called GetUsers with scope [{0}], query [{1}]", scopeID, query);
 
             string[] words = query.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            List<string> names = [];
 
-            for (int i = 0; i < words.Length; i++)
+            foreach (string word in words)
             {
-                if (words[i].Length < 3)
-                {
-                    if (i != words.Length - 1)
-                        Array.Copy(words, i + 1, words, i, words.Length - i - 1);
-                    Array.Resize(ref words, words.Length - 1);
-                }
+                if (word.Length < 3 || word.Length > 128)
+                    continue;
+                names.Add(word);
+                if (names.Count == 2)
+                    break;
             }
 
-            if (words.Length == 0 || words.Length > 2)
+            if (names.Count == 0)
                 return [];
 
             List<string> lst = new List<string>(m_DataByName.Keys);
-            if (words.Length == 1)
+            if (names.Count == 1)
             {
-                lst = lst.FindAll(delegate(string s) { return s.StartsWith(words[0]); });
+                lst = lst.FindAll(delegate(string s) { return s.StartsWith(names[0]); });
             }
             else
             {
-                lst = lst.FindAll(delegate(string s) { return s.Contains(words[0]) || s.Contains(words[1]); });
+                lst = lst.FindAll(delegate(string s) { return s.Contains(names[0]) || s.Contains(names[1]); });
             }
 
             if (lst == null || (lst != null && lst.Count == 0))
@@ -172,9 +172,14 @@ namespace OpenSim.Data.Null
             return false;
         }
 
-        public UserAccountData[] GetUsersWhere(UUID scopeID, string where)
+        public UserAccountData[] GetUsersByIDs(List<string> IDs)
         {
             return null;
         }
+
+        public UserAccountData[] GetGods()
+        {
+            return null;
+        } 
     }
 }

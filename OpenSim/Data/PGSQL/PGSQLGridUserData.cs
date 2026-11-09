@@ -25,14 +25,16 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
+using log4net;
+using Npgsql;
+using OpenMetaverse;
+using OpenSim.Framework;
 using System;
 using System.Collections.Generic;
 using System.Data;
 using System.Reflection;
+using System.Text.RegularExpressions;
 using System.Threading;
-using log4net;
-using OpenMetaverse;
-using OpenSim.Framework;
 
 namespace OpenSim.Data.PGSQL
 {
@@ -61,8 +63,31 @@ namespace OpenSim.Data.PGSQL
 
         public GridUserData[] GetAll(string userID)
         {
-            return base.Get(String.Format("\"UserID\" LIKE '{0}%'", userID));
+            if (!UUID.TryParse(userID, out UUID uuid))
+                return [];
+
+            using NpgsqlConnection conn = new(m_ConnectionString);
+            using NpgsqlCommand cmd = new($"SELECT * FROM {m_Realm} WHERE \"UserID\" LIKE :uuid", conn);
+
+            cmd.Parameters.AddWithValue("uuid", uuid.ToString() + "%");
+            conn.Open();
+
+            return DoQuery(cmd);
         }
 
+        public GridUserData[] GetOnline()
+        {
+            using NpgsqlConnection conn = new(m_ConnectionString);
+            using NpgsqlCommand cmd = new($"SELECT * FROM {m_Realm} WHERE \"Online\" = 'True'", conn);
+
+            conn.Open();
+
+            return DoQuery(cmd);
+        }
+
+        public int GetActiveUserCount()
+        {
+            return (int)GetCount("\"Login\"::INT > (EXTRACT(EPOCH FROM CURRENT_TIMESTAMP) - (30*86400))");
+        }
     }
 }

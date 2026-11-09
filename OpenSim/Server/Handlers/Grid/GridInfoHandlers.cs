@@ -294,28 +294,7 @@ namespace OpenSim.Server.Handlers.Grid
                 }
 
                 // Fetch all grid users, can't do a simple query unfortunately
-                GridUserData[] gridusers = m_Database_griduser.GetAll(string.Empty);
-
-                // Count if last login was within the last 30 days
-                int oldestTime = now - 2592000;
-
-                // Go through grid user data
-                foreach (GridUserData griduser in gridusers)
-                {
-                    // Don't count if uui
-                    if (!griduser.UserID.Contains(';'))
-                        residents++;
-
-                    if(griduser.Data.TryGetValue("Login", out string login) &&
-                            int.TryParse(login, out int last_login))
-                    {
-                        if (last_login == 0)
-                            continue;
-
-                        if (last_login > oldestTime)
-                            active_users++;
-                    }
-                }
+                active_users = m_Database_griduser.GetActiveUserCount();
             }
             catch (Exception ex)
             {

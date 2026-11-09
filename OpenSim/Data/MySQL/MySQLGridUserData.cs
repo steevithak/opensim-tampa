@@ -58,8 +58,20 @@ namespace OpenSim.Data.MySQL
 
         public GridUserData[] GetAll(string userID)
         {
-            userID = MySqlHelper.EscapeString(userID);
-            return base.Get(String.Format("UserID LIKE '{0}%'", userID));
+            if (UUID.TryParse(userID, out UUID uuid))
+                return base.Get($"UserID LIKE '{uuid.ToString()}%'");
+            else
+                return [];
+        }
+
+        public GridUserData[] GetOnline()
+        {
+            return base.Get("Online = True");
+        }
+
+        public int GetActiveUserCount()
+        {
+            return base.Get("Login > (UNIX_TIMESTAMP() - (30*86400))").Length;
         }
     }
 }
