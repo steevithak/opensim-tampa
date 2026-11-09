@@ -348,15 +348,10 @@ namespace OpenSim.Data.SQLite
             {
                 using (SQLiteCommand cmd = (SQLiteCommand)m_connection.CreateCommand())
                 {
-                    int top_pick;
-                    int.TryParse(pick.TopPick.ToString(), out top_pick);
-                    int enabled;
-                    int.TryParse(pick.Enabled.ToString(), out enabled);
-
                     cmd.CommandText = query;
                     cmd.Parameters.AddWithValue(":PickId", pick.PickId.ToString());
                     cmd.Parameters.AddWithValue(":CreatorId", pick.CreatorId.ToString());
-                    cmd.Parameters.AddWithValue(":TopPick", top_pick);
+                    cmd.Parameters.AddWithValue(":TopPick", pick.TopPick.ToString());
                     cmd.Parameters.AddWithValue(":ParcelId", pick.ParcelId.ToString());
                     cmd.Parameters.AddWithValue(":Name", pick.Name.ToString());
                     cmd.Parameters.AddWithValue(":Desc", pick.Desc.ToString());
@@ -367,7 +362,7 @@ namespace OpenSim.Data.SQLite
                     cmd.Parameters.AddWithValue(":GlobalPos", pick.GlobalPos);
                     cmd.Parameters.AddWithValue(":Gatekeeper", pick.Gatekeeper);
                     cmd.Parameters.AddWithValue(":SortOrder", pick.SortOrder.ToString ());
-                    cmd.Parameters.AddWithValue(":Enabled", enabled);
+                    cmd.Parameters.AddWithValue(":Enabled", pick.Enabled.ToString());
 
                     cmd.ExecuteNonQuery();
                 }

@@ -504,7 +504,30 @@ namespace OpenSim.Data.SQLite
 
         public List<UUID> GetRegions(int estateID)
         {
-            return new List<UUID>();
+            List<UUID> result = [];
+
+            try
+            {
+                using (SQLiteCommand cmd = (SQLiteCommand)m_connection.CreateCommand())
+                {
+                    cmd.CommandText = "SELECT `RegionID` FROM `estate_map` WHERE `EstateID` = :EstateID";
+                    cmd.Parameters.AddWithValue(":EstateID", estateID.ToString());
+
+                    using (SQLiteDataReader r = cmd.ExecuteReader())
+                    {
+                        while (r.Read())
+                            result.Add(DBGuid.FromDB(r["RegionID"]));
+                        r.Close();
+                    }
+                }
+            }
+            catch (Exception e)
+            {
+                m_log.Error("[REGION DB]: Error reading estate map. " + e.ToString());
+                return result;
+            }
+
+            return result;
         }
 
         public bool DeleteEstate(int estateID)
