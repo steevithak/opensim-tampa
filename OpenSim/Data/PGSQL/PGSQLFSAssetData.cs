@@ -56,7 +56,7 @@ namespace OpenSim.Data.PGSQL
         {
             DaysBetweenAccessTimeUpdates = UpdateAccessTime;
 
-            m_ticksToEpoch = new System.DateTime(1970, 1, 1).Ticks;
+            m_ticksToEpoch = new System.DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc).Ticks;
 
             m_connectionString = connect;
             m_database = new PGSQLManager(m_connectionString);

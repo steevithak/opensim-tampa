@@ -142,8 +142,8 @@ namespace OpenSim.Data.PGSQL
             if (string.IsNullOrEmpty(ad.Description))
                 ad.Description = "No Description";
 
-            DateTime epoch = new DateTime(1970, 1, 1);
-            DateTime now = DateTime.Now;
+            DateTime epoch = new(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+            DateTime now = DateTime.UtcNow;
             TimeSpan epochnow = now - epoch;
             TimeSpan duration;
             DateTime expiration;
