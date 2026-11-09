@@ -55,13 +55,12 @@ namespace OpenSim.Data.MySQL
             m_Realm = realm;
             m_connectionString = connectionString;
 
-            using (MySqlConnection dbcon = new MySqlConnection(m_connectionString))
-            {
-                dbcon.Open();
-                Migration m = new Migration(dbcon, Assembly, "GridStore");
-                m.Update();
-                dbcon.Close();
-            }
+            using MySqlConnection dbcon = new(m_connectionString);
+
+            dbcon.Open();
+            Migration m = new(dbcon, Assembly, "GridStore");
+            m.Update();
+            dbcon.Close();
         }
 
         public List<RegionData> Get(string regionName, UUID scopeID)
@@ -115,7 +114,7 @@ namespace OpenSim.Data.MySQL
             int endY = posY;
 
             List<RegionData> ret;
-            using (MySqlCommand cmd = new MySqlCommand(command))
+            using (MySqlCommand cmd = new(command))
             {
                 cmd.Parameters.AddWithValue("?startX", startX.ToString());
                 cmd.Parameters.AddWithValue("?startY", startY.ToString());
@@ -190,7 +189,7 @@ namespace OpenSim.Data.MySQL
             int qstartY = startY - (int)Constants.MaximumRegionSize;
 
             List<RegionData> dbret;
-            using (MySqlCommand cmd = new MySqlCommand(command))
+            using (MySqlCommand cmd = new(command))
             {
                 cmd.Parameters.AddWithValue("?startX", qstartX.ToString());
                 cmd.Parameters.AddWithValue("?startY", qstartY.ToString());
@@ -201,7 +200,7 @@ namespace OpenSim.Data.MySQL
                 dbret = RunCommand(cmd);
             }
 
-            List<RegionData> ret = new List<RegionData>();
+            List<RegionData> ret = [];
 
             if (dbret.Count == 0)
                 return ret;
@@ -217,9 +216,9 @@ namespace OpenSim.Data.MySQL
 
         public List<RegionData> RunCommand(MySqlCommand cmd)
         {
-            List<RegionData> retList = new List<RegionData>();
+            List<RegionData> retList = [];
 
-            using (MySqlConnection dbcon = new MySqlConnection(m_connectionString))
+            using (MySqlConnection dbcon = new(m_connectionString))
             {
                 dbcon.Open();
                 cmd.Connection = dbcon;
@@ -277,7 +276,7 @@ namespace OpenSim.Data.MySQL
             if (m_ColumnNames != null)
                 return;
 
-            List<string> columnNames = new List<string>();
+            List<string> columnNames = [];
 
             DataTable schemaTable = result.GetSchemaTable();
             foreach (DataRow row in schemaTable.Rows)
@@ -306,7 +305,7 @@ namespace OpenSim.Data.MySQL
 
             string[] fields = new List<string>(data.Data.Keys).ToArray();
 
-            using (MySqlCommand cmd = new MySqlCommand())
+            using MySqlCommand cmd = new();
             {
                 string update = "update `" + m_Realm + "` set locX=?posX, locY=?posY, sizeX=?sizeX, sizeY=?sizeY";
                 foreach (string field in fields)

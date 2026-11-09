@@ -138,11 +138,11 @@ namespace OpenSim.Data.MySQL
 
         public AssetMetadata Get(string id, out string hash)
         {
-            hash = String.Empty;
+            hash = string.Empty;
 
-            AssetMetadata meta = new AssetMetadata();
+            AssetMetadata meta = new();
 
-            using (MySqlConnection conn = new MySqlConnection(m_ConnectionString))
+            using (MySqlConnection conn = new(m_ConnectionString))
             {
                 try
                 {
@@ -317,7 +317,7 @@ namespace OpenSim.Data.MySQL
         {
             int count = 0;
 
-            using (MySqlConnection conn = new MySqlConnection(m_ConnectionString))
+            using (MySqlConnection conn = new(m_ConnectionString))
             {
                 try
                 {
@@ -365,7 +365,7 @@ namespace OpenSim.Data.MySQL
         {
             int imported = 0;
 
-            using (MySqlConnection importConn = new MySqlConnection(conn))
+            using (MySqlConnection importConn = new(conn))
             {
                 try
                 {
@@ -425,9 +425,8 @@ namespace OpenSim.Data.MySQL
                 importConn.Close();
             }
 
-            MainConsole.Instance.Output(String.Format("Import done, {0} assets imported", imported));
+            MainConsole.Instance.Output($"Import done, {imported} assets imported");
         }
-
         #endregion
     }
 }

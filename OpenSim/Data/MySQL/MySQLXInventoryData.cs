@@ -154,7 +154,7 @@ namespace OpenSim.Data.MySQL
             if (!base.Delete(fields, vals))
                 return false;
 
-            HashSet<UUID> deletedItemFolderUUIDs = new HashSet<UUID>();
+            HashSet<UUID> deletedItemFolderUUIDs = [];
 
             Array.ForEach<XInventoryItem>(retrievedItems, i => deletedItemFolderUUIDs.Add(i.parentFolderID));
 
@@ -172,7 +172,7 @@ namespace OpenSim.Data.MySQL
 
             UUID oldParent = retrievedItems[0].parentFolderID;
 
-            using (MySqlCommand cmd = new MySqlCommand())
+            using (MySqlCommand cmd = new())
             {
                 cmd.CommandText = String.Format("update {0} set parentFolderID = ?ParentFolderID where inventoryID = ?InventoryID", m_Realm);
                 cmd.Parameters.AddWithValue("?ParentFolderID", newParent);
@@ -257,14 +257,14 @@ namespace OpenSim.Data.MySQL
 
         public bool MoveFolder(string id, string newParentFolderID)
         {
-            XInventoryFolder[] folders = Get(new string[] { "folderID" }, new string[] { id });
+            XInventoryFolder[] folders = Get(["folderID"], [id]);
 
             if (folders.Length == 0)
                 return false;
 
             UUID oldParentFolderUUID = folders[0].parentFolderID;
 
-            using (MySqlCommand cmd = new MySqlCommand())
+            using (MySqlCommand cmd = new())
             {
                 cmd.CommandText = $"update {m_Realm} set parentFolderID = ?ParentFolderID where folderID = ?folderID";
                 cmd.Parameters.AddWithValue("?ParentFolderID", newParentFolderID);

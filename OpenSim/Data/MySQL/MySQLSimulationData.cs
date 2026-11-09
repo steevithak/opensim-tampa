@@ -25,18 +25,19 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-using System;
-using System.Collections.Generic;
-using System.Data;
-using System.Drawing;
-using System.Reflection;
-using System.Text;
 using log4net;
 using MySql.Data.MySqlClient;
 using OpenMetaverse;
 using OpenSim.Framework;
 using OpenSim.Region.Framework.Interfaces;
 using OpenSim.Region.Framework.Scenes;
+using System;
+using System.Collections.Generic;
+using System.Data;
+using System.Drawing;
+using System.Reflection;
+using System.Text;
+using System.Transactions;
 
 namespace OpenSim.Data.MySQL
 {
@@ -78,16 +79,14 @@ namespace OpenSim.Data.MySQL
         {
             m_connectionString = connectionString;
 
-            using (MySqlConnection dbcon = new MySqlConnection(m_connectionString))
-            {
-                dbcon.Open();
+            using MySqlConnection dbcon = new(m_connectionString);
+            dbcon.Open();
 
-                // Apply new Migrations
-                //
-                Migration m = new Migration(dbcon, Assembly, "RegionStore");
-                m.Update();
-                dbcon.Close();
-            }
+            // Apply new Migrations
+            //
+            Migration m = new(dbcon, Assembly, "RegionStore");
+            m.Update();
+            dbcon.Close();
         }
 
         private IDataReader ExecuteReader(MySqlCommand c)
@@ -98,7 +97,7 @@ namespace OpenSim.Data.MySQL
             }
             catch (Exception e)
             {
-                m_log.ErrorFormat("{0} MySQL error in ExecuteReader: {1}", LogHeader, e);
+                m_log.ErrorFormat("[REGION DB]: MySQL error in ExecuteReader: {0}", e);
                 throw;
             }
         }
@@ -111,7 +110,7 @@ namespace OpenSim.Data.MySQL
             }
             catch (Exception e)
             {
-                m_log.Error("[REGION DB]: MySQL error in ExecuteNonQuery: " + e.Message);
+                m_log.ErrorFormat("[REGION DB]: MySQL error in ExecuteNonQuery: {0}", e.Message);
                 throw;
             }
         }
@@ -252,7 +251,7 @@ namespace OpenSim.Data.MySQL
         {
             //m_log.DebugFormat("[REGION DB]: Deleting scene object {0} from {1} in database", obj, regionUUID);
 
-            List<string> uuids = new List<string>();
+            List<string> uuids = [];
             lock (m_dbLock)
             {
                 using (MySqlConnection dbcon = new MySqlConnection(m_connectionString))
@@ -317,8 +316,8 @@ namespace OpenSim.Data.MySQL
         {
             const int ROWS_PER_QUERY = 5000;
 
-            Dictionary<UUID, SceneObjectPart> prims = new Dictionary<UUID, SceneObjectPart>(ROWS_PER_QUERY);
-            Dictionary<UUID, SceneObjectGroup> objects = new Dictionary<UUID, SceneObjectGroup>();
+            Dictionary<UUID, SceneObjectPart> prims = new(ROWS_PER_QUERY);
+            Dictionary<UUID, SceneObjectGroup> objects = [];
             int count = 0;
 
             #region Prim Loading
@@ -402,8 +401,8 @@ namespace OpenSim.Data.MySQL
                     }
                     else
                     {
-                        m_log.Warn(
-                            $"[REGION DB]: orphan child prim {prim.Name} {prim.UUID} in region {regionID} with missing parent {prim.ParentUUID}. Prim not loaded.");
+                        m_log.WarnFormat("[REGION DB]: Orphan child prim {0} {1} in region {2} with missing parent {3}. Prim not loaded.",
+                            prim.Name, prim.UUID.ToString(), regionID.ToString(), prim.ParentUUID.ToString());
                     }
                 }
             }
@@ -416,7 +415,7 @@ namespace OpenSim.Data.MySQL
             // most of which probably have no items... get a
             // list from DB of all prims which have items and
             // LoadItems only on those
-            List<SceneObjectPart> primsWithInventory = new List<SceneObjectPart>();
+            List<SceneObjectPart> primsWithInventory = [];
             lock (m_dbLock)
             {
                 using (MySqlConnection dbcon = new MySqlConnection(m_connectionString))
@@ -463,9 +462,9 @@ namespace OpenSim.Data.MySQL
         {
             lock (m_dbLock)
             {
-                List<TaskInventoryItem> inventory = new List<TaskInventoryItem>();
+                List<TaskInventoryItem> inventory = [];
 
-                using (MySqlConnection dbcon = new MySqlConnection(m_connectionString))
+                using (MySqlConnection dbcon = new(m_connectionString))
                 {
                     dbcon.Open();
 
@@ -614,7 +613,7 @@ namespace OpenSim.Data.MySQL
             lock (m_dbLock)
             {
 
-                using (MySqlConnection dbcon = new MySqlConnection(m_connectionString))
+                using (MySqlCommand cmd = dbcon.CreateCommand())
                 {
                     dbcon.Open();
 
@@ -937,7 +936,7 @@ namespace OpenSim.Data.MySQL
 
         public virtual List<LandData> LoadLandObjects(UUID regionUUID)
         {
-            List<LandData> landData = new List<LandData>();
+            List<LandData> landData = [];
 
             lock (m_dbLock)
             {
@@ -1959,7 +1958,7 @@ namespace OpenSim.Data.MySQL
 
         public UUID[] GetObjectIDs(UUID regionID)
         {
-            List<UUID> uuids = new List<UUID>();
+            List<UUID> uuids = [];
 
             lock (m_dbLock)
             {
@@ -2097,7 +2096,7 @@ namespace OpenSim.Data.MySQL
 
         public Dictionary<string, string> GetExtra(UUID regionID)
         {
-            Dictionary<string, string> ret = new Dictionary<string, string>();
+            Dictionary<string, string> ret = [];
 
             using (MySqlConnection dbcon = new MySqlConnection(m_connectionString))
             {

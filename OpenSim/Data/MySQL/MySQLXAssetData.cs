@@ -87,13 +87,11 @@ namespace OpenSim.Data.MySQL
 
             m_connectionString = connect;
 
-            using (MySqlConnection dbcon = new MySqlConnection(m_connectionString))
-            {
-                dbcon.Open();
-                Migration m = new Migration(dbcon, Assembly, "XAssetStore");
-                m.Update();
-                dbcon.Close();
-            }
+            using MySqlConnection dbcon = new(m_connectionString);
+            dbcon.Open();
+            Migration m = new(dbcon, Assembly, "XAssetStore");
+            m.Update();
+            dbcon.Close();
         }
 
         public void Initialise()
@@ -272,7 +270,7 @@ namespace OpenSim.Data.MySQL
                     }
                     catch (Exception e)
                     {
-                        m_log.ErrorFormat("[ASSET DB]: MySQL failure creating asset metadata {0} with name \"{1}\". Error: {2}",
+                        m_log.ErrorFormat("[XASSET DB]: MySQL failure creating asset data {0} with name \"{1}\". Error: {2}",
                             asset.FullID, asset.Name, e.Message);
 
                         transaction.Rollback();
@@ -403,12 +401,12 @@ namespace OpenSim.Data.MySQL
             if (uuids.Length == 0)
                 return [];
 
-            HashSet<UUID> exists = new HashSet<UUID>();
+            HashSet<UUID> exists = [];
 
             string ids = "'" + string.Join("','", uuids) + "'";
             string sql = $"SELECT ID FROM XAssetsMeta WHERE ID IN ({ids})";
 
-            using (MySqlConnection dbcon = new MySqlConnection(m_connectionString))
+            using (MySqlConnection dbcon = new(m_connectionString))
             {
                 dbcon.Open();
                 using (MySqlCommand cmd = new MySqlCommand(sql, dbcon))
@@ -441,9 +439,9 @@ namespace OpenSim.Data.MySQL
         /// <returns>A list of AssetMetadata objects.</returns>
         public List<AssetMetadata> FetchAssetMetadataSet(int start, int count)
         {
-            List<AssetMetadata> retList = new List<AssetMetadata>(count);
+            List<AssetMetadata> retList = new(count);
 
-            using (MySqlConnection dbcon = new MySqlConnection(m_connectionString))
+            using (MySqlConnection dbcon = new(m_connectionString))
             {
                 dbcon.Open();
                 using(MySqlCommand cmd = new MySqlCommand("SELECT Name, Description, AccessTime, AssetType, Temporary, ID, AssetFlags, CreatorID FROM XAssetsMeta LIMIT ?start, ?count",dbcon))

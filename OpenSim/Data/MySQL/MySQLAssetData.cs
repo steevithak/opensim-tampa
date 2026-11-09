@@ -70,10 +70,10 @@ namespace OpenSim.Data.MySQL
         {
             m_connectionString = connect;
 
-            using (MySqlConnection dbcon = new MySqlConnection(m_connectionString))
+            using (MySqlConnection dbcon = new(m_connectionString))
             {
                 dbcon.Open();
-                Migration m = new Migration(dbcon, Assembly, "AssetStore");
+                Migration m = new(dbcon, Assembly, "AssetStore");
                 m.Update();
                 dbcon.Close();
             }
@@ -108,7 +108,7 @@ namespace OpenSim.Data.MySQL
         {
             AssetBase asset = null;
 
-            using (MySqlConnection dbcon = new MySqlConnection(m_connectionString))
+            using (MySqlConnection dbcon = new(m_connectionString))
             {
                 dbcon.Open();
 
@@ -141,8 +141,7 @@ namespace OpenSim.Data.MySQL
                     }
                     catch (Exception e)
                     {
-                        m_log.Error(
-                            string.Format("[ASSETS DB]: MySql failure fetching asset {0}.  Exception  ", assetID), e);
+                        m_log.ErrorFormat("[ASSETS DB]: MySql failure fetching asset {0}. Exception {1}", assetID, e);
                     }
                 }
                 dbcon.Close();
@@ -162,8 +161,7 @@ namespace OpenSim.Data.MySQL
             if (asset.Name.Length > AssetBase.MAX_ASSET_NAME)
             {
                 assetName = asset.Name.Substring(0, AssetBase.MAX_ASSET_NAME);
-                m_log.WarnFormat(
-                    "[ASSET DB]: Name '{0}' for asset {1} truncated from {2} to {3} characters on add",
+                m_log.WarnFormat("[ASSET DB]: Name '{0}' for asset {1} truncated from {2} to {3} characters on add",
                     asset.Name, asset.ID, asset.Name.Length, assetName.Length);
             }
 
@@ -176,7 +174,7 @@ namespace OpenSim.Data.MySQL
                     asset.Description, asset.ID, asset.Description.Length, assetDescription.Length);
             }
 
-            using (MySqlConnection dbcon = new MySqlConnection(m_connectionString))
+            using (MySqlConnection dbcon = new(m_connectionString))
             {
                 dbcon.Open();
                 using (MySqlCommand cmd =
@@ -217,7 +215,7 @@ namespace OpenSim.Data.MySQL
 
         private void UpdateAccessTime(AssetBase asset)
         {
-            using (MySqlConnection dbcon = new MySqlConnection(m_connectionString))
+            using (MySqlConnection dbcon = new(m_connectionString))
             {
                 dbcon.Open();
 
@@ -261,10 +259,10 @@ namespace OpenSim.Data.MySQL
             string ids = "'" + string.Join("','", uuids) + "'";
             string sql = $"SELECT id FROM assets WHERE id IN ({ids})";
 
-            using (MySqlConnection dbcon = new MySqlConnection(m_connectionString))
+            using (MySqlConnection dbcon = new(m_connectionString))
             {
                 dbcon.Open();
-                using (MySqlCommand cmd = new MySqlCommand(sql, dbcon))
+                using (MySqlCommand cmd = new(sql, dbcon))
                 {
                     using (MySqlDataReader dbReader = cmd.ExecuteReader())
                     {
@@ -332,7 +330,7 @@ namespace OpenSim.Data.MySQL
             }
             catch (Exception e)
             {
-                m_log.Error($"[ASSETS DB]: MySql failure fetching asset set from {start}, count {1}. Exception ", e);
+                m_log.ErrorFormat("[ASSETS DB]: MySql failure fetching asset set from {0}, count {1}. Exception ", start, e);
             }
 
             return [];

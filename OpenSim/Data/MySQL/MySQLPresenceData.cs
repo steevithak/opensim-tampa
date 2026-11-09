@@ -98,8 +98,7 @@ namespace OpenSim.Data.MySQL
 
         public bool VerifyAgent(UUID agentId, UUID secureSessionID)
         {
-            PresenceData[] ret = Get("SecureSessionID",
-                    secureSessionID.ToString());
+            PresenceData[] ret = Get("SecureSessionID", secureSessionID.ToString());
 
             if (ret.Length == 0)
                 return false;

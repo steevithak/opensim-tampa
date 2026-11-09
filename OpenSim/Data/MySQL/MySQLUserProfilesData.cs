@@ -62,14 +62,12 @@ namespace OpenSim.Data.MySQL
 
         void Init()
         {
-            using (MySqlConnection dbcon = new MySqlConnection(ConnectionString))
-            {
-                dbcon.Open();
+            using MySqlConnection dbcon = new(ConnectionString);
+            dbcon.Open();
 
-                Migration m = new Migration(dbcon, Assembly, "UserProfiles");
-                m.Update();
-                dbcon.Close();
-            }
+            Migration m = new(dbcon, Assembly, "UserProfiles");
+            m.Update();
+            dbcon.Close();
         }
         #endregion Member Functions
 
@@ -85,9 +83,9 @@ namespace OpenSim.Data.MySQL
         /// </param>
         public OSDArray GetClassifiedRecords(UUID creatorId)
         {
-            OSDArray data = new OSDArray();
+            OSDArray data = [];
 
-            using (MySqlConnection dbcon = new MySqlConnection(ConnectionString))
+            using (MySqlConnection dbcon = new(ConnectionString))
             {
                 const string query = "SELECT classifieduuid, name FROM classifieds WHERE creatoruuid = ?Id";
                 dbcon.Open();
@@ -314,7 +312,7 @@ namespace OpenSim.Data.MySQL
         {
             const string query = "SELECT `pickuuid`,`name` FROM userpicks WHERE creatoruuid = ?Id";
 
-            OSDArray data = new OSDArray();
+            OSDArray data = [];
 
             try
             {
@@ -788,7 +786,7 @@ namespace OpenSim.Data.MySQL
 
             try
             {
-                using (MySqlConnection dbcon = new MySqlConnection(ConnectionString))
+                using (MySqlConnection dbcon = new(ConnectionString))
                 {
                     dbcon.Open();
 
@@ -950,10 +948,10 @@ namespace OpenSim.Data.MySQL
 
             try
             {
-                using (MySqlConnection dbcon = new MySqlConnection(ConnectionString))
+                using (MySqlConnection dbcon = new(ConnectionString))
                 {
                     dbcon.Open();
-                    using (MySqlCommand cmd = new MySqlCommand(query, dbcon))
+                    using (MySqlCommand cmd = new(query, dbcon))
                     {
                         cmd.Parameters.AddWithValue("?Id", props.UserId.ToString());
                         cmd.Parameters.AddWithValue ("?TagId", props.TagId.ToString());
@@ -999,10 +997,10 @@ namespace OpenSim.Data.MySQL
 
             try
             {
-                using (MySqlConnection dbcon = new MySqlConnection(ConnectionString))
+                using (MySqlConnection dbcon = new(ConnectionString))
                 {
                     dbcon.Open();
-                    using (MySqlCommand cmd = new MySqlCommand(query, dbcon))
+                    using (MySqlCommand cmd = new(query, dbcon))
                     {
                         cmd.Parameters.AddWithValue("?UserId", props.UserId.ToString());
                         cmd.Parameters.AddWithValue("?TagId", props.TagId.ToString());

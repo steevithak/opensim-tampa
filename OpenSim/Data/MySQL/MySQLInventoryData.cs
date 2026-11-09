@@ -73,13 +73,11 @@ namespace OpenSim.Data.MySQL
             // This actually does the roll forward assembly stuff
             Assembly assem = GetType().Assembly;
 
-            using (MySqlConnection dbcon = new MySqlConnection(m_connectionString))
-            {
-                dbcon.Open();
-                Migration m = new Migration(dbcon, assem, "InventoryStore");
-                m.Update();
-                dbcon.Close();
-            }
+            using MySqlConnection dbcon = new(m_connectionString);
+            dbcon.Open();
+            Migration m = new(dbcon, assem, "InventoryStore");
+            m.Update();
+            dbcon.Close();
         }
 
         /// <summary>
@@ -111,7 +109,7 @@ namespace OpenSim.Data.MySQL
             {
                 lock (m_dbLock)
                 {
-                    List<InventoryItemBase> items = new List<InventoryItemBase>();
+                    List<InventoryItemBase> items = [];
 
                     using (MySqlConnection dbcon = new MySqlConnection(m_connectionString))
                     {
@@ -343,7 +341,7 @@ namespace OpenSim.Data.MySQL
             {
                 lock (m_dbLock)
                 {
-                    using (MySqlConnection dbcon = new MySqlConnection(m_connectionString))
+                    using (MySqlConnection dbcon = new(m_connectionString))
                     {
                         dbcon.Open();
 
@@ -409,7 +407,7 @@ namespace OpenSim.Data.MySQL
             {
                 lock (m_dbLock)
                 {
-                    using (MySqlConnection dbcon = new MySqlConnection(m_connectionString))
+                    using (MySqlConnection dbcon = new(m_connectionString))
                     {
                         dbcon.Open();
 
@@ -470,11 +468,11 @@ namespace OpenSim.Data.MySQL
 
             try
             {
-                using (MySqlConnection dbcon = new MySqlConnection(m_connectionString))
+                using (MySqlConnection dbcon = new(m_connectionString))
                 {
                     dbcon.Open();
 
-                    using (MySqlCommand result = new MySqlCommand(sql, dbcon))
+                    using (MySqlCommand result = new(sql, dbcon))
                     {
                         result.Parameters.AddWithValue("?inventoryID", item.ID.ToString());
                         result.Parameters.AddWithValue("?assetID", item.AssetID.ToString());
@@ -484,8 +482,7 @@ namespace OpenSim.Data.MySQL
                         result.Parameters.AddWithValue("?inventoryName", itemName);
                         result.Parameters.AddWithValue("?inventoryDescription", itemDesc);
                         result.Parameters.AddWithValue("?inventoryNextPermissions", item.NextPermissions.ToString());
-                        result.Parameters.AddWithValue("?inventoryCurrentPermissions",
-                                                       item.CurrentPermissions.ToString());
+                        result.Parameters.AddWithValue("?inventoryCurrentPermissions", item.CurrentPermissions.ToString());
                         result.Parameters.AddWithValue("?invType", item.InvType);
                         result.Parameters.AddWithValue("?creatorID", item.CreatorId);
                         result.Parameters.AddWithValue("?inventoryBasePermissions", item.BasePermissions);
@@ -537,7 +534,7 @@ namespace OpenSim.Data.MySQL
         {
             try
             {
-                using (MySqlConnection dbcon = new MySqlConnection(m_connectionString))
+                using (MySqlConnection dbcon = new(m_connectionString))
                 {
                     dbcon.Open();
 
@@ -584,11 +581,11 @@ namespace OpenSim.Data.MySQL
                 m_log.Warn("[INVENTORY DB]: Name field truncated from " + folder.Name.Length + " to " + folderName.Length + " characters on add folder");
             }
 
-            using (MySqlConnection dbcon = new MySqlConnection(m_connectionString))
+            using (MySqlConnection dbcon = new(m_connectionString))
             {
                 dbcon.Open();
 
-                using (MySqlCommand cmd = new MySqlCommand(sql, dbcon))
+                using (MySqlCommand cmd = new(sql, dbcon))
                 {
                     cmd.Parameters.AddWithValue("?folderID", folder.ID.ToString());
                     cmd.Parameters.AddWithValue("?agentID", folder.Owner.ToString());
@@ -632,11 +629,10 @@ namespace OpenSim.Data.MySQL
             string sql =
                 "UPDATE inventoryfolders SET parentFolderID=?parentFolderID WHERE folderID=?folderID";
 
-            using (MySqlConnection dbcon = new MySqlConnection(m_connectionString))
+            using (MySqlConnection dbcon = new(m_connectionString))
             {
                 dbcon.Open();
 
-                using (MySqlCommand cmd = new MySqlCommand(sql, dbcon))
                 {
                     cmd.Parameters.AddWithValue("?folderID", folder.ID.ToString());
                     cmd.Parameters.AddWithValue("?parentFolderID", folder.ParentID.ToString());
@@ -703,7 +699,7 @@ namespace OpenSim.Data.MySQL
 
                 lock (m_dbLock)
                 {
-                    using (MySqlConnection dbcon = new MySqlConnection(m_connectionString))
+                    using (MySqlConnection dbcon = new(m_connectionString))
                     {
                         dbcon.Open();
 
@@ -805,7 +801,7 @@ namespace OpenSim.Data.MySQL
         {
             try
             {
-                using (MySqlConnection dbcon = new MySqlConnection(m_connectionString))
+                using (MySqlConnection dbcon = new(m_connectionString))
                 {
                     dbcon.Open();
 
@@ -834,7 +830,7 @@ namespace OpenSim.Data.MySQL
         {
             try
             {
-                using (MySqlConnection dbcon = new MySqlConnection(m_connectionString))
+                using (MySqlConnection dbcon = new(m_connectionString))
                 {
                     dbcon.Open();
 
@@ -880,7 +876,7 @@ namespace OpenSim.Data.MySQL
             {
                 try
                 {
-                    using (MySqlConnection dbcon = new MySqlConnection(m_connectionString))
+                    using (MySqlConnection dbcon = new(m_connectionString))
                     {
                         dbcon.Open();
 
@@ -892,7 +888,7 @@ namespace OpenSim.Data.MySQL
 
                             using (MySqlDataReader result = sqlCmd.ExecuteReader())
                             {
-                                List<InventoryItemBase> list = new List<InventoryItemBase>();
+                                List<InventoryItemBase> list = [];
                                 while (result.Read())
                                 {
                                     InventoryItemBase item = readInventoryItem(result);

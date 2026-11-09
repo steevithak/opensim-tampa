@@ -74,7 +74,7 @@ namespace OpenSim.Data.MySQL
                 using (MySqlConnection dbcon = new(m_connectionString))
                 {
                     dbcon.Open();
-                    Migration m = new Migration(dbcon, Assembly, storeName);
+                    Migration m = new(dbcon, Assembly, storeName);
                     m.Update();
                 }
             }
@@ -306,8 +306,7 @@ namespace OpenSim.Data.MySQL
                     // http://opensimulator.org/mantis/view.php?id=5403.  This might be due to a bug in the
                     // InventoryTransferModule or we may be required to substitute a DBNull here.
                     if (fi.GetValue(row) == null)
-                        throw new NullReferenceException(
-                            $"[MYSQL GENERIC TABLE HANDLER]: Trying to store field {fi.Name} for {row} which is unexpectedly null");
+                        throw new NullReferenceException($"[MYSQL GENERIC TABLE HANDLER]: Trying to store field {fi.Name} for {row} which is unexpectedly null");
 
                     cmd.Parameters.AddWithValue(fi.Name, fi.GetValue(row).ToString());
                 }
@@ -420,7 +419,7 @@ namespace OpenSim.Data.MySQL
         {
             if (m_trans == null)
             {
-                using (MySqlConnection dbcon = new MySqlConnection(m_connectionString))
+                using (MySqlConnection dbcon = new(m_connectionString))
                 {
                     dbcon.Open();
                     cmd.Connection = dbcon;

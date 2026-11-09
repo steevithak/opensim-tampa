@@ -25,16 +25,17 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-using System;
-using System.Collections.Generic;
-using System.Data;
-using System.Reflection;
 using log4net;
 using MySql.Data.MySqlClient;
 using OpenMetaverse;
+using OpenSim.Data;
 using OpenSim.Framework;
 using OpenSim.Region.Framework.Interfaces;
-using OpenSim.Data;
+using System;
+using System.Collections.Generic;
+using System.Data;
+using System.Data.Common;
+using System.Reflection;
 
 namespace OpenSim.Data.MySQL
 {
@@ -46,7 +47,7 @@ namespace OpenSim.Data.MySQL
         private string m_connectionString;
 
         private FieldInfo[] m_Fields;
-        private Dictionary<string, FieldInfo> m_FieldMap = new();
+        private Dictionary<string, FieldInfo> m_FieldMap = [];
 
         protected virtual Assembly Assembly
         {
@@ -121,7 +122,10 @@ namespace OpenSim.Data.MySQL
 
         public EstateSettings CreateNewEstate(int estateID)
         {
-            EstateSettings es = new EstateSettings();
+            EstateSettings es = new()
+            {
+                EstateID = Convert.ToUInt32(estateID)
+            };
 
             es.OnSave += StoreEstateSettings;
             es.EstateID = Convert.ToUInt32(estateID);
@@ -139,10 +143,10 @@ namespace OpenSim.Data.MySQL
 
         private EstateSettings DoLoad(MySqlCommand cmd, UUID regionID, bool create)
         {
-            EstateSettings es = new EstateSettings();
+            EstateSettings es = new();
             es.OnSave += StoreEstateSettings;
 
-            using (MySqlConnection dbcon = new MySqlConnection(m_connectionString))
+            using (MySqlConnection dbcon = new(m_connectionString))
             {
                 dbcon.Open();
                 cmd.Connection = dbcon;
@@ -192,7 +196,7 @@ namespace OpenSim.Data.MySQL
         private void DoCreate(EstateSettings es)
         {
             // Migration case
-            List<string> names = new List<string>(FieldList);
+            List<string> names = new(FieldList);
 
             // Remove EstateID and use AutoIncrement
             if (es.EstateID < 100)
@@ -248,7 +252,7 @@ namespace OpenSim.Data.MySQL
         {
             string sql = "replace into estate_settings (" + String.Join(",", FieldList) + ") values ( ?" + String.Join(", ?", FieldList) + ")";
 
-            using (MySqlConnection dbcon = new MySqlConnection(m_connectionString))
+            using (MySqlConnection dbcon = new(m_connectionString))
             {
                 dbcon.Open();
 
@@ -377,9 +381,9 @@ namespace OpenSim.Data.MySQL
 
         UUID[] LoadUUIDList(uint EstateID, string table)
         {
-            List<UUID> uuids = new List<UUID>();
+            List<UUID> uuids = [];
 
-            using (MySqlConnection dbcon = new MySqlConnection(m_connectionString))
+            using (MySqlConnection dbcon = new(m_connectionString))
             {
                 dbcon.Open();
 
@@ -421,7 +425,7 @@ namespace OpenSim.Data.MySQL
 
         public List<EstateSettings> LoadEstateSettingsAll()
         {
-            List<EstateSettings> allEstateSettings = new List<EstateSettings>();
+            List<EstateSettings> allEstateSettings = [];
 
             List<int> allEstateIds = GetEstatesAll();
 
@@ -433,9 +437,9 @@ namespace OpenSim.Data.MySQL
 
         public List<int> GetEstatesAll()
         {
-            List<int> result = new List<int>();
+            List<int> result = [];
 
-            using (MySqlConnection dbcon = new MySqlConnection(m_connectionString))
+            using (MySqlConnection dbcon = new(m_connectionString))
             {
                 dbcon.Open();
 
@@ -460,9 +464,9 @@ namespace OpenSim.Data.MySQL
 
         public List<int> GetEstates(string search)
         {
-            List<int> result = new List<int>();
+            List<int> result = [];
 
-            using (MySqlConnection dbcon = new MySqlConnection(m_connectionString))
+            using (MySqlConnection dbcon = new(m_connectionString))
             {
                 dbcon.Open();
 
@@ -488,9 +492,9 @@ namespace OpenSim.Data.MySQL
 
         public List<int> GetEstatesByOwner(UUID ownerID)
         {
-            List<int> result = new List<int>();
+            List<int> result = [];
 
-            using (MySqlConnection dbcon = new MySqlConnection(m_connectionString))
+            using (MySqlConnection dbcon = new(m_connectionString))
             {
                 dbcon.Open();
 
@@ -567,9 +571,9 @@ namespace OpenSim.Data.MySQL
 
         public List<UUID> GetRegions(int estateID)
         {
-            List<UUID> result = new List<UUID>();
+            List<UUID> result = [];
 
-            using (MySqlConnection dbcon = new MySqlConnection(m_connectionString))
+            using (MySqlConnection dbcon = new(m_connectionString))
             {
                 dbcon.Open();
 

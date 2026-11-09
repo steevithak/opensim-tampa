@@ -25,14 +25,15 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
+using MySql.Data.MySqlClient;
+using OpenMetaverse;
+using OpenSim.Framework;
 using System;
 using System.Collections;
 using System.Collections.Generic;
-using System.Reflection;
 using System.Data;
-using OpenMetaverse;
-using OpenSim.Framework;
-using MySql.Data.MySqlClient;
+using System.Reflection;
+using System.Text.RegularExpressions;
 
 namespace OpenSim.Data.MySQL
 {
@@ -111,7 +112,7 @@ namespace OpenSim.Data.MySQL
             if (m_ColumnNames != null)
                 return;
 
-            List<string> columnNames = new List<string>();
+            List<string> columnNames = [];
 
             DataTable schemaTable = result.GetSchemaTable();
             foreach (DataRow row in schemaTable.Rows)
@@ -126,7 +127,7 @@ namespace OpenSim.Data.MySQL
 
             string[] fields = new List<string>(data.Data.Keys).ToArray();
 
-            using (MySqlCommand cmd = new MySqlCommand())
+            using (MySqlCommand cmd = new())
             {
                 string update = "update `"+m_Realm+"` set ";
                 bool first = true;
