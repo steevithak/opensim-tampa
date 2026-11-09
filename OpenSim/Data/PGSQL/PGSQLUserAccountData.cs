@@ -159,10 +159,8 @@ namespace OpenSim.Data.PGSQL
 
         public override bool Store(UserAccountData data)
         {
-            if (data.Data.ContainsKey("PrincipalID"))
-                data.Data.Remove("PrincipalID");
-            if (data.Data.ContainsKey("ScopeID"))
-                data.Data.Remove("ScopeID");
+            data.Data.Remove("PrincipalID");
+            data.Data.Remove("ScopeID");
 
             string[] fields = new List<string>(data.Data.Keys).ToArray();
 

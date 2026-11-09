@@ -25,16 +25,17 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
+using Npgsql;
+using NpgsqlTypes;
+using OpenMetaverse;
+using OpenSim.Framework;
 using System;
 using System.Collections;
 using System.Collections.Generic;
-using OpenMetaverse;
-using OpenSim.Framework;
+using System.Data;
 using System.Reflection;
 using System.Text;
-using System.Data;
-using Npgsql;
-using NpgsqlTypes;
+using System.Text.RegularExpressions;
 
 namespace OpenSim.Data.PGSQL
 {
@@ -55,10 +56,10 @@ namespace OpenSim.Data.PGSQL
         {
             m_Realm = realm;
             m_ConnectionString = connectionString;
-            using (NpgsqlConnection conn = new NpgsqlConnection(m_ConnectionString))
+            using (NpgsqlConnection conn = new(m_ConnectionString))
             {
                 conn.Open();
-                Migration m = new Migration(conn, GetType().Assembly, "AuthStore");
+                Migration m = new(conn, GetType().Assembly, "AuthStore");
                 m_database = new PGSQLManager(m_ConnectionString);
                 m.Update();
             }
@@ -128,7 +129,7 @@ namespace OpenSim.Data.PGSQL
             }
             */
             string[] fields = new List<string>(data.Data.Keys).ToArray();
-            StringBuilder updateBuilder = new StringBuilder();
+            StringBuilder updateBuilder = new();
 
             using (NpgsqlConnection conn = new NpgsqlConnection(m_ConnectionString))
             using (NpgsqlCommand cmd = new NpgsqlCommand())

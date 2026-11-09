@@ -44,7 +44,6 @@ namespace OpenSim.Data.PGSQL
 
         public AgentPreferencesData GetPrefs(UUID agentID)
         {
-
             AgentPreferencesData[] ret = Get("PrincipalID", agentID.ToString());
 
             if (ret.Length == 0)

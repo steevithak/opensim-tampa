@@ -25,20 +25,22 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
+using log4net;
+using Npgsql;
+using NpgsqlTypes;
+using OpenMetaverse;
+using OpenSim.Data;
+using OpenSim.Framework;
+using OpenSim.Region.Framework.Interfaces;
+using OpenSim.Region.Framework.Scenes;
 using System;
 using System.Collections.Generic;
 using System.Data;
 using System.Drawing;
 using System.IO;
+using System.Linq;
+using System.Net;
 using System.Reflection;
-using System.Threading;
-using log4net;
-using OpenMetaverse;
-using OpenSim.Framework;
-using OpenSim.Region.Framework.Interfaces;
-using OpenSim.Region.Framework.Scenes;
-using OpenSim.Data;
-using Npgsql;
 
 namespace OpenSim.Data.PGSQL
 {
@@ -81,11 +83,11 @@ namespace OpenSim.Data.PGSQL
             m_connectionString = connectionString;
             _Database = new PGSQLManager(connectionString);
 
-            using (NpgsqlConnection conn = new NpgsqlConnection(connectionString))
+            using (NpgsqlConnection conn = new(connectionString))
             {
                 conn.Open();
                 //New Migration settings
-                Migration m = new Migration(conn, Assembly, "RegionStore");
+                Migration m = new(conn, Assembly, "RegionStore");
                 m.Update();
             }
         }
@@ -106,8 +108,8 @@ namespace OpenSim.Data.PGSQL
         {
             UUID lastGroupID = UUID.Zero;
 
-            Dictionary<UUID, SceneObjectPart> prims = new Dictionary<UUID, SceneObjectPart>();
-            Dictionary<UUID, SceneObjectGroup> objects = new Dictionary<UUID, SceneObjectGroup>();
+            Dictionary<UUID, SceneObjectPart> prims = [];
+            Dictionary<UUID, SceneObjectGroup> objects = [];
             SceneObjectGroup grp = null;
 
             string sql = @"SELECT *,
@@ -683,9 +685,7 @@ namespace OpenSim.Data.PGSQL
                 }
             }
 
-            int terrainDBRevision;
-            Array terrainDBblob;
-            terrData.GetDatabaseBlob(out terrainDBRevision, out terrainDBblob);
+            terrData.GetDatabaseBlob(out int terrainDBRevision, out Array terrainDBblob);
 
             sql = @"insert into bakedterrain(""RegionUUID"", ""Revision"", ""Heightfield"") values(:RegionUUID, :Revision, :Heightfield)";
 
@@ -712,7 +712,7 @@ namespace OpenSim.Data.PGSQL
         /// <returns></returns>
         public List<LandData> LoadLandObjects(UUID regionUUID)
         {
-            List<LandData> LandDataForRegion = new List<LandData>();
+            List<LandData> LandDataForRegion = [];
 
             string sql = @"select * from land where ""RegionUUID"" = :RegionUUID";
 
@@ -922,8 +922,7 @@ namespace OpenSim.Data.PGSQL
             }
 
             //If we reach this point then there are new region settings for that region
-            regionSettings = new RegionSettings();
-            regionSettings.RegionUUID = regionUUID;
+            regionSettings = new RegionSettings() { RegionUUID = regionUUID };
             regionSettings.OnSave += StoreRegionSettings;
 
             //Store new values
@@ -1692,12 +1691,13 @@ namespace OpenSim.Data.PGSQL
         /// <returns></returns>
         private NpgsqlParameter[] CreateLandAccessParameters(LandAccessEntry parcelAccessEntry, UUID parcelID)
         {
-            List<NpgsqlParameter> parameters = new List<NpgsqlParameter>();
-
-            parameters.Add(_Database.CreateParameter("LandUUID", parcelID));
-            parameters.Add(_Database.CreateParameter("AccessUUID", parcelAccessEntry.AgentID));
-            parameters.Add(_Database.CreateParameter("Flags", parcelAccessEntry.Flags));
-            parameters.Add(_Database.CreateParameter("Expires", parcelAccessEntry.Expires));
+            List<NpgsqlParameter> parameters =
+            [
+                _Database.CreateParameter("LandUUID", parcelID),
+                _Database.CreateParameter("AccessUUID", parcelAccessEntry.AgentID),
+                _Database.CreateParameter("Flags", parcelAccessEntry.Flags),
+                _Database.CreateParameter("Expires", parcelAccessEntry.Expires),
+            ];
 
             return parameters.ToArray();
         }
@@ -1904,7 +1904,7 @@ namespace OpenSim.Data.PGSQL
         /// <returns></returns>
         private NpgsqlParameter[] CreatePrimShapeParameters(SceneObjectPart prim, UUID sceneGroupID, UUID regionUUID)
         {
-            List<NpgsqlParameter> parameters = new List<NpgsqlParameter>();
+            List<NpgsqlParameter> parameters = [];
 
             PrimitiveBaseShape s = prim.Shape;
             parameters.Add(_Database.CreateParameter("UUID", prim.UUID));
@@ -2079,7 +2079,8 @@ namespace OpenSim.Data.PGSQL
             cmd.Parameters.Add(_Database.CreateParameter("RegionID", regionID.ToString()));
             conn.Open();
             using NpgsqlDataReader reader = cmd.ExecuteReader();
-            Dictionary<string, string> extraSettings = new Dictionary<string, string>();
+
+            Dictionary<string, string> extraSettings = [];
             while (reader.Read())
             {
                 extraSettings.Add(reader["Name"].ToString(), reader["value"].ToString());

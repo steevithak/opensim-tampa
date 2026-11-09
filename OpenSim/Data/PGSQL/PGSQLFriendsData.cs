@@ -42,10 +42,10 @@ namespace OpenSim.Data.PGSQL
         public PGSQLFriendsData(string connectionString, string realm)
             : base(connectionString, realm, "FriendsStore")
         {
-            using (NpgsqlConnection conn = new NpgsqlConnection(m_ConnectionString))
+            using (NpgsqlConnection conn = new(m_ConnectionString))
             {
                 conn.Open();
-                Migration m = new Migration(conn, GetType().Assembly, "FriendsStore");
+                Migration m = new(conn, GetType().Assembly, "FriendsStore");
                 m.Update();
             }
         }
@@ -53,9 +53,7 @@ namespace OpenSim.Data.PGSQL
 
         public override bool Delete(string principalID, string friend)
         {
-            UUID princUUID = UUID.Zero;
-
-            bool ret = UUID.TryParse(principalID, out princUUID);
+            bool ret = UUID.TryParse(principalID, out UUID princUUID);
 
             if (ret)
                 return Delete(princUUID, friend);
@@ -81,14 +79,12 @@ namespace OpenSim.Data.PGSQL
 
         public FriendsData[] GetFriends(string principalID)
         {
-            UUID princUUID = UUID.Zero;
-
-            bool ret = UUID.TryParse(principalID, out princUUID);
+            bool ret = UUID.TryParse(principalID, out UUID princUUID);
 
             if (ret)
-               return GetFriends(princUUID);
+                return GetFriends(princUUID);
             else
-                return new FriendsData[0];
+                return [];
         }
 
         public FriendsData[] GetFriends(UUID principalID)

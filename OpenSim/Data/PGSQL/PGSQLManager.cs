@@ -270,7 +270,7 @@ namespace OpenSim.Data.PGSQL
             //HACK if object is null, it is turned into a string, there are no nullable type till now
             if (parameterObject == null) parameterObject = "";
 
-            NpgsqlParameter parameter = new NpgsqlParameter(parameterName, DbtypeFromType(parameterObject.GetType()));
+            NpgsqlParameter parameter = new(parameterName, DbtypeFromType(parameterObject.GetType()));
 
             if (parameterOut)
             {
@@ -326,11 +326,11 @@ namespace OpenSim.Data.PGSQL
         /// <param name="migrationStore">migrationStore.</param>
         public void CheckMigration(string migrationStore)
         {
-            using (NpgsqlConnection connection = new NpgsqlConnection(connectionString))
+            using (NpgsqlConnection connection = new(connectionString))
             {
                 connection.Open();
                 Assembly assem = GetType().Assembly;
-                PGSQLMigration migration = new PGSQLMigration(connection, assem, migrationStore);
+                PGSQLMigration migration = new(connection, assem, migrationStore);
 
                 migration.Update();
             }
@@ -346,9 +346,7 @@ namespace OpenSim.Data.PGSQL
             // string dllName = module.Assembly.ManifestModule.Name;
             Version dllVersion = module.Assembly.GetName().Version;
 
-            return
-                string.Format("{0}.{1}.{2}.{3}", dllVersion.Major, dllVersion.Minor, dllVersion.Build,
-                              dllVersion.Revision);
+            return string.Format("{0}.{1}.{2}.{3}", dllVersion.Major, dllVersion.Minor, dllVersion.Build, dllVersion.Revision);
         }
     }
 }

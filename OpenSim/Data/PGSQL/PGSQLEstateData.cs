@@ -78,10 +78,10 @@ namespace OpenSim.Data.PGSQL
             }
 
             //Migration settings
-            using (NpgsqlConnection conn = new NpgsqlConnection(m_connectionString))
+            using (NpgsqlConnection conn = new(m_connectionString))
             {
                 conn.Open();
-                Migration m = new Migration(conn, GetType().Assembly, "EstateStore");
+                Migration m = new(conn, GetType().Assembly, "EstateStore");
                 m.Update();
             }
 
@@ -105,7 +105,7 @@ namespace OpenSim.Data.PGSQL
         /// <returns></returns>
         public EstateSettings LoadEstateSettings(UUID regionID, bool create)
         {
-            EstateSettings es = new EstateSettings();
+            EstateSettings es = new();
 
             string sql = "select estate_settings.\"" + String.Join("\",estate_settings.\"", FieldList) +
                          "\" from estate_map left join estate_settings on estate_map.\"EstateID\" = estate_settings.\"EstateID\" " +
@@ -179,7 +179,7 @@ namespace OpenSim.Data.PGSQL
 
         public EstateSettings CreateNewEstate(int estateID)
         {
-            EstateSettings es = new EstateSettings();
+            EstateSettings es = new();
             
             es.OnSave += StoreEstateSettings;
             es.EstateID = Convert.ToUInt32(estateID);
@@ -197,7 +197,7 @@ namespace OpenSim.Data.PGSQL
 
         private void DoCreate(EstateSettings es)
         {
-            List<string> names = new List<string>(FieldList);
+            List<string> names = new(FieldList);
 
             // Remove EstateID and use AutoIncrement
             if (es.EstateID < 100)
@@ -232,7 +232,6 @@ namespace OpenSim.Data.PGSQL
                         }
                     }
                 }
-
             }
 
             //TODO check if this is needed??
@@ -245,7 +244,7 @@ namespace OpenSim.Data.PGSQL
         /// <param name="es">estate settings</param>
         public void StoreEstateSettings(EstateSettings es)
         {
-            List<string> names = new List<string>(FieldList);
+            List<string> names = new(FieldList);
 
             names.Remove("EstateID");
 
@@ -317,7 +316,7 @@ namespace OpenSim.Data.PGSQL
 
         private UUID[] LoadUUIDList(uint estateID, string table)
         {
-            List<UUID> uuids = new List<UUID>();
+            List<UUID> uuids = [];
 
             string sql = string.Format("select uuid from {0} where \"EstateID\" = :EstateID", table);
 
@@ -460,7 +459,7 @@ namespace OpenSim.Data.PGSQL
 
         public List<EstateSettings> LoadEstateSettingsAll()
         {
-            List<EstateSettings> allEstateSettings = new List<EstateSettings>();
+            List<EstateSettings> allEstateSettings = [];
 
             List<int> allEstateIds = GetEstatesAll();
 

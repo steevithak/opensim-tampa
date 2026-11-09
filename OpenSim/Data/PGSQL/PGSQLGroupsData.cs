@@ -369,7 +369,6 @@ namespace OpenSim.Data.PGSQL
             : base(connectionString, realm, store)
         {
         }
-
     }
 
     public class PGSqlGroupsMembershipHandler : PGSQLGenericTableHandler<MembershipData>
@@ -384,7 +383,6 @@ namespace OpenSim.Data.PGSQL
             : base(connectionString, realm, string.Empty)
         {
         }
-
     }
 
     public class PGSqlGroupsRolesHandler : PGSQLGenericTableHandler<RoleData>
@@ -399,7 +397,6 @@ namespace OpenSim.Data.PGSQL
             : base(connectionString, realm, string.Empty)
         {
         }
-
     }
 
     public class PGSqlGroupsRoleMembershipHandler : PGSQLGenericTableHandler<RoleMembershipData>
@@ -414,7 +411,6 @@ namespace OpenSim.Data.PGSQL
             : base(connectionString, realm, string.Empty)
         {
         }
-
     }
 
     public class PGSqlGroupsInvitesHandler : PGSQLGenericTableHandler<InvitationData>

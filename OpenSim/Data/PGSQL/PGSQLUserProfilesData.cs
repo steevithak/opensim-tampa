@@ -25,15 +25,15 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
+using log4net;
+using Npgsql;
+using OpenMetaverse;
+using OpenMetaverse.StructuredData;
+using OpenSim.Data;
+using OpenSim.Framework;
 using System;
 using System.Data;
 using System.Reflection;
-using OpenSim.Data;
-using OpenSim.Framework;
-using OpenMetaverse;
-using OpenMetaverse.StructuredData;
-using log4net;
-using Npgsql;
 
 namespace OpenSim.Data.PGSQL
 {
@@ -44,11 +44,7 @@ namespace OpenSim.Data.PGSQL
         protected PGSQLManager m_database;
 
         #region Properites
-        string ConnectionString
-        {
-            get;
-            set;
-        }
+        string ConnectionString { get; set; }
 
         protected virtual Assembly Assembly
         {
@@ -89,7 +85,7 @@ namespace OpenSim.Data.PGSQL
         /// </param>
         public OSDArray GetClassifiedRecords(UUID creatorId)
         {
-            OSDArray data = new OSDArray();
+            OSDArray data = [];
 
             using (NpgsqlConnection dbcon = new NpgsqlConnection(ConnectionString))
             {
@@ -207,7 +203,7 @@ namespace OpenSim.Data.PGSQL
             }
             catch (Exception e)
             {
-                m_log.Error("[PROFILES_DATA]: ClassifiedsUpdate exception ", e);
+                m_log.ErrorFormat("[PROFILES_DATA]: ClassifiedsUpdate exception: {0} ", e.Message);
                 result = e.Message;
                 return false;
             }
@@ -285,7 +281,7 @@ namespace OpenSim.Data.PGSQL
             }
             catch (Exception e)
             {
-                m_log.Error("[PROFILES_DATA]: GetClassifiedInfo exception ", e);
+                m_log.ErrorFormat("[PROFILES_DATA]: GetClassifiedInfo exception: {0}", e.Message);
             }
 
             return true;
@@ -293,12 +289,10 @@ namespace OpenSim.Data.PGSQL
 
         public static UUID GetUUID(object uuidValue)
         {
+            if (UUID.TryParse(uuidValue.ToString(), out UUID ret))
+                return ret;
 
-            UUID ret = UUID.Zero;
-
-            UUID.TryParse(uuidValue.ToString(), out ret);
-
-            return ret;
+            return UUID.Zero;
         }
 
         #endregion Classifieds Queries
@@ -349,7 +343,7 @@ namespace OpenSim.Data.PGSQL
         public UserProfilePick GetPickInfo(UUID avatarId, UUID pickId)
         {
             string query = string.Empty;
-            UserProfilePick pick = new UserProfilePick();
+            UserProfilePick pick = new();
 
             query += "SELECT * FROM userpicks WHERE ";
             query += "creatoruuid = :CreatorId AND ";
@@ -397,7 +391,7 @@ namespace OpenSim.Data.PGSQL
             }
             catch (Exception e)
             {
-                m_log.Error("[PROFILES_DATA]: GetPickInfo exception ", e);
+                m_log.ErrorFormat("[PROFILES_DATA]: GetPickInfo exception: {0}", e.Message);
             }
 
             return pick;
@@ -451,7 +445,7 @@ namespace OpenSim.Data.PGSQL
             }
             catch (Exception e)
             {
-                m_log.Error("[PROFILES_DATA]: UpdatePicksRecord exception ", e);
+                m_log.ErrorFormat("[PROFILES_DATA]: UpdatePicksRecord exception: {0}", e.Message);
                 return false;
             }
 
@@ -481,7 +475,7 @@ namespace OpenSim.Data.PGSQL
             }
             catch (Exception e)
             {
-                m_log.Error("[PROFILES_DATA]: DeleteUserPickRecord exception ", e);
+                m_log.ErrorFormat("[PROFILES_DATA]: DeleteUserPickRecord exception: {0}", e.Message);
                 return false;
             }
 
@@ -524,7 +518,7 @@ namespace OpenSim.Data.PGSQL
             }
             catch (Exception e)
             {
-                m_log.Error("[PROFILES_DATA]: GetAvatarNotes exception ", e);
+                m_log.ErrorFormat("[PROFILES_DATA]: GetAvatarNotes exception: {0}", e.Message);
             }
 
             return true;
@@ -576,7 +570,7 @@ namespace OpenSim.Data.PGSQL
             }
             catch (Exception e)
             {
-                m_log.Error("[PROFILES_DATA]: UpdateAvatarNotes exception ", e);
+                m_log.ErrorFormat("[PROFILES_DATA]: UpdateAvatarNotes exception: {0} ", e.Message);
                 return false;
             }
 
@@ -703,7 +697,7 @@ namespace OpenSim.Data.PGSQL
             }
             catch (Exception e)
             {
-                m_log.Error("[PROFILES_DATA]: GetAvatarProperties exception ", e);
+                m_log.ErrorFormat("[PROFILES_DATA]: GetAvatarProperties exception: {0} ", e.Message);
                 result = e.Message;
                 return false;
             }
@@ -743,7 +737,7 @@ namespace OpenSim.Data.PGSQL
             }
             catch (Exception e)
             {
-                m_log.Error("[PROFILES_DATA]: AgentPropertiesUpdate exception ", e);
+                m_log.ErrorFormat("[PROFILES_DATA]: AgentPropertiesUpdate exception: {0} ", e.Message);
                 return false;
             }
 
@@ -786,7 +780,7 @@ namespace OpenSim.Data.PGSQL
             }
             catch (Exception e)
             {
-                m_log.Error("[PROFILES_DATA]: UpdateAvatarInterests exception ", e);
+                m_log.ErrorFormat("[PROFILES_DATA]: UpdateAvatarInterests exception: {0} ", e.Message);
                 result = e.Message;
                 return false;
             }
@@ -867,7 +861,7 @@ namespace OpenSim.Data.PGSQL
             }
             catch (Exception e)
             {
-                m_log.Error("[PROFILES_DATA]: GetUserImageAssets exception ", e);
+                m_log.ErrorFormat("[PROFILES_DATA]: GetUserImageAssets exception: {0} ", e.Message);
             }
 
             return data;
@@ -924,7 +918,7 @@ namespace OpenSim.Data.PGSQL
             }
             catch (Exception e)
             {
-                m_log.Error("[PROFILES_DATA]: GetUserPreferences exception ", e);
+                m_log.ErrorFormat("[PROFILES_DATA]: GetUserPreferences exception: {0} ", e.Message);
                 result = e.Message;
             }
 
@@ -959,7 +953,7 @@ namespace OpenSim.Data.PGSQL
             }
             catch (Exception e)
             {
-                m_log.Error("[PROFILES_DATA]: UpdateUserPreferences exception ", e);
+                m_log.ErrorFormat("[PROFILES_DATA]: UpdateUserPreferences exception: {0} ", e.Message);
                 result = e.Message;
                 return false;
             }
@@ -1055,7 +1049,7 @@ public bool GetUserAppData(ref UserAppData props, ref string result)
             }
             catch (Exception e)
             {
-                m_log.Error("[PROFILES_DATA]: SetUserData exception ", e);
+                m_log.ErrorFormat("[PROFILES_DATA]: SetUserData exception: {0} ", e.Message);
                 return false;
             }
 

@@ -25,16 +25,17 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-using System;
-using System.Reflection;
-using System.Collections.Generic;
-using System.Data;
-using OpenSim.Framework;
-using OpenSim.Framework.Console;
 using log4net;
-using OpenMetaverse;
 using Npgsql;
 using NpgsqlTypes;
+using OpenMetaverse;
+using OpenSim.Framework;
+using OpenSim.Framework.Console;
+using System;
+using System.Collections.Generic;
+using System.Data;
+using System.Reflection;
+using System.Text.RegularExpressions;
 
 namespace OpenSim.Data.PGSQL
 {
@@ -98,9 +99,9 @@ namespace OpenSim.Data.PGSQL
 
         public AssetMetadata Get(string id, out string hash)
         {
-            hash = String.Empty;
+            hash = string.Empty;
             AssetMetadata meta = null;
-            UUID uuid = new UUID(id);
+            UUID uuid = new(id);
 
             string query = String.Format("select \"id\", \"type\", \"hash\", \"create_time\", \"access_time\", \"asset_flags\" from {0} where \"id\" = :id", m_Table);
             using (NpgsqlConnection dbcon = new NpgsqlConnection(m_connectionString))
@@ -182,7 +183,7 @@ namespace OpenSim.Data.PGSQL
             }
             catch(Exception e)
             {
-                m_log.Error("[PGSQL FSASSETS] Failed to store asset with ID " + meta.ID);
+                m_log.Error($"[PGSQL FSASSETS] Failed to store asset with ID {meta.ID}");
                 m_log.Error(e.ToString());
                 return false;
             }
@@ -196,9 +197,9 @@ namespace OpenSim.Data.PGSQL
         public bool[] AssetsExist(UUID[] uuids)
         {
             if (uuids.Length == 0)
-                return new bool[0];
+                return [];
 
-            HashSet<UUID> exists = new HashSet<UUID>();
+            HashSet<UUID> exists = [];
 
             string ids = "'" + string.Join("','", uuids) + "'";
             string query = string.Format("select \"id\" from {1} where id in ({0})", ids, m_Table);
@@ -264,8 +265,8 @@ namespace OpenSim.Data.PGSQL
             string query = String.Format("select * from {0}{1}", table, limit);
             try
             {
-                using (NpgsqlConnection remote = new NpgsqlConnection(conn))
-                using (NpgsqlCommand cmd = new NpgsqlCommand(query, remote))
+                using NpgsqlConnection remote = new(conn);
+                using NpgsqlCommand cmd = new(query, remote);
                 {
                     remote.Open();
                     MainConsole.Instance.Output("Querying database");
@@ -303,12 +304,11 @@ namespace OpenSim.Data.PGSQL
             }
             catch (Exception e)
             {
-                m_log.ErrorFormat("[PGSQL FSASSETS]: Error importing assets: {0}",
-                        e.Message.ToString());
+                m_log.ErrorFormat("[PGSQL FSASSETS]: Error importing assets: {0}", e.Message.ToString());
                 return;
             }
 
-            MainConsole.Instance.Output(String.Format("Import done, {0} assets imported", imported));
+            MainConsole.Instance.Output($"Import done, {imported} assets imported");
         }
 
         #endregion

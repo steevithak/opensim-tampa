@@ -60,7 +60,7 @@ namespace OpenSim.Data.PGSQL
         {
             lock (m_dbLock)
             {
-                using (NpgsqlConnection dbcon = new NpgsqlConnection(m_connectionString))
+                using (NpgsqlConnection dbcon = new(m_connectionString))
                 {
                     dbcon.Open();
                     cmd.Connection = dbcon;

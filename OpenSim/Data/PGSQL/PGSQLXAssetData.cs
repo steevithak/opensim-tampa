@@ -25,6 +25,11 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
+using log4net;
+using Npgsql;
+using NpgsqlTypes;
+using OpenMetaverse;
+using OpenSim.Framework;
 using System;
 using System.Collections.Generic;
 using System.Data;
@@ -32,10 +37,6 @@ using System.IO;
 using System.IO.Compression;
 using System.Reflection;
 using System.Security.Cryptography;
-using log4net;
-using OpenMetaverse;
-using OpenSim.Framework;
-using Npgsql;
 
 namespace OpenSim.Data.PGSQL
 {
@@ -93,12 +94,11 @@ namespace OpenSim.Data.PGSQL
             m_connectionString = connect;
             m_database = new PGSQLManager(m_connectionString);
 
-            using (NpgsqlConnection dbcon = new NpgsqlConnection(m_connectionString))
-            {
-                dbcon.Open();
-                Migration m = new Migration(dbcon, Assembly, "XAssetStore");
-                m.Update();
-            }
+            using NpgsqlConnection dbcon = new(m_connectionString);
+            
+            dbcon.Open();
+            Migration m = new(dbcon, Assembly, "XAssetStore");
+            m.Update();
         }
 
         public void Initialise()
@@ -430,12 +430,12 @@ namespace OpenSim.Data.PGSQL
             if (uuids.Length == 0)
                 return [];
 
-            HashSet<UUID> exist = new HashSet<UUID>();
+            HashSet<UUID> exist = [];
 
             string ids = "'" + string.Join("','", uuids) + "'";
             string sql = string.Format(@"SELECT id FROM XAssetsMeta WHERE id IN ({0})", ids);
 
-            using (NpgsqlConnection conn = new NpgsqlConnection(m_connectionString))
+            using (NpgsqlDataReader reader = cmd.ExecuteReader())
             {
                 conn.Open();
                 using (NpgsqlCommand cmd = new NpgsqlCommand(sql, conn))

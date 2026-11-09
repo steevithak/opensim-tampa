@@ -25,17 +25,18 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
+using log4net;
+using Npgsql;
+using OpenMetaverse;
+using OpenSim.Data;
+using OpenSim.Framework;
 using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Data;
+using System.Linq;
 using System.Reflection;
-using log4net;
-using OpenMetaverse;
-using OpenSim.Framework;
-using OpenSim.Data;
 using RegionFlags = OpenSim.Framework.RegionFlags;
-using Npgsql;
 
 namespace OpenSim.Data.PGSQL
 {
@@ -50,7 +51,7 @@ namespace OpenSim.Data.PGSQL
         private PGSQLManager m_database;
         private static readonly ILog m_log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
 
-        protected Dictionary<string, string> m_FieldTypes = new Dictionary<string, string>();
+        protected Dictionary<string, string> m_FieldTypes = [];
 
         protected virtual Assembly Assembly
         {
@@ -63,10 +64,10 @@ namespace OpenSim.Data.PGSQL
             m_ConnectionString = connectionString;
             m_database = new PGSQLManager(connectionString);
 
-            using (NpgsqlConnection conn = new NpgsqlConnection(m_ConnectionString))
+            using (NpgsqlConnection conn = new(m_ConnectionString))
             {
                 conn.Open();
-                Migration m = new Migration(conn, GetType().Assembly, "GridStore");
+                Migration m = new(conn, GetType().Assembly, "GridStore");
                 m.Update();
             }
             LoadFieldTypes();
@@ -74,15 +75,15 @@ namespace OpenSim.Data.PGSQL
 
         private void LoadFieldTypes()
         {
-            m_FieldTypes = new Dictionary<string, string>();
+            m_FieldTypes = [];
 
             string query = string.Format(@"select column_name,data_type
                         from INFORMATION_SCHEMA.COLUMNS
                        where table_name = lower('{0}');
 
                 ", m_Realm);
-            using (NpgsqlConnection conn = new NpgsqlConnection(m_ConnectionString))
-            using (NpgsqlCommand cmd = new NpgsqlCommand(query, conn))
+            using (NpgsqlConnection conn = new(m_ConnectionString))
+            using (NpgsqlCommand cmd = new(query, conn))
             {
                 conn.Open();
                 using (NpgsqlDataReader rdr = cmd.ExecuteReader())
@@ -224,7 +225,7 @@ namespace OpenSim.Data.PGSQL
                 dbret = RunCommand(cmd);
             }
 
-            List<RegionData> ret = new List<RegionData>();
+            List<RegionData> ret = [];
 
             if(dbret.Count == 0)
                 return ret;
@@ -240,7 +241,7 @@ namespace OpenSim.Data.PGSQL
 
         public List<RegionData> RunCommand(NpgsqlCommand cmd)
         {
-            List<RegionData> retList = new List<RegionData>();
+            List<RegionData> retList = [];
 
             NpgsqlDataReader result = cmd.ExecuteReader();
 
@@ -249,11 +250,9 @@ namespace OpenSim.Data.PGSQL
                 RegionData ret = new RegionData();
                 ret.Data = new Dictionary<string, object>();
 
-                UUID regionID;
-                UUID.TryParse(result["uuid"].ToString(), out regionID);
+                UUID.TryParse(result["uuid"].ToString(), out UUID regionID);
                 ret.RegionID = regionID;
-                UUID scope;
-                UUID.TryParse(result["ScopeID"].ToString(), out scope);
+                UUID.TryParse(result["ScopeID"].ToString(), out UUID scope);
                 ret.ScopeID = scope;
                 ret.RegionName = result["regionName"].ToString();
                 ret.posX = Convert.ToInt32(result["locX"]);
@@ -263,7 +262,7 @@ namespace OpenSim.Data.PGSQL
 
                 if (m_ColumnNames == null)
                 {
-                    m_ColumnNames = new List<string>();
+                    m_ColumnNames = [];
 
                     DataTable schemaTable = result.GetSchemaTable();
                     foreach (DataRow row in schemaTable.Rows)

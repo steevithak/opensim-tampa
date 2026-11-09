@@ -112,7 +112,7 @@ namespace OpenSim.Data.PGSQL
         public List<InventoryFolderBase> getUserRootFolders(UUID user)
         {
             if (user.IsZero())
-                return new List<InventoryFolderBase>();
+                return [];
 
             return getInventoryFolders(UUID.Zero, user);
         }
@@ -195,7 +195,7 @@ namespace OpenSim.Data.PGSQL
              * be used, so check for that and return an empty list.
              */
 
-            List<InventoryFolderBase> folders = new List<InventoryFolderBase>();
+            List<InventoryFolderBase> folders = [];
 
             if (parentID.IsZero())
                 return folders;
@@ -491,7 +491,7 @@ namespace OpenSim.Data.PGSQL
                 }
                 catch (Exception e)
                 {
-                    m_log.Error("[INVENTORY DB] Error updating inventory folder for new item :" + e.Message);
+                    m_log.ErrorFormat("[INVENTORY DB] Error updating inventory folder for new item: {0} {1}", item.ID, e.Message);
                 }
             }
         }
@@ -675,7 +675,7 @@ namespace OpenSim.Data.PGSQL
 
             if (folders.Count > 0)
             {
-                List<InventoryFolderBase> tempFolders = new List<InventoryFolderBase>();
+                List<InventoryFolderBase> tempFolders = [];
 
                 foreach (InventoryFolderBase folderBase in folders)
                 {
@@ -756,7 +756,7 @@ namespace OpenSim.Data.PGSQL
             }
             catch (Exception e)
             {
-                m_log.Error("[INVENTORY DB] Error reading inventory folder :" + e.Message);
+                m_log.ErrorFormat("[INVENTORY DB] Error reading inventory folder: {0}", e.Message);
             }
 
             return null;
@@ -798,7 +798,7 @@ namespace OpenSim.Data.PGSQL
             }
             catch (NpgsqlException e)
             {
-                m_log.Error("[INVENTORY DB]: Error reading inventory item :" + e.Message);
+                m_log.ErrorFormat("[INVENTORY DB]: Error reading inventory item: {0}", e.Message);
             }
 
             return null;
@@ -822,7 +822,7 @@ namespace OpenSim.Data.PGSQL
             }
             catch (NpgsqlException e)
             {
-                m_log.Error("[INVENTORY DB]: Error deleting folder :" + e.Message);
+                m_log.ErrorFormat("[INVENTORY DB]: Error deleting folder: {0} {1}", folderID.ToString(), e.Message);
             }
         }
 
