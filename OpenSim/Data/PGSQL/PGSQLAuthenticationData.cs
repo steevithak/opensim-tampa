@@ -42,7 +42,6 @@ namespace OpenSim.Data.PGSQL
     public class PGSQLAuthenticationData : IAuthenticationData
     {
         private string m_Realm;
-        private List<string> m_ColumnNames = null;
         private int m_LastExpire = 0;
         private string m_ConnectionString;
         private PGSQLManager m_database;
@@ -67,41 +66,27 @@ namespace OpenSim.Data.PGSQL
 
         public AuthenticationData Get(UUID principalID)
         {
-            AuthenticationData ret = new AuthenticationData();
-            ret.Data = new Dictionary<string, object>();
+            AuthenticationData ret = new() { Data = [] };
 
-            string sql = string.Format("select * from {0} where uuid = :principalID", m_Realm);
+            string query = "SELECT \"passwordHash\", \"passwordSalt\", \"webLoginKey\", \"accountType\" FROM \"auth\" WHERE \"uuid\" = :principalID";
 
-            using (NpgsqlConnection conn = new NpgsqlConnection(m_ConnectionString))
-            using (NpgsqlCommand cmd = new NpgsqlCommand(sql, conn))
+            using NpgsqlConnection conn = new(m_ConnectionString);
+            using NpgsqlCommand cmd = new(query, conn);
+
+            cmd.Parameters.Add(m_database.CreateParameter("principalID", principalID));
+            conn.Open();
+
+            using NpgsqlDataReader result = cmd.ExecuteReader();
+
+            if (result.Read())
             {
-                cmd.Parameters.Add(m_database.CreateParameter("principalID", principalID));
-                conn.Open();
-                using (NpgsqlDataReader result = cmd.ExecuteReader())
-                {
-                    if (result.Read())
-                    {
-                        ret.PrincipalID = principalID;
+                ret.PrincipalID = principalID;
+                ret.Data["passwordHash"] = result["passwordHash"];
+                ret.Data["passwordSalt"] = result["passwordSalt"];
+                ret.Data["webLoginKey"] = result["webLoginKey"];
+                ret.Data["accountType"] = result["accountType"];
 
-                        if (m_ColumnNames == null)
-                        {
-                            m_ColumnNames = new List<string>();
-
-                            DataTable schemaTable = result.GetSchemaTable();
-                            foreach (DataRow row in schemaTable.Rows)
-                                m_ColumnNames.Add(row["ColumnName"].ToString());
-                        }
-
-                        foreach (string s in m_ColumnNames)
-                        {
-                            if (s == "UUID"||s == "uuid")
-                                continue;
-
-                            ret.Data[s] = result[s].ToString();
-                        }
-                        return ret;
-                    }
-                }
+                return ret;
             }
             return null;
         }
@@ -131,46 +116,45 @@ namespace OpenSim.Data.PGSQL
             string[] fields = new List<string>(data.Data.Keys).ToArray();
             StringBuilder updateBuilder = new();
 
-            using (NpgsqlConnection conn = new NpgsqlConnection(m_ConnectionString))
-            using (NpgsqlCommand cmd = new NpgsqlCommand())
+            using NpgsqlConnection conn = new(m_ConnectionString);
+            using NpgsqlCommand cmd = new();
+
+            updateBuilder.Append("UPDATE \"auth\" SET ");
+
+            bool first = true;
+            foreach (string field in fields)
             {
-                updateBuilder.AppendFormat("update {0} set ", m_Realm);
+                if (!first)
+                    updateBuilder.Append(", ");
+                updateBuilder.AppendFormat("\"{0}\" = :{0}", field);
 
-                bool first = true;
-                foreach (string field in fields)
-                {
-                    if (!first)
-                        updateBuilder.Append(", ");
-                    updateBuilder.AppendFormat("\"{0}\" = :{0}",field);
+                first = false;
 
-                    first = false;
+                cmd.Parameters.Add(m_database.CreateParameter("" + field, data.Data[field]));
+            }
 
-                    cmd.Parameters.Add(m_database.CreateParameter("" + field, data.Data[field]));
-                }
+            updateBuilder.Append(" WHERE \"uuid\" = :principalID");
 
-                updateBuilder.Append(" where uuid = :principalID");
+            cmd.CommandText = updateBuilder.ToString();
+            cmd.Connection = conn;
+            cmd.Parameters.Add(m_database.CreateParameter("principalID", data.PrincipalID));
 
-                cmd.CommandText = updateBuilder.ToString();
-                cmd.Connection = conn;
-                cmd.Parameters.Add(m_database.CreateParameter("principalID", data.PrincipalID));
+            conn.Open();
+            if (cmd.ExecuteNonQuery() < 1)
+            {
+                StringBuilder insertBuilder = new();
 
-                conn.Open();
+                insertBuilder.Append("INSERT INTO \"auth\" (\"uuid\", \"");
+                insertBuilder.Append(string.Join("\", \"", fields));
+                insertBuilder.Append("\") VALUES (:principalID, :");
+                insertBuilder.Append(string.Join(", :", fields));
+                insertBuilder.Append(")");
+
+                cmd.CommandText = insertBuilder.ToString();
+
                 if (cmd.ExecuteNonQuery() < 1)
                 {
-                    StringBuilder insertBuilder = new StringBuilder();
-
-                    insertBuilder.AppendFormat("insert into {0} (uuid, \"", m_Realm);
-                    insertBuilder.Append(String.Join("\", \"", fields));
-                    insertBuilder.Append("\") values (:principalID, :");
-                    insertBuilder.Append(String.Join(", :", fields));
-                    insertBuilder.Append(")");
-
-                    cmd.CommandText = insertBuilder.ToString();
-
-                    if (cmd.ExecuteNonQuery() < 1)
-                    {
-                        return false;
-                    }
+                    return false;
                 }
             }
             return true;
@@ -178,15 +162,20 @@ namespace OpenSim.Data.PGSQL
 
         public bool SetDataItem(UUID principalID, string item, string value)
         {
-            string sql = string.Format("update {0} set {1} = :{1} where uuid = :UUID", m_Realm, item);
-            using (NpgsqlConnection conn = new NpgsqlConnection(m_ConnectionString))
-            using (NpgsqlCommand cmd = new NpgsqlCommand(sql, conn))
-            {
-                cmd.Parameters.Add(m_database.CreateParameter("\"" + item + "\"", value));
-                conn.Open();
-                if (cmd.ExecuteNonQuery() > 0)
-                    return true;
-            }
+            if (!Regex.IsMatch(item, @"^\w+$") || !Regex.IsMatch(value, @"^\w+$"))
+                return false;
+
+            string query = $"UPDATE \"auth\" SET \"{item}\" = :item_value WHERE \"uuid\" = :UUID";
+
+            using NpgsqlConnection conn = new(m_ConnectionString);
+            using NpgsqlCommand cmd = new(query, conn);
+
+            cmd.Parameters.Add(m_database.CreateParameter("item_value", value));
+            cmd.Parameters.Add(m_database.CreateParameter("UUID", principalID));
+            conn.Open();
+
+            if (cmd.ExecuteNonQuery() > 0)
+                return true;
             return false;
         }
 
@@ -195,19 +184,20 @@ namespace OpenSim.Data.PGSQL
             if (System.Environment.TickCount - m_LastExpire > 30000)
                 DoExpire();
 
-            string sql = "insert into tokens (uuid, token, validity) values (:principalID, :token, :lifetime)";
-            using (NpgsqlConnection conn = new NpgsqlConnection(m_ConnectionString))
-            using (NpgsqlCommand cmd = new NpgsqlCommand(sql, conn))
-            {
-                cmd.Parameters.Add(m_database.CreateParameter("principalID", principalID));
-                cmd.Parameters.Add(m_database.CreateParameter("token", token));
-                cmd.Parameters.Add(m_database.CreateParameter("lifetime", DateTime.Now.AddMinutes(lifetime)));
-                conn.Open();
+            DateTime validDate = DateTime.SpecifyKind(DateTime.UtcNow, DateTimeKind.Unspecified).AddMinutes(lifetime);
+            string query = "INSERT INTO \"tokens\" (\"uuid\", \"token\", \"validity\") VALUES (:principalID, :token, :lifetime)";
 
-                if (cmd.ExecuteNonQuery() > 0)
-                {
-                    return true;
-                }
+            using NpgsqlConnection conn = new(m_ConnectionString);
+            using NpgsqlCommand cmd = new(query, conn);
+
+            cmd.Parameters.Add(m_database.CreateParameter("principalID", principalID));
+            cmd.Parameters.Add(m_database.CreateParameter("token", token));
+            cmd.Parameters.Add(m_database.CreateParameter("lifetime", validDate));
+            conn.Open();
+
+            if (cmd.ExecuteNonQuery() > 0)
+            {
+                return true;
             }
             return false;
         }
@@ -217,36 +207,36 @@ namespace OpenSim.Data.PGSQL
             if (System.Environment.TickCount - m_LastExpire > 30000)
                 DoExpire();
 
-            DateTime validDate = DateTime.Now.AddMinutes(lifetime);
-            string sql = "update tokens set validity = :validDate where uuid = :principalID and token = :token and validity > (CURRENT_DATE + CURRENT_TIME)";
+            DateTime validDate = DateTime.SpecifyKind(DateTime.UtcNow, DateTimeKind.Unspecified).AddMinutes(lifetime);
+            string query = "UPDATE \"tokens\" SET \"validity\" = :validDate WHERE \"uuid\" = :principalID AND \"token\" = :token AND \"validity\" > (CURRENT_DATE + CURRENT_TIME)";
 
-            using (NpgsqlConnection conn = new NpgsqlConnection(m_ConnectionString))
-            using (NpgsqlCommand cmd = new NpgsqlCommand(sql, conn))
+            using NpgsqlConnection conn = new(m_ConnectionString);
+            using NpgsqlCommand cmd = new(query, conn);
+
+            cmd.Parameters.Add(m_database.CreateParameter("principalID", principalID));
+            cmd.Parameters.Add(m_database.CreateParameter("token", token));
+            cmd.Parameters.Add(m_database.CreateParameter("validDate", validDate));
+            conn.Open();
+
+            if (cmd.ExecuteNonQuery() > 0)
             {
-                cmd.Parameters.Add(m_database.CreateParameter("principalID", principalID));
-                cmd.Parameters.Add(m_database.CreateParameter("token", token));
-                cmd.Parameters.Add(m_database.CreateParameter("validDate", validDate));
-                conn.Open();
-
-                if (cmd.ExecuteNonQuery() > 0)
-                {
-                    return true;
-                }
+                return true;
             }
             return false;
         }
 
         private void DoExpire()
         {
-            DateTime currentDateTime = DateTime.Now;
-            string sql = "delete from tokens where validity < :currentDateTime";
-            using (NpgsqlConnection conn = new NpgsqlConnection(m_ConnectionString))
-            using (NpgsqlCommand cmd = new NpgsqlCommand(sql, conn))
-            {
-                conn.Open();
-                cmd.Parameters.Add(m_database.CreateParameter("currentDateTime", currentDateTime));
-                cmd.ExecuteNonQuery();
-            }
+            DateTime currentDateTime = DateTime.SpecifyKind(DateTime.UtcNow, DateTimeKind.Unspecified);
+            string query = "DELETE FROM \"tokens\" WHERE \"validity\" < :currentDateTime";
+
+            using NpgsqlConnection conn = new(m_ConnectionString);
+            using NpgsqlCommand cmd = new(query, conn);
+            
+            conn.Open();
+            cmd.Parameters.Add(m_database.CreateParameter("currentDateTime", currentDateTime));
+            cmd.ExecuteNonQuery();
+            
             m_LastExpire = System.Environment.TickCount;
         }
     }

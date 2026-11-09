@@ -62,17 +62,15 @@ namespace OpenSim.Data.PGSQL
 
         public void LogoutRegionAgents(UUID regionID)
         {
-            using (NpgsqlConnection conn = new NpgsqlConnection(m_ConnectionString))
-            using (NpgsqlCommand cmd = new NpgsqlCommand())
-            {
+            string query = $"DELETE FROM {m_Realm} WHERE \"RegionID\" = :regionID";
 
-                cmd.CommandText = String.Format("DELETE FROM {0} WHERE \"RegionID\" = :regionID", m_Realm);
+            using NpgsqlConnection conn = new(m_ConnectionString);
+            using NpgsqlCommand cmd = new(query, conn);
 
-                cmd.Parameters.Add(m_database.CreateParameter("RegionID", regionID));
-                cmd.Connection = conn;
-                conn.Open();
-                cmd.ExecuteNonQuery();
-            }
+            cmd.Parameters.Add(m_database.CreateParameter("RegionID", regionID));
+
+            conn.Open();
+            cmd.ExecuteNonQuery();
         }
 
         public bool ReportAgent(UUID sessionID, UUID regionID)
@@ -84,19 +82,17 @@ namespace OpenSim.Data.PGSQL
             if (regionID.IsZero())
                 return false;
 
-            using (NpgsqlConnection conn = new NpgsqlConnection(m_ConnectionString))
-            using (NpgsqlCommand cmd = new NpgsqlCommand())
-            {
+            string query = $"UPDATE {m_Realm} SET \"RegionID\" = :regionID, \"LastSeen\" = NOW() WHERE \"SessionID\" = :sessionID";
 
-                cmd.CommandText = String.Format("UPDATE {0} SET \"RegionID\" = :regionID, \"LastSeen\" = now() WHERE \"SessionID\" = :sessionID", m_Realm);
+            using NpgsqlConnection conn = new(m_ConnectionString);
+            using NpgsqlCommand cmd = new(query, conn);
 
-                cmd.Parameters.Add(m_database.CreateParameter("SessionID", sessionID));
-                cmd.Parameters.Add(m_database.CreateParameter("RegionID", regionID));
-                cmd.Connection = conn;
-                conn.Open();
-                if (cmd.ExecuteNonQuery() == 0)
-                    return false;
-            }
+            cmd.Parameters.Add(m_database.CreateParameter("SessionID", sessionID));
+            cmd.Parameters.Add(m_database.CreateParameter("RegionID", regionID));
+
+            conn.Open();
+            if (cmd.ExecuteNonQuery() == 0)
+                return false;
             return true;
         }
 

@@ -264,9 +264,6 @@ namespace OpenSim.Data.PGSQL
         /// <returns></returns>
         internal NpgsqlParameter CreateParameter(string parameterName, object parameterObject, bool parameterOut)
         {
-            //Tweak so we dont always have to add : sign
-            if (parameterName.StartsWith(":")) parameterName = parameterName.Replace(":","");
-
             //HACK if object is null, it is turned into a string, there are no nullable type till now
             if (parameterObject == null) parameterObject = "";
 
@@ -291,9 +288,11 @@ namespace OpenSim.Data.PGSQL
             if (parameterName.StartsWith(":")) parameterName = parameterName.Replace(":", "");
 
             //HACK if object is null, it is turned into a string, there are no nullable type till now
-            NpgsqlParameter parameter = new NpgsqlParameter(parameterName, NpgsqlDbType.Bytea);
-            parameter.Direction = ParameterDirection.Input;
-            parameter.Value = DBNull.Value;
+            NpgsqlParameter parameter = new(parameterName, NpgsqlDbType.Bytea)
+            {
+                Direction = ParameterDirection.Input,
+                Value = DBNull.Value
+            };
             return parameter;
         }
 
@@ -310,12 +309,13 @@ namespace OpenSim.Data.PGSQL
             if (parameterName.StartsWith(':')) parameterName = parameterName[1..];
 
             //HACK if object is null, it is turned into a string, there are no nullable type till now
-            if (parameterObject == null) parameterObject = "";
+            parameterObject ??= "";
 
-            NpgsqlParameter parameter = new NpgsqlParameter(parameterName, DbtypeFromString(parameterObject.GetType(), PGFieldType));
-
-            parameter.Direction = ParameterDirection.Input;
-            parameter.Value = CreateParameterValue(parameterObject, PGFieldType);
+            NpgsqlParameter parameter = new(parameterName, DbtypeFromString(parameterObject.GetType(), PGFieldType))
+            {
+                Direction = ParameterDirection.Input,
+                Value = CreateParameterValue(parameterObject, PGFieldType)
+            };
 
             return parameter;
         }

@@ -138,19 +138,18 @@ namespace OpenSim.Data.PGSQL
 
             UUID oldParent = retrievedItems[0].parentFolderID;
 
-            using (NpgsqlConnection conn = new NpgsqlConnection(m_ConnectionString))
-            {
-                using (NpgsqlCommand cmd = new NpgsqlCommand())
-                {
-                    cmd.CommandText = $"update {m_Realm} set \"parentFolderID\" = :ParentFolderID where \"inventoryID\" = :InventoryID";
-                    cmd.Parameters.Add(m_database.CreateParameter("ParentFolderID", newParent));
-                    cmd.Parameters.Add(m_database.CreateParameter("InventoryID", id ));
-                    cmd.Connection = conn;
-                    conn.Open();
+            string query = "UPDATE \"inventoryitems\" SET \"parentFolderID\" = :ParentFolderID WHERE \"inventoryID\" = :InventoryID";
 
-                    if (cmd.ExecuteNonQuery() == 0)
-                        return false;
-                }
+            using (NpgsqlConnection conn = new(m_ConnectionString))
+            using (NpgsqlCommand cmd = new(query, conn))
+            {
+                cmd.Parameters.Add(m_database.CreateParameter("ParentFolderID", newParent));
+                cmd.Parameters.Add(m_database.CreateParameter("InventoryID", id ));
+
+                conn.Open();
+
+                if (cmd.ExecuteNonQuery() == 0)
+                    return false;
             }
 
             IncrementFolderVersion(oldParent);
@@ -165,58 +164,49 @@ namespace OpenSim.Data.PGSQL
 
         public XInventoryItem[] GetActiveGestures(UUID principalID)
         {
-            using (NpgsqlConnection conn = new NpgsqlConnection(m_ConnectionString))
-            {
-                using (NpgsqlCommand cmd = new NpgsqlCommand())
-                {
-                    cmd.CommandText = "select * from inventoryitems where \"avatarID\" = :uuid and \"assetType\" = :type and (\"flags\" & 1) = 1";
+            string query = "SELECT \"inventoryID\", \"assetID\", \"assetType\", \"parentFolderID\", \"avatarID\", \"inventoryName\", " +
+                           "\"inventoryDescription\", \"inventoryNextPermissions\", \"inventoryCurrentPermissions\", \"invType\", " +
+                           "\"creatorID\", \"inventoryBasePermissions\", \"inventoryEveryOnePermissions\", \"salePrice\", \"saleType\", " +
+                           "\"creationDate\",\"groupID\", \"groupOwned\", \"flags\", \"inventoryGroupPermissions\" " +
+                           "FROM \"inventoryitems\" WHERE \"avatarID\" = :uuid AND \"assetType\" = :type AND (\"flags\" & 1) = 1";
 
-                    cmd.Parameters.Add(m_database.CreateParameter("uuid", principalID));
-                    cmd.Parameters.Add(m_database.CreateParameter("type", (int)AssetType.Gesture));
-                    cmd.Connection = conn;
-                    conn.Open();
-                    return DoQuery(cmd);
-                }
-            }
+            using NpgsqlConnection conn = new(m_ConnectionString);
+            using NpgsqlCommand cmd = new(query, conn);
+
+            cmd.Parameters.Add(m_database.CreateParameter("uuid", principalID));
+            cmd.Parameters.Add(m_database.CreateParameter("type", (int)AssetType.Gesture));
+
+            conn.Open();
+            return DoQuery(cmd);
         }
 
         public int GetAssetPermissions(UUID principalID, UUID assetID)
         {
-            using (NpgsqlConnection conn = new NpgsqlConnection(m_ConnectionString))
+            string query = $"SELECT bit_or(\"inventoryCurrentPermissions\") AS inventoryCurrentPermissions FROM \"inventoryitems\" " +
+                        "WHERE \"avatarID\" = :PrincipalID AND \"assetID\" = :AssetID GROUP BY \"assetID\"";
+
+            int perms = 0;
+            try
             {
-                using (NpgsqlCommand cmd = new NpgsqlCommand())
-                {
-/*
-                    cmd.CommandText = String.Format(@"select bit_or(""inventoryCurrentPermissions"") as ""inventoryCurrentPermissions""
-                                 from inventoryitems
-                                 where ""avatarID"" = :PrincipalID
-                                   and ""assetID"" = :AssetID
-                                 group by ""assetID"" ", m_Realm);
-*/
-                    cmd.CommandText = @"select bit_or(""inventoryCurrentPermissions"") as ""inventoryCurrentPermissions""
-                                 from inventoryitems
-                                 where ""avatarID""::uuid = :PrincipalID
-                                   and ""assetID""::uuid = :AssetID
-                                 group by ""assetID""";
+                using NpgsqlConnection conn = new(m_ConnectionString);
+                using NpgsqlCommand cmd = new(query, conn);
+                
+                cmd.Parameters.Add(m_database.CreateParameter("PrincipalID", principalID));
+                cmd.Parameters.Add(m_database.CreateParameter("AssetID", assetID));
+                cmd.Connection = conn;
+                conn.Open();
 
-                    cmd.Parameters.Add(m_database.CreateParameter("PrincipalID", principalID));
-                    cmd.Parameters.Add(m_database.CreateParameter("AssetID", assetID));
-                    cmd.Connection = conn;
-                    conn.Open();
-                    using (NpgsqlDataReader reader = cmd.ExecuteReader())
-                    {
+                using NpgsqlDataReader reader = cmd.ExecuteReader();
 
-                        int perms = 0;
+                if (reader.Read())
+                    perms = Convert.ToInt32(reader["inventoryCurrentPermissions"]);
 
-                        if (reader.Read())
-                        {
-                            perms = Convert.ToInt32(reader["inventoryCurrentPermissions"]);
-                        }
+                return perms;
 
-                        return perms;
-                    }
-
-                }
+            }
+            catch (Exception)
+            {
+                return perms;
             }
         }
 
@@ -253,24 +243,28 @@ namespace OpenSim.Data.PGSQL
 
             UUID oldParentFolderUUID = folders[0].parentFolderID;
 
-            using (NpgsqlConnection conn = new NpgsqlConnection(m_ConnectionString))
+            string query = "UPDATE \"inventoryfolders\" SET \"parentFolderID\" = :ParentFolderID WHERE \"folderID\" = :folderID";
+
+            try
             {
-                using (NpgsqlCommand cmd = new NpgsqlCommand())
-                {
+                using NpgsqlConnection conn = new(m_ConnectionString);
+                using NpgsqlCommand cmd = new(query, conn);
+                
+                cmd.Parameters.Add(m_database.CreateParameter("ParentFolderID", newPar));
+                cmd.Parameters.Add(m_database.CreateParameter("folderID", foldID));
 
-                    cmd.CommandText = $"update {m_Realm} set \"parentFolderID\" = :ParentFolderID where \"folderID\" = :folderID";
-                    cmd.Parameters.Add(m_database.CreateParameter("ParentFolderID", newPar));
-                    cmd.Parameters.Add(m_database.CreateParameter("folderID", foldID));
-                    cmd.Connection = conn;
-                    conn.Open();
+                conn.Open();
 
-                    if (cmd.ExecuteNonQuery() == 0)
-                        return false;
-                }
+                if (cmd.ExecuteNonQuery() == 0)
+                    return false;
+
+                IncrementFolderVersion(oldParentFolderUUID);
+                IncrementFolderVersion(newParentFolderID);
             }
-
-            IncrementFolderVersion(oldParentFolderUUID);
-            IncrementFolderVersion(newParentFolderID);
+            catch (Exception)
+            {
+                return false;
+            }
 
             return true;
         }
@@ -303,24 +297,21 @@ namespace OpenSim.Data.PGSQL
             if(!UUID.TryParse(folderID, out UUID foldID))
                 return false;
 
-            string sql = @"update inventoryfolders set version=version+1 where ""folderID"" = :folderID";
+            string query = "UPDATE \"inventoryfolders\" set version=version+1 WHERE \"folderID\" = :folderID";
 
-            using (NpgsqlConnection conn = new NpgsqlConnection(m_ConnectionString))
+            try
             {
-                using (NpgsqlCommand cmd = new NpgsqlCommand(sql, conn))
-                {
-                    conn.Open();
-                    cmd.Parameters.Add( m_database.CreateParameter("folderID", foldID) );
+                using NpgsqlConnection conn = new(m_ConnectionString);
+                using NpgsqlCommand cmd = new(query, conn);
 
-                    try
-                    {
-                        cmd.ExecuteNonQuery();
-                    }
-                    catch (Exception)
-                    {
-                        return false;
-                    }
-                }
+                conn.Open();
+                cmd.Parameters.Add(m_database.CreateParameter("folderID", foldID));
+
+                cmd.ExecuteNonQuery();
+            }
+            catch (Exception)
+            {
+                return false;
             }
 
             return true;

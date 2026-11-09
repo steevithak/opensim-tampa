@@ -83,19 +83,7 @@ namespace OpenSim.Data.PGSQL
 
         public GroupData[] RetrieveGroups(string pattern)
         {
-
-            if (string.IsNullOrEmpty(pattern)) // True for where clause
-            {
-                pattern = "1";
-
-                return m_Groups.Get(pattern);
-            }
-            else
-            {
-                pattern = " \"ShowInList\" = 1 AND lower(\"Name\") LIKE lower('%" + pattern + "%')";
-
-                return m_Groups.Get(pattern, new NpgsqlParameter("pattern", pattern));
-            }
+            return m_Groups.Get(pattern);
         }
 
         public bool DeleteGroup(UUID groupID)
@@ -105,7 +93,7 @@ namespace OpenSim.Data.PGSQL
 
         public int GroupsCount()
         {
-            return (int)m_Groups.GetCount(" \"Location\" = \"\"");
+            return (int)m_Groups.GetCount(" (\"Location\" <> '') IS NOT FALSE");
         }
 
         #endregion
@@ -428,14 +416,11 @@ namespace OpenSim.Data.PGSQL
 
         public void DeleteOld()
         {
+            string query = $"DELETE FROM {m_Realm} WHERE \"TMStamp\" < now() - INTERVAL '2 week'";
 
-            using (NpgsqlCommand cmd = new NpgsqlCommand())
-            {
-                cmd.CommandText = String.Format("delete from {0} where \"TMStamp\"< now() - INTERVAL '2 week'", m_Realm);
-
-                ExecuteNonQuery(cmd);
-            }
-
+            using NpgsqlCommand cmd = new(query);
+            
+            ExecuteNonQuery(cmd);
         }
     }
 
@@ -454,14 +439,11 @@ namespace OpenSim.Data.PGSQL
 
         public void DeleteOld()
         {
+            string query = $"DELETE FROM {m_Realm} WHERE \"TMStamp\" < EXTRACT(epoch FROM now() - INTERVAL '2 weeks')::int";
 
-            using (NpgsqlCommand cmd = new NpgsqlCommand())
-            {
-                cmd.CommandText = String.Format("delete from {0} where \"TMStamp\" < now() - INTERVAL '2 week'", m_Realm);
-
-                ExecuteNonQuery(cmd);
-            }
-
+            using NpgsqlCommand cmd = new(query);
+            
+            ExecuteNonQuery(cmd);
         }
     }
 

@@ -63,18 +63,18 @@ namespace OpenSim.Data.PGSQL
 
         public bool Delete(UUID principalID, string friend)
         {
-            using (NpgsqlConnection conn = new NpgsqlConnection(m_ConnectionString))
-            using (NpgsqlCommand cmd = new NpgsqlCommand())
-            {
-                cmd.CommandText = String.Format("delete from {0} where \"PrincipalID\" = :PrincipalID and \"Friend\" = :Friend", m_Realm);
-                cmd.Parameters.Add(m_database.CreateParameter("PrincipalID", principalID.ToString()));
-                cmd.Parameters.Add(m_database.CreateParameter("Friend", friend));
-                cmd.Connection = conn;
-                conn.Open();
-                cmd.ExecuteNonQuery();
+            string query = "DELETE FROM \"friends\" WHERE \"PrincipalID\" = :PrincipalID AND \"Friend\" = :Friend";
 
-                return true;
-            }
+            using NpgsqlConnection conn = new(m_ConnectionString);
+            using NpgsqlCommand cmd = new(query, conn);
+
+            cmd.Parameters.Add(m_database.CreateParameter("PrincipalID", principalID.ToString()));
+            cmd.Parameters.Add(m_database.CreateParameter("Friend", friend));
+
+            conn.Open();
+            cmd.ExecuteNonQuery();
+
+            return true;
         }
 
         public FriendsData[] GetFriends(string principalID)
@@ -89,24 +89,17 @@ namespace OpenSim.Data.PGSQL
 
         public FriendsData[] GetFriends(UUID principalID)
         {
-            using (NpgsqlConnection conn = new NpgsqlConnection(m_ConnectionString))
-            using (NpgsqlCommand cmd = new NpgsqlCommand())
-            {
+            string query = "SELECT a.*, CASE WHEN b.\"Flags\" IS NULL THEN '-1' ELSE b.\"Flags\" END AS \"TheirFlags\" FROM \"friends\" AS a " +
+                           " LEFT JOIN \"friends\" AS b ON a.\"PrincipalID\" = b.\"Friend\" AND a.\"Friend\" = b.\"PrincipalID\" " +
+                           " WHERE a.\"PrincipalID\" = :PrincipalID";
 
-                cmd.CommandText = String.Format("select a.*,case when b.\"Flags\" is null then '-1' else b.\"Flags\" end as \"TheirFlags\" from {0} as a " +
-                                                " left join {0} as b on a.\"PrincipalID\" = b.\"Friend\" and a.\"Friend\" = b.\"PrincipalID\" " +
-                                                " where a.\"PrincipalID\" = :PrincipalID", m_Realm);
-                cmd.Parameters.Add(m_database.CreateParameter("PrincipalID", principalID.ToString()));
-                cmd.Connection = conn;
-                conn.Open();
-                return DoQuery(cmd);
-            }
+            using NpgsqlConnection conn = new(m_ConnectionString);
+            using NpgsqlCommand cmd = new(query, conn);
+
+            cmd.Parameters.Add(m_database.CreateParameter("PrincipalID", principalID.ToString()));
+
+            conn.Open();
+            return DoQuery(cmd);
         }
-
-        public FriendsData[] GetFriends(Guid principalID)
-        {
-            return GetFriends(principalID);
-        }
-
     }
 }

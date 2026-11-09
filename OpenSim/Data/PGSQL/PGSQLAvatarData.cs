@@ -53,20 +53,19 @@ namespace OpenSim.Data.PGSQL
 
         public bool Delete(UUID principalID, string name)
         {
-            using (NpgsqlConnection conn = new NpgsqlConnection(m_ConnectionString))
-            using (NpgsqlCommand cmd = new NpgsqlCommand())
-            {
+            string query = "DELETE FROM \"avatars\" WHERE \"PrincipalID\" = :PrincipalID AND \"Name\" = :Name";
 
-                cmd.CommandText = String.Format("DELETE FROM {0} where \"PrincipalID\" = :PrincipalID and \"Name\" = :Name", m_Realm);
-                cmd.Parameters.Add(m_database.CreateParameter("PrincipalID", principalID));
-                cmd.Parameters.Add(m_database.CreateParameter("Name", name));
-                cmd.Connection = conn;
-                conn.Open();
-                if (cmd.ExecuteNonQuery() > 0)
-                    return true;
+            using NpgsqlConnection conn = new(m_ConnectionString);
+            using NpgsqlCommand cmd = new(query, conn);
 
-                return false;
-            }
+            cmd.Parameters.Add(m_database.CreateParameter("PrincipalID", principalID));
+            cmd.Parameters.Add(m_database.CreateParameter("Name", name));
+
+            conn.Open();
+            if (cmd.ExecuteNonQuery() > 0)
+                return true;
+
+            return false;
         }
     }
 }

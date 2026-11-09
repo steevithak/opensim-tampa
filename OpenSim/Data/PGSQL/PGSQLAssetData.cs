@@ -116,33 +116,36 @@ namespace OpenSim.Data.PGSQL
         /// <returns></returns>
         override public AssetBase GetAsset(UUID assetID)
         {
-            string sql = "SELECT * FROM assets WHERE id = :id";
-            using (NpgsqlConnection conn = new NpgsqlConnection(m_connectionString))
-            using (NpgsqlCommand cmd = new NpgsqlCommand(sql, conn))
+            string query = "SELECT \"id\", \"name\", \"assetType\", \"creatorid\", \"description\", \"local\", \"temporary\", \"asset_flags\", \"data\" " +
+                         "FROM \"assets\" WHERE \"id\" = :id";
+
+            using NpgsqlConnection conn = new(m_connectionString);
+            using NpgsqlCommand cmd = new(query, conn);
+
+            cmd.Parameters.Add(m_database.CreateParameter("id", assetID));
+            conn.Open();
+
+            using NpgsqlDataReader reader = cmd.ExecuteReader();
+
+            if (reader.Read())
             {
-                cmd.Parameters.Add(m_database.CreateParameter("id", assetID));
-                conn.Open();
-                using (NpgsqlDataReader reader = cmd.ExecuteReader())
+                AssetBase asset = new(
+                    DBGuid.FromDB(reader["id"]),
+                    (string)reader["name"],
+                    Convert.ToSByte(reader["assetType"]),
+                    reader["creatorid"].ToString()
+                )
                 {
-                    if (reader.Read())
-                    {
-                        AssetBase asset = new AssetBase(
-                            DBGuid.FromDB(reader["id"]),
-                            (string)reader["name"],
-                            Convert.ToSByte(reader["assetType"]),
-                            reader["creatorid"].ToString()
-                        );
-                        // Region Main
-                        asset.Description = (string)reader["description"];
-                        asset.Local = Convert.ToBoolean(reader["local"]);
-                        asset.Temporary = Convert.ToBoolean(reader["temporary"]);
-                        asset.Flags = (AssetFlags)(Convert.ToInt32(reader["asset_flags"]));
-                        asset.Data = (byte[])reader["data"];
-                        return asset;
-                    }
-                    return null; // throw new Exception("No rows to return");
-                }
+                    // Region Main
+                    Description = (string)reader["description"],
+                    Local = Convert.ToBoolean(reader["local"]),
+                    Temporary = Convert.ToBoolean(reader["temporary"]),
+                    Flags = (AssetFlags)(Convert.ToInt32(reader["asset_flags"])),
+                    Data = (byte[])reader["data"]
+                };
+                return asset;
             }
+            return null; // throw new Exception("No rows to return");
         }
 
         /// <summary>
@@ -151,19 +154,13 @@ namespace OpenSim.Data.PGSQL
         /// <param name="asset">the asset</param>
         override public bool StoreAsset(AssetBase asset)
         {
-
-            string sql =
-                @"UPDATE assets set name = :name, description = :description, " + "\"assetType\" " + @" = :assetType,
-                         local = :local, temporary = :temporary, creatorid = :creatorid, data = :data
-                    WHERE id=:id;
-
-                  INSERT INTO assets
-                    (id, name, description, " + "\"assetType\" " + @", local,
-                     temporary, create_time, access_time, creatorid, asset_flags, data)
-                  Select :id, :name, :description, :assetType, :local,
-                         :temporary, :create_time, :access_time, :creatorid, :asset_flags, :data
-                   Where not EXISTS(SELECT * FROM assets WHERE id=:id)
-                ";
+            string query = "INSERT INTO \"assets\" (\"id\", \"name\", \"description\", \"assetType\", \"local\", \"temporary\", \"create_time\", " +
+                           "\"access_time\", \"creatorid\", \"asset_flags\", \"data\") VALUES (:id, :name, :description, :assetType, :local, " +
+                           ":temporary, :create_time, :access_time, :creatorid, :asset_flags, :data) ON CONFLICT (\"id\") DO UPDATE SET " +
+                           "\"name\" = EXCLUDED.\"name\", \"description\" = EXCLUDED.\"description\", \"assetType\" = EXCLUDED.\"assetType\", " +
+                           "\"local\" = EXCLUDED.\"local\", \"temporary\" = EXCLUDED.\"temporary\", \"create_time\" = EXCLUDED.\"create_time\", " +
+                           "\"access_time\" = EXCLUDED.\"access_time\", \"creatorid\" = EXCLUDED.\"creatorid\", \"asset_flags\" = EXCLUDED.\"asset_flags\", " +
+                           "\"data\" = EXCLUDED.\"data\"";
 
             string assetName = asset.Name;
             if (asset.Name.Length > AssetBase.MAX_ASSET_NAME)
@@ -181,53 +178,54 @@ namespace OpenSim.Data.PGSQL
                     asset.Description, asset.ID, asset.Description.Length, assetDescription.Length);
             }
 
-            using (NpgsqlConnection conn = new NpgsqlConnection(m_connectionString))
-            using (NpgsqlCommand command = new NpgsqlCommand(sql, conn))
+            using NpgsqlConnection conn = new(m_connectionString);
+            using NpgsqlCommand command = new(query, conn);
+
+            int now = (int)((System.DateTime.UtcNow.Ticks - m_ticksToEpoch) / 10000000);
+            command.Parameters.Add(m_database.CreateParameter("id", asset.FullID));
+            command.Parameters.Add(m_database.CreateParameter("name", assetName));
+            command.Parameters.Add(m_database.CreateParameter("description", assetDescription));
+            command.Parameters.Add(m_database.CreateParameter("assetType", asset.Type));
+            command.Parameters.Add(m_database.CreateParameter("local", asset.Local));
+            command.Parameters.Add(m_database.CreateParameter("temporary", asset.Temporary));
+            command.Parameters.Add(m_database.CreateParameter("access_time", now));
+            command.Parameters.Add(m_database.CreateParameter("create_time", now));
+            command.Parameters.Add(m_database.CreateParameter("asset_flags", (int)asset.Flags));
+            command.Parameters.Add(m_database.CreateParameter("creatorid", asset.Metadata.CreatorID));
+            command.Parameters.Add(m_database.CreateParameter("data", asset.Data));
+            conn.Open();
+
+            try
             {
-                int now = (int)((System.DateTime.Now.Ticks - m_ticksToEpoch) / 10000000);
-                command.Parameters.Add(m_database.CreateParameter("id", asset.FullID));
-                command.Parameters.Add(m_database.CreateParameter("name", assetName));
-                command.Parameters.Add(m_database.CreateParameter("description", assetDescription));
-                command.Parameters.Add(m_database.CreateParameter("assetType", asset.Type));
-                command.Parameters.Add(m_database.CreateParameter("local", asset.Local));
-                command.Parameters.Add(m_database.CreateParameter("temporary", asset.Temporary));
-                command.Parameters.Add(m_database.CreateParameter("access_time", now));
-                command.Parameters.Add(m_database.CreateParameter("create_time", now));
-                command.Parameters.Add(m_database.CreateParameter("asset_flags", (int)asset.Flags));
-                command.Parameters.Add(m_database.CreateParameter("creatorid", asset.Metadata.CreatorID));
-                command.Parameters.Add(m_database.CreateParameter("data", asset.Data));
-                conn.Open();
-                try
-                {
-                    command.ExecuteNonQuery();
-                }
-                catch(Exception e)
-                {
-                    m_log.Error("[ASSET DB]: Error storing item :" + e.Message + " sql "+sql);
-                }
+                command.ExecuteNonQuery();
+            }
+            catch (Exception e)
+            {
+                m_log.ErrorFormat("[ASSET DB]: Error storing item: {0} {1}", asset.ID, e.Message);
+                return false;
             }
             return true;
         }
 
 
-// Commented out since currently unused - this probably should be called in GetAsset()
-//        private void UpdateAccessTime(AssetBase asset)
-//        {
-//            using (AutoClosingSqlCommand cmd = m_database.Query("UPDATE assets SET access_time = :access_time WHERE id=:id"))
-//            {
-//                int now = (int)((System.DateTime.Now.Ticks - m_ticksToEpoch) / 10000000);
-//                cmd.Parameters.AddWithValue(":id", asset.FullID.ToString());
-//                cmd.Parameters.AddWithValue(":access_time", now);
-//                try
-//                {
-//                    cmd.ExecuteNonQuery();
-//                }
-//                catch (Exception e)
-//                {
-//                    m_log.Error(e.ToString());
-//                }
-//            }
-//        }
+        // Commented out since currently unused - this probably should be called in GetAsset()
+        //        private void UpdateAccessTime(AssetBase asset)
+        //        {
+        //            using (AutoClosingSqlCommand cmd = m_database.Query("UPDATE assets SET access_time = :access_time WHERE id=:id"))
+        //            {
+        //                int now = (int)((System.DateTime.Now.Ticks - m_ticksToEpoch) / 10000000);
+        //                cmd.Parameters.AddWithValue(":id", asset.FullID.ToString());
+        //                cmd.Parameters.AddWithValue(":access_time", now);
+        //                try
+        //                {
+        //                    cmd.ExecuteNonQuery();
+        //                }
+        //                catch (Exception e)
+        //                {
+        //                    m_log.Error(e.ToString());
+        //                }
+        //            }
+        //        }
 
         /// <summary>
         /// Check if the assets exist in the database.
@@ -241,22 +239,24 @@ namespace OpenSim.Data.PGSQL
 
             HashSet<UUID> exist = [];
 
-            string ids = "'" + string.Join("','", uuids) + "'";
-            string sql = string.Format("SELECT id FROM assets WHERE id IN ({0})", ids);
+            string query = "SELECT \"id\" FROM \"assets\" WHERE \"id\" = ANY (:ids)";
 
-            using (NpgsqlConnection conn = new NpgsqlConnection(m_connectionString))
-            using (NpgsqlCommand cmd = new NpgsqlCommand(sql, conn))
+            using NpgsqlConnection conn = new(m_connectionString);
+            using NpgsqlCommand cmd = new(query, conn);
+            
+            conn.Open();
+            cmd.Parameters.Add(new NpgsqlParameter("ids", NpgsqlDbType.Array | NpgsqlDbType.Uuid)
             {
-                conn.Open();
-                using (NpgsqlDataReader reader = cmd.ExecuteReader())
-                {
-                    while (reader.Read())
-                    {
-                        UUID id = DBGuid.FromDB(reader["id"]);
-                        exist.Add(id);
-                    }
-                }
+                Value = Array.ConvertAll(uuids, u => u.Guid)
+            });
+
+            using NpgsqlDataReader reader = cmd.ExecuteReader();
+            while (reader.Read())
+            {
+                UUID id = DBGuid.FromDB(reader["id"]);
+                exist.Add(id);
             }
+            
 
             bool[] results = new bool[uuids.Length];
             for (int i = 0; i < uuids.Length; i++)
@@ -275,32 +275,30 @@ namespace OpenSim.Data.PGSQL
         public override List<AssetMetadata> FetchAssetMetadataSet(int start, int count)
         {
             List<AssetMetadata> retList = new List<AssetMetadata>(count);
-            string sql = @" SELECT id, name, description, " + "\"assetType\"" + @", temporary, creatorid
-                              FROM assets
-                             order by id
-                             limit :stop
-                            offset :start;";
+            string query = "SELECT \"id\", \"name\", \"description\", \"assetType\", \"temporary\", \"creatorid\" " +
+                         "FROM \"assets\" ORDER BY \"id\" LIMIT :count OFFSET :start";
 
-            using (NpgsqlConnection conn = new NpgsqlConnection(m_connectionString))
-            using (NpgsqlCommand cmd = new NpgsqlCommand(sql, conn))
+            using NpgsqlConnection conn = new(m_connectionString);
+            using NpgsqlCommand cmd = new(query, conn);
+            
+            cmd.Parameters.Add(m_database.CreateParameter("start", start));
+            cmd.Parameters.Add(m_database.CreateParameter("count", count));
+            conn.Open();
+
+            using NpgsqlDataReader reader = cmd.ExecuteReader();
+
+            while (reader.Read())
             {
-                cmd.Parameters.Add(m_database.CreateParameter("start", start));
-                cmd.Parameters.Add(m_database.CreateParameter("stop", start + count - 1));
-                conn.Open();
-                using (NpgsqlDataReader reader = cmd.ExecuteReader())
+                AssetMetadata metadata = new()
                 {
-                    while (reader.Read())
-                    {
-                        AssetMetadata metadata = new AssetMetadata();
-                        metadata.FullID = DBGuid.FromDB(reader["id"]);
-                        metadata.Name = (string)reader["name"];
-                        metadata.Description = (string)reader["description"];
-                        metadata.Type = Convert.ToSByte(reader["assetType"]);
-                        metadata.Temporary = Convert.ToBoolean(reader["temporary"]);
-                        metadata.CreatorID = (string)reader["creatorid"];
-                        retList.Add(metadata);
-                    }
-                }
+                    FullID = DBGuid.FromDB(reader["id"]),
+                    Name = (string)reader["name"],
+                    Description = (string)reader["description"],
+                    Type = Convert.ToSByte(reader["assetType"]),
+                    Temporary = Convert.ToBoolean(reader["temporary"]),
+                    CreatorID = (string)reader["creatorid"].ToString()
+                };
+                retList.Add(metadata);
             }
 
             return retList;

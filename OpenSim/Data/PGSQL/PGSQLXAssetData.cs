@@ -128,73 +128,61 @@ namespace OpenSim.Data.PGSQL
         /// <remarks>On failure : throw an exception and attempt to reconnect to database</remarks>
         public AssetBase GetAsset(UUID assetID)
         {
-//            m_log.DebugFormat("[PGSQL XASSET DATA]: Looking for asset {0}", assetID);
+            //            m_log.DebugFormat("[PGSQL XASSET DATA]: Looking for asset {0}", assetID);
+
+            string query = "SELECT \"name\", \"description\", \"access_time\", \"AssetType\", \"local\", \"temporary\", \"asset_flags\", " +
+                           "\"creatorid\", \"data\" FROM \"XAssetsMeta\" JOIN \"XAssetsData\" ON \"XAssetsMeta\".\"hash\" = \"XAssetsData\".\"hash\" " +
+                           "WHERE \"id\" = :ID";
 
             AssetBase asset = null;
             lock (m_dbLock)
             {
-                using (NpgsqlConnection dbcon = new NpgsqlConnection(m_connectionString))
+                using NpgsqlConnection dbcon = new(m_connectionString);
+                using NpgsqlCommand cmd = new(query, dbcon);
+                dbcon.Open();
+
+                cmd.Parameters.Add(m_database.CreateParameter("ID", assetID));
+
+                try
                 {
-                    dbcon.Open();
-
-                    using (NpgsqlCommand cmd = new NpgsqlCommand(
-                        @"SELECT name, description, access_time, ""AssetType"", local, temporary, asset_flags, creatorid, data
-                            FROM XAssetsMeta
-                            JOIN XAssetsData ON XAssetsMeta.hash = XAssetsData.Hash WHERE id=:ID",
-                        dbcon))
+                    using NpgsqlDataReader dbReader = cmd.ExecuteReader(CommandBehavior.SingleRow);
+                    if (dbReader.Read())
                     {
-                        cmd.Parameters.Add(m_database.CreateParameter("ID", assetID));
-
-                        try
+                        asset = new(assetID, (string)dbReader["name"], Convert.ToSByte(dbReader["AssetType"]), dbReader["creatorid"].ToString())
                         {
-                            using (NpgsqlDataReader dbReader = cmd.ExecuteReader(CommandBehavior.SingleRow))
-                            {
-                                if (dbReader.Read())
-                                {
-                                    asset = new AssetBase(
-                                        assetID,
-                                        (string)dbReader["name"],
-                                        Convert.ToSByte(dbReader["AssetType"]),
-                                        dbReader["creatorid"].ToString());
+                            Data = (byte[])dbReader["data"],
+                            Description = (string)dbReader["description"]
+                        };
 
-                                    asset.Data = (byte[])dbReader["data"];
-                                    asset.Description = (string)dbReader["description"];
+                        string local = dbReader["local"].ToString();
+                        if (local.Equals("1") || local.Equals("true", StringComparison.InvariantCultureIgnoreCase))
+                            asset.Local = true;
+                        else
+                            asset.Local = false;
 
-                                    string local = dbReader["local"].ToString();
-                                    if (local.Equals("1") || local.Equals("true", StringComparison.InvariantCultureIgnoreCase))
-                                        asset.Local = true;
-                                    else
-                                        asset.Local = false;
+                        asset.Temporary = Convert.ToBoolean(dbReader["temporary"]);
+                        asset.Flags = (AssetFlags)Convert.ToInt32(dbReader["asset_flags"]);
 
-                                    asset.Temporary = Convert.ToBoolean(dbReader["temporary"]);
-                                    asset.Flags = (AssetFlags)Convert.ToInt32(dbReader["asset_flags"]);
-
-                                    if (m_enableCompression)
-                                    {
-                                        using(MemoryStream ms = new MemoryStream(asset.Data))
-                                        using(GZipStream decompressionStream = new GZipStream(ms, CompressionMode.Decompress))
-                                        {
-                                            using(MemoryStream outputStream = new MemoryStream())
-                                            {
-                                                decompressionStream.CopyTo(outputStream,int.MaxValue);
-                                                //                                        int compressedLength = asset.Data.Length;
-                                                asset.Data = outputStream.ToArray();
-                                            }
-                                            //                                        m_log.DebugFormat(
-                                            //                                            "[XASSET DB]: Decompressed {0} {1} to {2} bytes from {3}",
-                                            //                                            asset.ID, asset.Name, asset.Data.Length, compressedLength);
-                                        }
-                                    }
-
-                                    UpdateAccessTime(asset.Metadata, (int)dbReader["access_time"]);
-                                }
-                            }
-                        }
-                        catch (Exception e)
+                        if (m_enableCompression)
                         {
-                            m_log.Error(string.Format("[PGSQL XASSET DATA]: Failure fetching asset {0}", assetID), e);
+                            using MemoryStream ms = new(asset.Data);
+                            using GZipStream decompressionStream = new(ms, CompressionMode.Decompress);
+                            using MemoryStream outputStream = new();
+
+                            decompressionStream.CopyTo(outputStream, int.MaxValue);
+                            //                                        int compressedLength = asset.Data.Length;
+                            asset.Data = outputStream.ToArray();
+                            //                                        m_log.DebugFormat(
+                            //                                            "[XASSET DB]: Decompressed {0} {1} to {2} bytes from {3}",
+                            //                                            asset.ID, asset.Name, asset.Data.Length, compressedLength);
                         }
+
+                        UpdateAccessTime(asset.Metadata, (int)dbReader["access_time"]);
                     }
+                }
+                catch (Exception e)
+                {
+                    m_log.ErrorFormat("[PGSQL XASSET DATA]: Failure fetching asset {0} {1}", assetID, e);
                 }
             }
 
@@ -213,123 +201,105 @@ namespace OpenSim.Data.PGSQL
             if (!UUID.TryParse(asset.ID, out UUID asset_id))
                 return;
 
+            string query = "INSERT INTO \"XAssetsMeta\" (\"id\", \"hash\", \"name\", \"description\", \"AssetType\", \"local\", " +
+                           "\"temporary\", \"create_time\", \"access_time\", \"asset_flags\", \"creatorid\") VALUES ( " +
+                           ":ID, :Hash, :Name, :Description, :AssetType, :Local, :Temporary, :CreateTime, :AccessTime, :AssetFlags, :CreatorID) " +
+                           "ON CONFLICT (\"id\") DO UPDATE SET " +
+                           "\"hash\" = EXCLUDED.\"hash\", \"name\" = EXCLUDED.\"name\", \"description\" = EXCLUDED.\"description\", " +
+                           "\"AssetType\" = EXCLUDED.\"AssetType\", \"local\" = EXCLUDED.\"local\", \"temporary\" = EXCLUDED.\"temporary\", " +
+                           "\"create_time\" = EXCLUDED.\"create_time\", \"access_time\" = EXCLUDED.\"access_time\", " +
+                           "\"asset_flags\" = EXCLUDED.\"asset_flags\", \"creatorid\" = EXCLUDED.\"creatorid\"";
+
             lock (m_dbLock)
             {
-                using (NpgsqlConnection dbcon = new NpgsqlConnection(m_connectionString))
+                using NpgsqlConnection dbcon = new(m_connectionString);
+                dbcon.Open();
+
+                using NpgsqlTransaction transaction = dbcon.BeginTransaction();
+                string assetName = asset.Name;
+                if (asset.Name.Length > 64)
                 {
-                    dbcon.Open();
+                    assetName = asset.Name.Substring(0, 64);
+                    m_log.WarnFormat("[XASSET DB]: Name '{0}' for asset {1} truncated from {2} to {3} characters on add",
+                        asset.Name, asset.ID, asset.Name.Length, assetName.Length);
+                }
 
-                    using (NpgsqlTransaction transaction = dbcon.BeginTransaction())
+                string assetDescription = asset.Description;
+                if (asset.Description.Length > 64)
+                {
+                    assetDescription = asset.Description.Substring(0, 64);
+                    m_log.WarnFormat("[XASSET DB]: Description '{0}' for asset {1} truncated from {2} to {3} characters on add",
+                        asset.Description, asset.ID, asset.Description.Length, assetDescription.Length);
+                }
+
+                if (m_enableCompression)
+                {
+                    MemoryStream outputStream = new();
+
+                    using GZipStream compressionStream = new(outputStream, CompressionMode.Compress, false);
+                    // We have to close the compression stream in order to make sure it writes everything out to the underlying memory output stream.
+                    compressionStream.Close();
+                    byte[] compressedData = outputStream.ToArray();
+                    asset.Data = compressedData;
+                }
+
+                byte[] hash = hasher.ComputeHash(asset.Data);
+
+                //m_log.DebugFormat(
+                //      "[XASSET DB]: Compressed data size for {0} {1}, hash {2} is {3}",
+                //      asset.ID, asset.Name, hash, compressedData.Length);
+
+                try
+                {
+                    using NpgsqlCommand cmd = new(query, dbcon);
+                    // create unix epoch time
+                    int now = (int)Utils.DateTimeToUnixTime(DateTime.UtcNow);
+                    cmd.Parameters.Add(m_database.CreateParameter("ID", asset_id));
+                    cmd.Parameters.Add(m_database.CreateParameter("Hash", hash));
+                    cmd.Parameters.Add(m_database.CreateParameter("Name", assetName));
+                    cmd.Parameters.Add(m_database.CreateParameter("Description", assetDescription));
+                    cmd.Parameters.Add(m_database.CreateParameter("AssetType", asset.Type));
+                    cmd.Parameters.Add(m_database.CreateParameter("Local", asset.Local));
+                    cmd.Parameters.Add(m_database.CreateParameter("Temporary", asset.Temporary));
+                    cmd.Parameters.Add(m_database.CreateParameter("CreateTime", now));
+                    cmd.Parameters.Add(m_database.CreateParameter("AccessTime", now));
+                    cmd.Parameters.Add(m_database.CreateParameter("CreatorID", asset.Metadata.CreatorID));
+                    cmd.Parameters.Add(m_database.CreateParameter("AssetFlags", (int)asset.Flags));
+
+                    cmd.ExecuteNonQuery();
+                }
+                catch (Exception e)
+                {
+                    m_log.ErrorFormat("[ASSET DB]: PGSQL failure creating asset metadata {0} with name \"{1}\". Error: {2}",
+                        asset.FullID, asset.Name, e.Message);
+
+                    transaction.Rollback();
+
+                    return;
+                }
+
+                if (!ExistsData(dbcon, transaction, hash))
+                {
+                    try
                     {
-                        string assetName = asset.Name;
-                        if (asset.Name.Length > 64)
-                        {
-                            assetName = asset.Name.Substring(0, 64);
-                            m_log.WarnFormat(
-                                "[XASSET DB]: Name '{0}' for asset {1} truncated from {2} to {3} characters on add",
-                                asset.Name, asset.ID, asset.Name.Length, assetName.Length);
-                        }
+                        query = @"INSERT INTO XAssetsData(""hash"", ""data"") VALUES(:Hash, :Data)";
+                        using NpgsqlCommand cmd = new(query, dbcon);
+                        cmd.Parameters.Add(m_database.CreateParameter("Hash", hash));
+                        cmd.Parameters.Add(m_database.CreateParameter("Data", asset.Data));
+                        cmd.ExecuteNonQuery();
+                    }
+                    catch (Exception e)
+                    {
+                        m_log.ErrorFormat("[XASSET DB]: PGSQL failure creating asset data {0} with name \"{1}\". Error: {2}",
+                            asset.FullID, asset.Name, e.Message);
 
-                        string assetDescription = asset.Description;
-                        if (asset.Description.Length > 64)
-                        {
-                            assetDescription = asset.Description.Substring(0, 64);
-                            m_log.WarnFormat(
-                                "[XASSET DB]: Description '{0}' for asset {1} truncated from {2} to {3} characters on add",
-                                asset.Description, asset.ID, asset.Description.Length, assetDescription.Length);
-                        }
+                        transaction.Rollback();
 
-                        if (m_enableCompression)
-                        {
-                            MemoryStream outputStream = new MemoryStream();
-
-                            using (GZipStream compressionStream = new GZipStream(outputStream, CompressionMode.Compress, false))
-                            {
-                                // We have to close the compression stream in order to make sure it writes everything out to the underlying memory output stream.
-                                compressionStream.Close();
-                                byte[] compressedData = outputStream.ToArray();
-                                asset.Data = compressedData;
-                            }
-                        }
-
-                        byte[] hash = hasher.ComputeHash(asset.Data);
-
-                        //m_log.DebugFormat(
-                        //      "[XASSET DB]: Compressed data size for {0} {1}, hash {2} is {3}",
-                        //      asset.ID, asset.Name, hash, compressedData.Length);
-
-                        try
-                        {
-                            using (NpgsqlCommand cmd =
-                                new NpgsqlCommand(
-                                    @"insert INTO XAssetsMeta(id, hash, name, description, ""AssetType"", local, temporary, create_time, access_time, asset_flags, creatorid)
-                                       Select :ID, :Hash, :Name, :Description, :AssetType, :Local, :Temporary, :CreateTime, :AccessTime, :AssetFlags, :CreatorID
-                                        where not exists( Select id from XAssetsMeta where id = :ID);
-
-                                      update XAssetsMeta
-                                          set id = :ID, hash = :Hash, name = :Name, description = :Description,
-                                              ""AssetType"" = :AssetType, local = :Local, temporary = :Temporary, create_time = :CreateTime,
-                                              access_time = :AccessTime, asset_flags = :AssetFlags, creatorid = :CreatorID
-                                        where id = :ID;
-                                     ",
-                                    dbcon))
-                            {
-
-                                // create unix epoch time
-                                int now = (int)Utils.DateTimeToUnixTime(DateTime.UtcNow);
-                                cmd.Parameters.Add(m_database.CreateParameter("ID", asset_id));
-                                cmd.Parameters.Add(m_database.CreateParameter("Hash", hash));
-                                cmd.Parameters.Add(m_database.CreateParameter("Name", assetName));
-                                cmd.Parameters.Add(m_database.CreateParameter("Description", assetDescription));
-                                cmd.Parameters.Add(m_database.CreateParameter("AssetType", asset.Type));
-                                cmd.Parameters.Add(m_database.CreateParameter("Local", asset.Local));
-                                cmd.Parameters.Add(m_database.CreateParameter("Temporary", asset.Temporary));
-                                cmd.Parameters.Add(m_database.CreateParameter("CreateTime", now));
-                                cmd.Parameters.Add(m_database.CreateParameter("AccessTime", now));
-                                cmd.Parameters.Add(m_database.CreateParameter("CreatorID", asset.Metadata.CreatorID));
-                                cmd.Parameters.Add(m_database.CreateParameter("AssetFlags", (int)asset.Flags));
-
-                                cmd.ExecuteNonQuery();
-                            }
-                        }
-                        catch (Exception e)
-                        {
-                            m_log.ErrorFormat("[ASSET DB]: PGSQL failure creating asset metadata {0} with name \"{1}\". Error: {2}",
-                                asset.FullID, asset.Name, e.Message);
-
-                            transaction.Rollback();
-
-                            return;
-                        }
-
-                        if (!ExistsData(dbcon, transaction, hash))
-                        {
-                            try
-                            {
-                                using (NpgsqlCommand cmd =
-                                    new NpgsqlCommand(
-                                        @"INSERT INTO XAssetsData(hash, data) VALUES(:Hash, :Data)",
-                                        dbcon))
-                                {
-                                    cmd.Parameters.Add(m_database.CreateParameter("Hash", hash));
-                                    cmd.Parameters.Add(m_database.CreateParameter("Data", asset.Data));
-                                    cmd.ExecuteNonQuery();
-                                }
-                            }
-                            catch (Exception e)
-                            {
-                                m_log.ErrorFormat("[XASSET DB]: PGSQL failure creating asset data {0} with name \"{1}\". Error: {2}",
-                                    asset.FullID, asset.Name, e.Message);
-
-                                transaction.Rollback();
-
-                                return;
-                            }
-                        }
-
-                        transaction.Commit();
+                        return;
                     }
                 }
+
+                transaction.Commit();
             }
         }
 
@@ -352,30 +322,25 @@ namespace OpenSim.Data.PGSQL
             if(!UUID.TryParse(assetMetadata.ID, out UUID asset_id))
                 return;
 
+            string query = "UPDATE \"XAssetsMeta\" SET \"access_time\" = :AccessTime WHERE \"id\" = :ID";
+
             lock (m_dbLock)
             {
-                using (NpgsqlConnection dbcon = new NpgsqlConnection(m_connectionString))
-                {
-                    dbcon.Open();
-                    NpgsqlCommand cmd =
-                        new NpgsqlCommand(@"update XAssetsMeta set access_time=:AccessTime where id=:ID", dbcon);
+                using NpgsqlConnection dbcon = new(m_connectionString);
+                using NpgsqlCommand cmd = new(query, dbcon);
+                dbcon.Open();
 
-                    try
-                    {
-                        using (cmd)
-                        {
-                            // create unix epoch time
-                            cmd.Parameters.Add(m_database.CreateParameter("ID", asset_id));
-                            cmd.Parameters.Add(m_database.CreateParameter("AccessTime", (int)Utils.DateTimeToUnixTime(now)));
-                            cmd.ExecuteNonQuery();
-                        }
-                    }
-                    catch (Exception e)
-                    {
-                        m_log.ErrorFormat(
-                            "[XASSET PGSQL DB]: Failure updating access_time for asset {0} with name {1} : {2}",
-                            assetMetadata.ID, assetMetadata.Name, e.Message);
-                    }
+                try
+                {
+                    // create unix epoch time
+                    cmd.Parameters.Add(m_database.CreateParameter("ID", asset_id));
+                    cmd.Parameters.Add(m_database.CreateParameter("AccessTime", (int)Utils.DateTimeToUnixTime(now)));
+                    cmd.ExecuteNonQuery();
+                }
+                catch (Exception e)
+                {
+                    m_log.ErrorFormat("[XASSET PGSQL DB]: Failure updating access_time for asset {0} with name {1} : {2}",
+                        assetMetadata.ID, assetMetadata.Name, e.Message);
                 }
             }
         }
@@ -394,29 +359,27 @@ namespace OpenSim.Data.PGSQL
 
             bool exists = false;
 
-            using (NpgsqlCommand cmd = new NpgsqlCommand(@"SELECT hash FROM XAssetsData WHERE hash=:Hash", dbcon))
-            {
-                cmd.Parameters.Add(m_database.CreateParameter("Hash", hash));
+            string query = "SELECT \"hash\" FROM \"XAssetsData\" WHERE \"hash\" = :Hash";
 
-                try
+            using NpgsqlCommand cmd = new(query, dbcon);
+            
+            cmd.Parameters.Add(m_database.CreateParameter("Hash", hash));
+
+            try
+            {
+                using NpgsqlDataReader dbReader = cmd.ExecuteReader(CommandBehavior.SingleRow);
+                if (dbReader.Read())
                 {
-                    using (NpgsqlDataReader dbReader = cmd.ExecuteReader(CommandBehavior.SingleRow))
-                    {
-                        if (dbReader.Read())
-                        {
-                            // m_log.DebugFormat("[ASSETS DB]: Found asset {0}", uuid);
-                            exists = true;
-                        }
-                    }
-                }
-                catch (Exception e)
-                {
-                    m_log.ErrorFormat(
-                        "[XASSETS DB]: PGSql failure in ExistsData fetching hash {0}.  Exception {1}{2}",
-                        hash, e.Message, e.StackTrace);
+                    // m_log.DebugFormat("[ASSETS DB]: Found asset {0}", uuid);
+                    exists = true;
                 }
             }
-
+            catch (Exception e)
+            {
+                m_log.ErrorFormat("[XASSETS DB]: PGSql failure in ExistsData fetching hash {0}. Exception {1}{2}",
+                    hash, e.Message, e.StackTrace);
+            }
+            
             return exists;
         }
 
@@ -432,22 +395,24 @@ namespace OpenSim.Data.PGSQL
 
             HashSet<UUID> exist = [];
 
-            string ids = "'" + string.Join("','", uuids) + "'";
-            string sql = string.Format(@"SELECT id FROM XAssetsMeta WHERE id IN ({0})", ids);
+            string query = "SELECT \"id\" FROM \"XAssetsMeta\" WHERE \"id\" = ANY (:ids)";
+
+            using NpgsqlConnection conn = new(m_connectionString);
+            using NpgsqlCommand cmd = new(query, conn);
+            
+            conn.Open();
+
+            cmd.Parameters.Add(new NpgsqlParameter("ids", NpgsqlDbType.Array | NpgsqlDbType.Uuid)
+            {
+                Value = Array.ConvertAll(uuids, u => u.Guid)
+            });
 
             using (NpgsqlDataReader reader = cmd.ExecuteReader())
             {
-                conn.Open();
-                using (NpgsqlCommand cmd = new NpgsqlCommand(sql, conn))
+                while (reader.Read())
                 {
-                    using (NpgsqlDataReader reader = cmd.ExecuteReader())
-                    {
-                        while (reader.Read())
-                        {
-                            UUID id = DBGuid.FromDB(reader["id"]);
-                            exist.Add(id);
-                        }
-                    }
+                    UUID id = DBGuid.FromDB(reader["id"]);
+                    exist.Add(id);
                 }
             }
 
@@ -468,32 +433,30 @@ namespace OpenSim.Data.PGSQL
 
             bool assetExists = false;
 
-            lock (m_dbLock)
-            {
-                using (NpgsqlConnection dbcon = new NpgsqlConnection(m_connectionString))
-                {
-                    dbcon.Open();
-                    using (NpgsqlCommand cmd = new NpgsqlCommand(@"SELECT id FROM XAssetsMeta WHERE id=:ID", dbcon))
-                    {
-                        cmd.Parameters.Add(m_database.CreateParameter("ID", uuid));
+            string query = "SELECT \"id\" FROM \"XAssetsMeta\" WHERE \"id\" = :ID";
 
-                        try
-                        {
-                            using (NpgsqlDataReader dbReader = cmd.ExecuteReader(CommandBehavior.SingleRow))
-                            {
-                                if (dbReader.Read())
-                                {
-//                                    m_log.DebugFormat("[ASSETS DB]: Found asset {0}", uuid);
-                                    assetExists = true;
-                                }
-                            }
-                        }
-                        catch (Exception e)
-                        {
-                            m_log.Error($"[XASSETS DB]: PGSql failure fetching asset {uuid}", e);
-                        }
+            try
+            {
+                lock (m_dbLock)
+                {
+                    using NpgsqlConnection dbcon = new(m_connectionString);
+                    using NpgsqlCommand cmd = new(query, dbcon);
+
+                    dbcon.Open();
+                    cmd.Parameters.Add(m_database.CreateParameter("ID", uuid));
+
+                    using NpgsqlDataReader dbReader = cmd.ExecuteReader(CommandBehavior.SingleRow);
+                    if (dbReader.Read())
+                    {
+                        //                                    m_log.DebugFormat("[ASSETS DB]: Found asset {0}", uuid);
+                        assetExists = true;
                     }
                 }
+            
+            }
+            catch (Exception e)
+            {
+                m_log.ErrorFormat("[XASSETS DB]: PGSql failure fetching asset {0} {1}", uuid.ToString(), e.Message);
             }
 
             return assetExists;
@@ -512,48 +475,47 @@ namespace OpenSim.Data.PGSQL
         {
             List<AssetMetadata> retList = new List<AssetMetadata>(count);
 
-            lock (m_dbLock)
+            string query = "SELECT \"name\", \"description\", \"access_time\", \"AssetType\", \"temporary\", \"id\", \"asset_flags\", \"creatorid\" " +
+                           "FROM \"XAssetsMeta\" LIMIT :count OFFSET :start";
+
+            try
             {
-                using (NpgsqlConnection dbcon = new NpgsqlConnection(m_connectionString))
+                lock (m_dbLock)
                 {
+                    using NpgsqlConnection dbcon = new(m_connectionString);
+                    using NpgsqlCommand cmd = new(query, dbcon);
+
                     dbcon.Open();
-                    using(NpgsqlCommand cmd = new NpgsqlCommand(@"SELECT name, description, access_time, ""AssetType"", temporary, id, asset_flags, creatorid
-                                            FROM XAssetsMeta
-                                            LIMIT :start, :count", dbcon))
+                    cmd.Parameters.Add(m_database.CreateParameter("start", start));
+                    cmd.Parameters.Add(m_database.CreateParameter("count", count));
+
+                    using NpgsqlDataReader dbReader = cmd.ExecuteReader();
+
+                    while (dbReader.Read())
                     {
-                        cmd.Parameters.Add(m_database.CreateParameter("start", start));
-                        cmd.Parameters.Add(m_database.CreateParameter("count", count));
-
-                        try
+                        AssetMetadata metadata = new()
                         {
-                            using (NpgsqlDataReader dbReader = cmd.ExecuteReader())
-                            {
-                                while (dbReader.Read())
-                                {
-                                    AssetMetadata metadata = new AssetMetadata();
-                                    metadata.Name = (string)dbReader["name"];
-                                    metadata.Description = (string)dbReader["description"];
-                                    metadata.Type = Convert.ToSByte(dbReader["AssetType"]);
-                                    metadata.Temporary = Convert.ToBoolean(dbReader["temporary"]);
-                                    metadata.Flags = (AssetFlags)Convert.ToInt32(dbReader["asset_flags"]);
-                                    metadata.FullID = DBGuid.FromDB(dbReader["id"]);
-                                    metadata.CreatorID = dbReader["creatorid"].ToString();
+                            Name = (string)dbReader["name"],
+                            Description = (string)dbReader["description"],
+                            Type = Convert.ToSByte(dbReader["AssetType"]),
+                            Temporary = Convert.ToBoolean(dbReader["temporary"]),
+                            Flags = (AssetFlags)Convert.ToInt32(dbReader["asset_flags"]),
+                            FullID = DBGuid.FromDB(dbReader["id"]),
+                            CreatorID = dbReader["creatorid"].ToString()
+                        };
 
-                                    // We'll ignore this for now - it appears unused!
-    //                                metadata.SHA1 = dbReader["hash"]);
+                        // We'll ignore this for now - it appears unused!
+                        //                                metadata.SHA1 = dbReader["hash"]);
 
-                                    UpdateAccessTime(metadata, (int)dbReader["access_time"]);
+                        UpdateAccessTime(metadata, (int)dbReader["access_time"]);
 
-                                    retList.Add(metadata);
-                                }
-                            }
-                        }
-                        catch (Exception e)
-                        {
-                            m_log.Error("[XASSETS DB]: PGSql failure fetching asset set" + Environment.NewLine + e.ToString());
-                        }
-                   }
+                        retList.Add(metadata);
+                    }
                 }
+            }
+            catch (Exception e)
+            {
+                m_log.Error("[XASSETS DB]: PGSql failure fetching asset set" + Environment.NewLine + e.ToString());
             }
 
             return retList;
@@ -561,23 +523,25 @@ namespace OpenSim.Data.PGSQL
 
         public bool Delete(string id)
         {
-//            m_log.DebugFormat("[XASSETS DB]: Deleting asset {0}", id);
+            //            m_log.DebugFormat("[XASSETS DB]: Deleting asset {0}", id);
+
+            string query = "DELETE FROM \"XAssetsMeta\" WHERE \"id\" = :ID";
+
+            if (!UUID.TryParse(id, out UUID uuid))
+                return false;
 
             lock (m_dbLock)
             {
-                using (NpgsqlConnection dbcon = new NpgsqlConnection(m_connectionString))
-                {
-                    dbcon.Open();
+                using NpgsqlConnection dbcon = new(m_connectionString);
+                using NpgsqlCommand cmd = new(query, dbcon);
 
-                    using (NpgsqlCommand cmd = new NpgsqlCommand(@"delete from XAssetsMeta where id=:ID", dbcon))
-                    {
-                        cmd.Parameters.Add(m_database.CreateParameter("ID", id));
-                        cmd.ExecuteNonQuery();
-                    }
+                dbcon.Open();
 
-                    // TODO: How do we deal with data from deleted assets?  Probably not easily reapable unless we
-                    // keep a reference count (?)
-                }
+                cmd.Parameters.Add(m_database.CreateParameter("ID", uuid));
+                cmd.ExecuteNonQuery();
+
+                // TODO: How do we deal with data from deleted assets?  Probably not easily reapable unless we
+                // keep a reference count (?)
             }
 
             return true;

@@ -64,6 +64,9 @@ namespace OpenSim.Data.PGSQL
                 string realm, string storeName)
             : base(connectionString)
         {
+            if (!Regex.IsMatch(realm, @"^\w+$"))
+                throw new ArgumentException($"Invalid table name: {realm}");
+
             m_Realm = realm;
 
             m_ConnectionString = connectionString;
@@ -192,7 +195,7 @@ namespace OpenSim.Data.PGSQL
                 else
                     cmd.Parameters.Add(m_database.CreateParameter(field, key));
 
-                string query = $"SELECT * FROM {m_Realm} WHERE \"{field}\" = :{field}";
+                string query = $"SELECT * FROM {m_Realm} WHERE {QuoteColumn(field)} = :{field}";
 
                 cmd.Connection = conn;
                 cmd.CommandText = query;
@@ -203,35 +206,31 @@ namespace OpenSim.Data.PGSQL
 
         public virtual T[] Get(string field, string[] keys)
         {
-
             int flen = keys.Length;
             if(flen == 0)
                 return new T[0];
 
-            int flast = flen - 1;
-            StringBuilder sb = new StringBuilder(1024);
-            sb.AppendFormat("select * from {0} where {1} IN ('", m_Realm, field);
+            m_FieldTypes.TryGetValue(field, out string ftype);
+            List<string> names = [];
 
-            using (NpgsqlConnection conn = new NpgsqlConnection(m_ConnectionString))
-            using (NpgsqlCommand cmd = new NpgsqlCommand())
+            using NpgsqlConnection conn = new(m_ConnectionString);
+            using NpgsqlCommand cmd = new();
+
+            for (int i = 0; i < flen; i++)
             {
-
-                for (int i = 0 ; i < flen ; i++)
-                {
-                    sb.Append(keys[i]);
-                    if(i < flast)
-                        sb.Append("','");
-                    else
-                        sb.Append("')");
-                }
-
-                string query = sb.ToString();
-
-                cmd.Connection = conn;
-                cmd.CommandText = query;
-                conn.Open();
-                return DoQuery(cmd);
+                string p = "k" + i;
+                names.Add(":" + p);
+                if (ftype != null)
+                    cmd.Parameters.Add(m_database.CreateParameter(p, keys[i], ftype));
+                else
+                    cmd.Parameters.Add(m_database.CreateParameter(p, keys[i]));
             }
+
+            cmd.Connection = conn;
+            cmd.CommandText = $"SELECT * FROM {m_Realm} WHERE {QuoteColumn(field)} IN ({string.Join(", ", names)})";
+            conn.Open();
+
+            return DoQuery(cmd);
         }
 
         public virtual T[] Get(string[] fields, string[] keys)
@@ -252,13 +251,12 @@ namespace OpenSim.Data.PGSQL
                     else
                         cmd.Parameters.Add(m_database.CreateParameter(fields[i], keys[i]));
 
-                    terms.Add(" \"" + fields[i] + "\" = :" + fields[i]);
+                    terms.Add(" " + QuoteColumn(fields[i]) + " = :" + fields[i]);
                 }
 
-                string where = String.Join(" AND ", terms.ToArray());
+                string where = string.Join(" AND ", terms.ToArray());
 
-                string query = String.Format("SELECT * FROM {0} WHERE {1}",
-                        m_Realm, where);
+                string query = $"SELECT * FROM {m_Realm} WHERE {where}";
 
                 cmd.Connection = conn;
                 cmd.CommandText = query;
@@ -269,11 +267,10 @@ namespace OpenSim.Data.PGSQL
 
         protected T[] DoQuery(NpgsqlCommand cmd)
         {
-            List<T> result = new List<T>();
-            if (cmd.Connection == null)
-            {
-                cmd.Connection = new NpgsqlConnection(m_ConnectionString);
-            }
+            List<T> result = [];
+
+            cmd.Connection ??= new NpgsqlConnection(m_ConnectionString);
+
             if (cmd.Connection.State == ConnectionState.Closed)
                 cmd.Connection.Open();
             
@@ -332,36 +329,23 @@ namespace OpenSim.Data.PGSQL
             }
         }
 
-        public virtual T[] Get(string where)
+        public virtual T[] Get(string search)
         {
-            using (NpgsqlConnection conn = new NpgsqlConnection(m_ConnectionString))
-            using (NpgsqlCommand cmd = new NpgsqlCommand())
+            using (NpgsqlConnection conn = new(m_ConnectionString))
+            using (NpgsqlCommand cmd = new())
             {
+                string whereClause = string.IsNullOrEmpty(search) ? "1=1" : "\"ShowInList\" = 1 AND lower(\"Name\") LIKE @pattern";
 
-                string query = String.Format("SELECT * FROM {0} WHERE {1}",
-                        m_Realm, where);
                 cmd.Connection = conn;
-                cmd.CommandText = query;
+                cmd.CommandText = $"SELECT * FROM {m_Realm} WHERE {whereClause}";
+
+                if (!string.IsNullOrEmpty(search))
+                {
+                    NpgsqlParameter pattern = cmd.Parameters.Add("@pattern", NpgsqlDbType.Varchar);
+                    pattern.Value = "%" + search.ToLower().Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_") + "%";
+                }
+
                 //m_log.WarnFormat("[PGSQLGenericTable]: SELECT {0} WHERE {1}", m_Realm, where);
-
-                conn.Open();
-                return DoQuery(cmd);
-            }
-        }
-
-        public virtual T[] Get(string where, NpgsqlParameter parameter)
-        {
-            using (NpgsqlConnection conn = new NpgsqlConnection(m_ConnectionString))
-                using (NpgsqlCommand cmd = new NpgsqlCommand())
-            {
-
-                string query = String.Format("SELECT * FROM {0} WHERE {1}",
-                                             m_Realm, where);
-                cmd.Connection = conn;
-                cmd.CommandText = query;
-                //m_log.WarnFormat("[PGSQLGenericTable]: SELECT {0} WHERE {1}", m_Realm, where);
-
-                cmd.Parameters.Add(parameter);
 
                 conn.Open();
                 return DoQuery(cmd);
@@ -389,10 +373,7 @@ namespace OpenSim.Data.PGSQL
                     // http://opensimulator.org/mantis/view.php?id=5403.  This might be due to a bug in the
                     // InventoryTransferModule or we may be required to substitute a DBNull here.
                     if (fi.GetValue(row) == null)
-                        throw new NullReferenceException(
-                            string.Format(
-                                "[PGSQL GENERIC TABLE HANDLER]: Trying to store field {0} for {1} which is unexpectedly null",
-                                fi.Name, row));
+                        throw new NullReferenceException($"[PGSQL GENERIC TABLE HANDLER]: Trying to store field {fi.Name} for {row} which is unexpectedly null");
 
                     if (constraintFields.Count > 0 && constraintFields.Contains(fi.Name))
                     {
@@ -447,7 +428,7 @@ namespace OpenSim.Data.PGSQL
                 cmd.CommandText = query.ToString();
 
                 conn.Open();
-                if (cmd.ExecuteNonQuery() > 0)
+                if (constraints.Count > 0 && cmd.ExecuteNonQuery() > 0)
                 {
                     //m_log.WarnFormat("[PGSQLGenericTable]: Updating {0}", m_Realm);
                     return true;
@@ -497,7 +478,7 @@ namespace OpenSim.Data.PGSQL
                     else
                         cmd.Parameters.Add(m_database.CreateParameter(fields[i], keys[i]));
 
-                    terms.Add(" \"" + fields[i] + "\" = :" + fields[i]);
+                    terms.Add(" " + QuoteColumn(fields[i]) + " = :" + fields[i]);
                 }
 
                 string where = string.Join(" AND ", terms.ToArray());
@@ -532,14 +513,16 @@ namespace OpenSim.Data.PGSQL
             {
                 for (int i = 0; i < fields.Length; i++)
                 {
-                    cmd.Parameters.AddWithValue(fields[i], new Guid(keys[i]));
-                    terms.Add("\"" + fields[i] + "\" = :" + fields[i]);
+                    if (m_FieldTypes.TryGetValue(fields[i], out string ftype))
+                        cmd.Parameters.Add(m_database.CreateParameter(fields[i], keys[i], ftype));
+                    else
+                        cmd.Parameters.Add(m_database.CreateParameter(fields[i], keys[i]));
+                    terms.Add(QuoteColumn(fields[i]) + " = :" + fields[i]);
                 }
 
                 string where = string.Join(" and ", terms.ToArray());
 
-                string query = String.Format("select count(*) from {0} where {1}",
-                                             m_Realm, where);
+                string query = $"SELECT COUNT(*) FROM {m_Realm} WHERE {where}";
 
                 cmd.CommandText = query;
 
@@ -553,8 +536,7 @@ namespace OpenSim.Data.PGSQL
         {
             using (NpgsqlCommand cmd = new())
             {
-                string query = String.Format("select count(*) from {0} where {1}",
-                                             m_Realm, where);
+                string query = $"SELECT COUNT(*) FROM {m_Realm} WHERE {where}";
 
                 cmd.CommandText = query;
 
@@ -573,6 +555,13 @@ namespace OpenSim.Data.PGSQL
 
                 return cmd.ExecuteScalar();
             }
+        }
+
+        private string QuoteColumn(string field)
+        {
+            if (!m_FieldTypes.ContainsKey(field))
+                throw new ArgumentException($"Unknown column: {field}");
+            return "\"" + field.Replace("\"", "\"\"") + "\"";
         }
     }
 }

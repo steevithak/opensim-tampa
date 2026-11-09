@@ -49,23 +49,18 @@ namespace OpenSim.Data.PGSQL
 
         public bool Delete(UUID agentID, UUID muteID, string muteName)
         {
-            string query = $"DELETE FROM MuteList WHERE \"AgentID\" = :AgentID and " +
-                        $"\"MuteID\" = :MuteID and " +
-                        $"\"MuteName\" = :MuteName";
+            string query = "DELETE FROM \"mutelist\" WHERE \"AgentID\" = :AgentID AND \"MuteID\" = :MuteID AND \"MuteName\" = :MuteName";
 
-            using (NpgsqlConnection conn = new NpgsqlConnection(m_ConnectionString))
-            using (NpgsqlCommand cmd = new NpgsqlCommand())
-            {
-                cmd.CommandText = query;
-                cmd.Parameters.AddWithValue(":AgentID", agentID.ToString());
-                cmd.Parameters.AddWithValue(":MuteID", muteID.ToString());
-                cmd.Parameters.AddWithValue("MuteName", muteName);
-                cmd.Connection = conn;
-                conn.Open();
-                cmd.ExecuteNonQuery();
+            using NpgsqlConnection conn = new(m_ConnectionString);
+            using NpgsqlCommand cmd = new(query, conn);
 
-                return true;
-            }
+            cmd.Parameters.AddWithValue("AgentID", agentID.ToString());
+            cmd.Parameters.AddWithValue("MuteID", muteID.ToString());
+            cmd.Parameters.AddWithValue("MuteName", muteName);
+            conn.Open();
+            cmd.ExecuteNonQuery();
+
+            return true;
         }
     }
 }

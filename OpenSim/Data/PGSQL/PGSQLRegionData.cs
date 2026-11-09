@@ -77,11 +77,10 @@ namespace OpenSim.Data.PGSQL
         {
             m_FieldTypes = [];
 
-            string query = string.Format(@"select column_name,data_type
-                        from INFORMATION_SCHEMA.COLUMNS
-                       where table_name = lower('{0}');
+            string query = "SELECT \"column_name\", \"data_type\" " +
+                           "FROM INFORMATION_SCHEMA.COLUMNS " +
+                           $"WHERE \"table_name\" = LOWER('{m_Realm}');";
 
-                ", m_Realm);
             using (NpgsqlConnection conn = new(m_ConnectionString))
             using (NpgsqlCommand cmd = new(query, conn))
             {
@@ -91,7 +90,7 @@ namespace OpenSim.Data.PGSQL
                     while (rdr.Read())
                     {
                         // query produces 0 to many rows of single column, so always add the first item in each row
-                        m_FieldTypes.Add((string)rdr[0], (string)rdr[1]);
+                        m_FieldTypes[(string)rdr[0]] = (string)rdr[1];
                     }
                 }
             }
@@ -99,13 +98,14 @@ namespace OpenSim.Data.PGSQL
 
         public List<RegionData> Get(string regionName, UUID scopeID)
         {
-            string sql = "select * from "+m_Realm+" where lower(\"regionName\") like lower(:regionName) ";
-            if (!scopeID.IsZero())
-                sql += " and \"ScopeID\" = :scopeID";
-            sql += " order by lower(\"regionName\")";
+            string query = "SELECT * FROM \"regions\" WHERE lower(\"regionName\") LIKE lower(:regionName) ";
 
-            using (NpgsqlConnection conn = new NpgsqlConnection(m_ConnectionString))
-            using (NpgsqlCommand cmd = new NpgsqlCommand(sql, conn))
+            if (!scopeID.IsZero())
+                query += " AND \"ScopeID\" = :scopeID";
+            query += " ORDER BY lower(\"regionName\")";
+
+            using (NpgsqlConnection conn = new(m_ConnectionString))
+            using (NpgsqlCommand cmd = new(query, conn))
             {
                 cmd.Parameters.Add(m_database.CreateParameter("regionName", regionName));
                 if (!scopeID.IsZero())
@@ -117,12 +117,13 @@ namespace OpenSim.Data.PGSQL
 
         public RegionData GetSpecific(string regionName, UUID scopeID)
         {
-            string sql = "select * from " + m_Realm + " where lower(\"regionName\") = lower(:regionName) ";
-            if (!scopeID.IsZero())
-                sql += " and \"ScopeID\" = :scopeID";
+            string query = "SELECT * FROM \"regions\" WHERE lower(\"regionName\") = lower(:regionName) ";
 
-            using (NpgsqlConnection conn = new NpgsqlConnection(m_ConnectionString))
-            using (NpgsqlCommand cmd = new NpgsqlCommand(sql, conn))
+            if (!scopeID.IsZero())
+                query += " AND \"ScopeID\" = :scopeID";
+
+            using (NpgsqlConnection conn = new(m_ConnectionString))
+            using (NpgsqlCommand cmd = new(query, conn))
             {
                 cmd.Parameters.Add(m_database.CreateParameter("regionName", regionName));
                 if (!scopeID.IsZero())
@@ -139,9 +140,10 @@ namespace OpenSim.Data.PGSQL
         public RegionData Get(int posX, int posY, UUID scopeID)
         {
             // extend database search for maximum region size area
-            string sql = "select * from "+m_Realm+" where \"locX\" between :startX and :endX and \"locY\" between :startY and :endY";
+            string query = "SELECT * FROM \"regions\" WHERE \"locX\" BETWEEN :startX AND :endX AND \"locY\" BETWEEN :startY AND :endY";
+
             if (!scopeID.IsZero())
-                sql += " and \"ScopeID\" = :scopeID";
+                query += " AND \"ScopeID\" = :scopeID";
 
             int startX = posX - (int)Constants.MaximumRegionSize;
             int startY = posY - (int)Constants.MaximumRegionSize;
@@ -149,8 +151,8 @@ namespace OpenSim.Data.PGSQL
             int endY = posY;
 
             List<RegionData> ret;
-            using (NpgsqlConnection conn = new NpgsqlConnection(m_ConnectionString))
-            using (NpgsqlCommand cmd = new NpgsqlCommand(sql, conn))
+            using (NpgsqlConnection conn = new(m_ConnectionString))
+            using (NpgsqlCommand cmd = new(query, conn))
             {
                 cmd.Parameters.Add(m_database.CreateParameter("startX", startX));
                 cmd.Parameters.Add(m_database.CreateParameter("startY", startY));
@@ -182,11 +184,13 @@ namespace OpenSim.Data.PGSQL
 
         public RegionData Get(UUID regionID, UUID scopeID)
         {
-            string sql = "select * from "+m_Realm+" where uuid = :regionID";
+            string query = "SELECT * FROM \"regions\" WHERE \"uuid\" = :regionID";
+
             if (!scopeID.IsZero())
-                sql += " and \"ScopeID\" = :scopeID";
-            using (NpgsqlConnection conn = new NpgsqlConnection(m_ConnectionString))
-            using (NpgsqlCommand cmd = new NpgsqlCommand(sql, conn))
+                query += " AND \"ScopeID\" = :scopeID";
+
+            using (NpgsqlConnection conn = new(m_ConnectionString))
+            using (NpgsqlCommand cmd = new(query, conn))
             {
                 cmd.Parameters.Add(m_database.CreateParameter("regionID", regionID));
                 if (!scopeID.IsZero())
@@ -203,16 +207,18 @@ namespace OpenSim.Data.PGSQL
         public List<RegionData> Get(int startX, int startY, int endX, int endY, UUID scopeID)
         {
             // extend database search for maximum region size area
-            string sql = "select * from "+m_Realm+" where \"locX\" between :startX and :endX and \"locY\" between :startY and :endY";
+            string query = "SELECT * FROM \"regions\" WHERE \"locX\" BETWEEN :startX AND :endX AND \"locY\" BETWEEN :startY AND :endY";
+
             if (!scopeID.IsZero())
-                sql += " and \"ScopeID\" = :scopeID";
+                query += " AND \"ScopeID\" = :scopeID";
 
             int qstartX = startX - (int)Constants.MaximumRegionSize;
             int qstartY = startY - (int)Constants.MaximumRegionSize;
 
             List<RegionData> dbret;
-            using (NpgsqlConnection conn = new NpgsqlConnection(m_ConnectionString))
-            using (NpgsqlCommand cmd = new NpgsqlCommand(sql, conn))
+
+            using (NpgsqlConnection conn = new(m_ConnectionString))
+            using (NpgsqlCommand cmd = new(query, conn))
             {
                 cmd.Parameters.Add(m_database.CreateParameter("startX", qstartX));
                 cmd.Parameters.Add(m_database.CreateParameter("startY", qstartY));
@@ -243,12 +249,14 @@ namespace OpenSim.Data.PGSQL
         {
             List<RegionData> retList = [];
 
-            NpgsqlDataReader result = cmd.ExecuteReader();
+            using NpgsqlDataReader result = cmd.ExecuteReader();
 
             while (result.Read())
             {
-                RegionData ret = new RegionData();
-                ret.Data = new Dictionary<string, object>();
+                RegionData ret = new()
+                {
+                    Data = []
+                };
 
                 UUID.TryParse(result["uuid"].ToString(), out UUID regionID);
                 ret.RegionID = regionID;
@@ -292,112 +300,73 @@ namespace OpenSim.Data.PGSQL
 
         public bool Store(RegionData data)
         {
-            data.Data.Remove("uuid");
-            data.Data.Remove("ScopeID");
-            data.Data.Remove("regionName");
-            data.Data.Remove("posX");
-            data.Data.Remove("posY");
-            data.Data.Remove("sizeX");
-            data.Data.Remove("sizeY");
-            data.Data.Remove("locX");
-            data.Data.Remove("locY");
-
-            string[] fields = new List<string>(data.Data.Keys).ToArray();
-
-            using (NpgsqlConnection conn = new NpgsqlConnection(m_ConnectionString))
-            using (NpgsqlCommand cmd = new NpgsqlCommand())
+            string[] baseFields = ["uuid", "ScopeID", "regionName", "posX", "posY", "sizeX", "sizeY", "locX", "locY"];
+        
+            List<string> fields = data.Data.Keys.Where(k => !baseFields.Contains(k) && m_FieldTypes.ContainsKey(k)).ToList();
+        
+            List<string> columns = ["uuid", "ScopeID", "locX", "locY", "sizeX", "sizeY", "regionName", .. fields];
+            List<string> values = ["regionID", "scopeID", "posX", "posY", "sizeX", "sizeY", "regionName", .. fields];
+        
+            string query = $"INSERT INTO \"regions\" ({string.Join(", ", columns.Select(c => $"\"{c}\""))}) " +
+                           $"VALUES ({string.Join(", ", values.Select(p => ":" + p))}) " +
+                           $"ON CONFLICT (\"uuid\") DO UPDATE SET " +
+                           string.Join(", ", Enumerable.Range(2, columns.Count - 2).Select(i => $"\"{columns[i]}\" = :{values[i]}"));
+        
+            using NpgsqlConnection conn = new(m_ConnectionString);
+            using NpgsqlCommand cmd = new(query, conn);
+        
+            cmd.Parameters.Add(m_database.CreateParameter("regionID", data.RegionID));
+            cmd.Parameters.Add(m_database.CreateParameter("scopeID", data.ScopeID));
+            cmd.Parameters.Add(m_database.CreateParameter("posX", data.posX));
+            cmd.Parameters.Add(m_database.CreateParameter("posY", data.posY));
+            cmd.Parameters.Add(m_database.CreateParameter("sizeX", data.sizeX));
+            cmd.Parameters.Add(m_database.CreateParameter("sizeY", data.sizeY));
+            cmd.Parameters.Add(m_database.CreateParameter("regionName", data.RegionName));
+        
+            foreach (string f in fields)
+                cmd.Parameters.Add(m_database.CreateParameter(f, data.Data[f], m_FieldTypes[f]));
+        
+            try
             {
-
-                string update = "update " + m_Realm + " set \"locX\"=:posX, \"locY\"=:posY, \"sizeX\"=:sizeX, \"sizeY\"=:sizeY ";
-
-                foreach (string field in fields)
-                {
-
-                    update += ", ";
-                    update += " \"" + field + "\" = :" + field;
-
-                    if (m_FieldTypes.ContainsKey(field))
-                        cmd.Parameters.Add(m_database.CreateParameter(field, data.Data[field], m_FieldTypes[field]));
-                    else
-                        cmd.Parameters.Add(m_database.CreateParameter(field, data.Data[field]));
-                }
-
-                update += " where uuid = :regionID";
-
-                if (!data.ScopeID.IsZero())
-                    update += " and \"ScopeID\" = :scopeID";
-
-                cmd.CommandText = update;
-                cmd.Connection = conn;
-                cmd.Parameters.Add(m_database.CreateParameter("regionID", data.RegionID));
-                cmd.Parameters.Add(m_database.CreateParameter("regionName", data.RegionName));
-                cmd.Parameters.Add(m_database.CreateParameter("scopeID", data.ScopeID));
-                cmd.Parameters.Add(m_database.CreateParameter("posX", data.posX));
-                cmd.Parameters.Add(m_database.CreateParameter("posY", data.posY));
-                cmd.Parameters.Add(m_database.CreateParameter("sizeX", data.sizeX));
-                cmd.Parameters.Add(m_database.CreateParameter("sizeY", data.sizeY));
                 conn.Open();
-                try
-                {
-                    if (cmd.ExecuteNonQuery() < 1)
-                    {
-                        string insert = "insert into " + m_Realm + " (uuid, \"ScopeID\", \"locX\", \"locY\", \"sizeX\", \"sizeY\", \"regionName\", \"" +
-                                String.Join("\", \"", fields) +
-                                "\") values (:regionID, :scopeID, :posX, :posY, :sizeX, :sizeY, :regionName, :" + String.Join(", :", fields) + ")";
-
-                        cmd.CommandText = insert;
-
-                        try
-                        {
-                            if (cmd.ExecuteNonQuery() < 1)
-                            {
-                                return false;
-                            }
-                        }
-                        catch (Exception ex)
-                        {
-                            m_log.Warn("[PGSQL Grid]: Error inserting into Regions table: " + ex.Message + ", INSERT sql: " + insert);
-                        }
-                    }
-                }
-                catch (Exception ex)
-                {
-                    m_log.Warn("[PGSQL Grid]: Error updating Regions table: " + ex.Message + ", UPDATE sql: " + update);
-                }
+                return cmd.ExecuteNonQuery() > 0;
             }
-
-            return true;
+            catch (Exception ex)
+            {
+                m_log.WarnFormat("[PGSQL Grid]: Error storing region {0}: {1} SQL: {2}", data.RegionID, ex.Message, query);
+                return false;
+            }
         }
 
         public bool SetDataItem(UUID regionID, string item, string value)
         {
-            string sql = "update " + m_Realm +
-                    " set \"" + item + "\" = :" + item + " where uuid = :UUID";
+            if (!m_FieldTypes.TryGetValue(item, out string type))
+                return false;
 
-            using (NpgsqlConnection conn = new NpgsqlConnection(m_ConnectionString))
-            using (NpgsqlCommand cmd = new NpgsqlCommand(sql, conn))
-            {
-                cmd.Parameters.Add(m_database.CreateParameter("\"" + item + "\"", value));
-                cmd.Parameters.Add(m_database.CreateParameter("UUID", regionID));
-                conn.Open();
-                if (cmd.ExecuteNonQuery() > 0)
-                    return true;
-            }
+            string query = $"UPDATE \"regions\" SET \"{item}\" = :itemvalue WHERE \"uuid\" = :UUID";
+
+            using NpgsqlConnection conn = new(m_ConnectionString);
+            using NpgsqlCommand cmd = new(query, conn);
+
+            cmd.Parameters.Add(m_database.CreateParameter("itemvalue", value, type));
+            cmd.Parameters.Add(m_database.CreateParameter("UUID", regionID));
+            conn.Open();
+            if (cmd.ExecuteNonQuery() > 0)
+                return true;
             return false;
         }
 
         public bool Delete(UUID regionID)
         {
-            string sql = "delete from " + m_Realm +
-                    " where uuid = :UUID";
-            using (NpgsqlConnection conn = new NpgsqlConnection(m_ConnectionString))
-            using (NpgsqlCommand cmd = new NpgsqlCommand(sql, conn))
-            {
-                cmd.Parameters.Add(m_database.CreateParameter("UUID", regionID));
-                conn.Open();
-                if (cmd.ExecuteNonQuery() > 0)
-                    return true;
-            }
+            string query = "DELETE FROM \"regions\" WHERE \"uuid\" = :UUID";
+
+            using NpgsqlConnection conn = new(m_ConnectionString);
+            using NpgsqlCommand cmd = new(query, conn);
+
+            cmd.Parameters.Add(m_database.CreateParameter("UUID", regionID));
+            conn.Open();
+            if (cmd.ExecuteNonQuery() > 0)
+                return true;
             return false;
         }
 
@@ -428,17 +397,17 @@ namespace OpenSim.Data.PGSQL
 
         private List<RegionData> Get(int regionFlags, UUID scopeID)
         {
-            string sql = "SELECT * FROM " + m_Realm + " WHERE (\"flags\" & " + regionFlags.ToString() + ") <> 0";
+            string query = "SELECT * FROM \"regions\" WHERE (\"flags\" & :regionflags) <> 0";
             if (!scopeID.IsZero())
-                sql += " AND \"ScopeID\" = :scopeID";
+                query += " AND \"ScopeID\" = :scopeID";
 
-            using (NpgsqlConnection conn = new NpgsqlConnection(m_ConnectionString))
-            using (NpgsqlCommand cmd = new NpgsqlCommand(sql, conn))
-            {
-                cmd.Parameters.Add(m_database.CreateParameter("scopeID", scopeID));
-                conn.Open();
-                return RunCommand(cmd);
-            }
+            using NpgsqlConnection conn = new(m_ConnectionString);
+            using NpgsqlCommand cmd = new(query, conn);
+
+            cmd.Parameters.Add(m_database.CreateParameter("regionflags", regionFlags));
+            cmd.Parameters.Add(m_database.CreateParameter("scopeID", scopeID));
+            conn.Open();
+            return RunCommand(cmd);
         }
     }
 }

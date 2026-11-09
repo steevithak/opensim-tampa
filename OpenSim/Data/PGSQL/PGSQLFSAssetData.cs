@@ -42,7 +42,6 @@ namespace OpenSim.Data.PGSQL
     public class PGSQLFSAssetData : IFSAssetDataPlugin
     {
         private const string _migrationStore = "FSAssetStore";
-        private static string m_Table = "fsassets";
         private static readonly ILog m_log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
         private long m_ticksToEpoch;
 
@@ -103,30 +102,32 @@ namespace OpenSim.Data.PGSQL
             AssetMetadata meta = null;
             UUID uuid = new(id);
 
-            string query = String.Format("select \"id\", \"type\", \"hash\", \"create_time\", \"access_time\", \"asset_flags\" from {0} where \"id\" = :id", m_Table);
-            using (NpgsqlConnection dbcon = new NpgsqlConnection(m_connectionString))
-            using (NpgsqlCommand cmd = new NpgsqlCommand(query, dbcon))
+            string query = "SELECT \"id\", \"type\", \"hash\", \"create_time\", \"access_time\", \"asset_flags\" FROM \"fsassets\" WHERE \"id\" = :id";
+
+            using NpgsqlConnection dbcon = new(m_connectionString);
+            using NpgsqlCommand cmd = new(query, dbcon);
+            
+            dbcon.Open();
+            cmd.Parameters.Add(m_database.CreateParameter("id", uuid));
+
+            using NpgsqlDataReader reader = cmd.ExecuteReader(CommandBehavior.Default);
+
+            if (reader.Read())
             {
-                dbcon.Open();
-                cmd.Parameters.Add(m_database.CreateParameter("id", uuid));
-                using (NpgsqlDataReader reader = cmd.ExecuteReader(CommandBehavior.Default))
+                hash = reader["hash"].ToString();
+                meta = new()
                 {
-                    if (reader.Read())
-                    {
-                        meta = new AssetMetadata();
-                        hash = reader["hash"].ToString();
-                        meta.ID = id;
-                        meta.FullID = uuid;
-                        meta.Name = String.Empty;
-                        meta.Description = String.Empty;
-                        meta.Type = (sbyte)Convert.ToInt32(reader["type"]);
-                        meta.ContentType = SLUtil.SLAssetTypeToContentType(meta.Type);
-                        meta.CreationDate = Util.ToDateTime(Convert.ToInt32(reader["create_time"]));
-                        meta.Flags = (AssetFlags)Convert.ToInt32(reader["asset_flags"]);
-                        int atime = Convert.ToInt32(reader["access_time"]);
-                        UpdateAccessTime(atime, uuid);
-                    }
-                }
+                    ID = id,
+                    FullID = uuid,
+                    Name = string.Empty,
+                    Description = string.Empty,
+                    Type = (sbyte)Convert.ToInt32(reader["type"]),
+                    ContentType = SLUtil.SLAssetTypeToContentType((sbyte)Convert.ToInt32(reader["type"])),
+                    CreationDate = Util.ToDateTime(Convert.ToInt32(reader["create_time"])),
+                    Flags = (AssetFlags)Convert.ToInt32(reader["asset_flags"])
+                };
+
+                UpdateAccessTime(Convert.ToInt32(reader["access_time"]), uuid);
             }
 
             return meta;
@@ -139,47 +140,46 @@ namespace OpenSim.Data.PGSQL
             if (DaysBetweenAccessTimeUpdates > 0 && (DateTime.UtcNow - Utils.UnixTimeToDateTime(AccessTime)).TotalDays < DaysBetweenAccessTimeUpdates)
                 return;
 
-            string query = String.Format("UPDATE {0} SET \"access_time\" = :access_time WHERE \"id\" = :id", m_Table);
-            using (NpgsqlConnection dbcon = new NpgsqlConnection(m_connectionString))
-            using (NpgsqlCommand cmd = new NpgsqlCommand(query, dbcon))
-            {
-                dbcon.Open();
-                int now = (int)((System.DateTime.Now.Ticks - m_ticksToEpoch) / 10000000);
-                cmd.Parameters.Add(m_database.CreateParameter("id", id));
-                cmd.Parameters.Add(m_database.CreateParameter("access_time", now));
-                cmd.ExecuteNonQuery();
-            }
+            string query = "UPDATE \"fsassets\" SET \"access_time\" = :access_time WHERE \"id\" = :id";
+
+            using NpgsqlConnection dbcon = new(m_connectionString);
+            using NpgsqlCommand cmd = new(query, dbcon);
+
+            dbcon.Open();
+            int now = (int)((System.DateTime.UtcNow.Ticks - m_ticksToEpoch) / 10000000);
+            cmd.Parameters.Add(m_database.CreateParameter("id", id));
+            cmd.Parameters.Add(m_database.CreateParameter("access_time", now));
+            cmd.ExecuteNonQuery();
         }
 
         public bool Store(AssetMetadata meta, string hash)
         {
+            bool found = false;
             try
             {
-                bool found = false;
-                string oldhash;
-                AssetMetadata existingAsset = Get(meta.ID, out oldhash);
+                AssetMetadata existingAsset = Get(meta.ID, out string oldhash);
 
-                string query = String.Format("UPDATE {0} SET \"access_time\" = :access_time WHERE \"id\" = :id", m_Table);
+                string query = "UPDATE \"fsassets\" SET \"access_time\" = :access_time WHERE \"id\" = :id";
                 if (existingAsset == null)
                 {
-                   query = String.Format("insert into {0} (\"id\", \"type\", \"hash\", \"asset_flags\", \"create_time\", \"access_time\") values ( :id, :type, :hash, :asset_flags, :create_time, :access_time)", m_Table);
+                   query = "INSERT INTO \"fsassets\" (\"id\", \"type\", \"hash\", \"asset_flags\", \"create_time\", \"access_time\") " +
+                           "VALUES ( :id, :type, :hash, :asset_flags, :create_time, :access_time)";
+
                    found = true;
                 }
 
-                using (NpgsqlConnection dbcon = new NpgsqlConnection(m_connectionString))
-                using (NpgsqlCommand cmd = new NpgsqlCommand(query, dbcon))
-                {
-                    dbcon.Open();
-                    int now = (int)((System.DateTime.Now.Ticks - m_ticksToEpoch) / 10000000);
-                    cmd.Parameters.Add(m_database.CreateParameter("id", meta.FullID));
-                    cmd.Parameters.Add(m_database.CreateParameter("type", meta.Type));
-                    cmd.Parameters.Add(m_database.CreateParameter("hash", hash));
-                    cmd.Parameters.Add(m_database.CreateParameter("asset_flags", Convert.ToInt32(meta.Flags)));
-                    cmd.Parameters.Add(m_database.CreateParameter("create_time", now));
-                    cmd.Parameters.Add(m_database.CreateParameter("access_time", now));
-                    cmd.ExecuteNonQuery();
-                }
-                return found;
+                using NpgsqlConnection dbcon = new(m_connectionString);
+                using NpgsqlCommand cmd = new(query, dbcon);
+                
+                dbcon.Open();
+                int now = (int)((System.DateTime.UtcNow.Ticks - m_ticksToEpoch) / 10000000);
+                cmd.Parameters.Add(m_database.CreateParameter("id", meta.FullID));
+                cmd.Parameters.Add(m_database.CreateParameter("type", meta.Type));
+                cmd.Parameters.Add(m_database.CreateParameter("hash", hash));
+                cmd.Parameters.Add(m_database.CreateParameter("asset_flags", Convert.ToInt32(meta.Flags)));
+                cmd.Parameters.Add(m_database.CreateParameter("create_time", now));
+                cmd.Parameters.Add(m_database.CreateParameter("access_time", now));
+                found = cmd.ExecuteNonQuery() > 0;
             }
             catch(Exception e)
             {
@@ -187,6 +187,7 @@ namespace OpenSim.Data.PGSQL
                 m_log.Error(e.ToString());
                 return false;
             }
+            return found;
         }
 
         /// <summary>
@@ -201,20 +202,23 @@ namespace OpenSim.Data.PGSQL
 
             HashSet<UUID> exists = [];
 
-            string ids = "'" + string.Join("','", uuids) + "'";
-            string query = string.Format("select \"id\" from {1} where id in ({0})", ids, m_Table);
-            using (NpgsqlConnection dbcon = new NpgsqlConnection(m_connectionString))
-            using (NpgsqlCommand cmd = new NpgsqlCommand(query, dbcon))
+            string query = "SELECT \"id\" from \"fsassets\" WHERE \"id\" = ANY( :ids )";
+
+            using NpgsqlConnection dbcon = new(m_connectionString);
+            using NpgsqlCommand cmd = new(query, dbcon);
+            
+            dbcon.Open();
+            cmd.Parameters.Add(new NpgsqlParameter("ids", NpgsqlDbType.Array | NpgsqlDbType.Uuid)
             {
-                dbcon.Open();
-                using (NpgsqlDataReader reader = cmd.ExecuteReader(CommandBehavior.Default))
-                {
-                    while (reader.Read())
-                    {
-                        UUID id = DBGuid.FromDB(reader["id"]);
-                        exists.Add(id);
-                    }
-                }
+                Value = Array.ConvertAll(uuids, u => u.Guid)
+            });
+
+            using NpgsqlDataReader reader = cmd.ExecuteReader(CommandBehavior.Default);
+
+            while (reader.Read())
+            {
+                UUID id = DBGuid.FromDB(reader["id"]);
+                exists.Add(id);
             }
 
             bool[] results = new bool[uuids.Length];
@@ -226,30 +230,32 @@ namespace OpenSim.Data.PGSQL
         public int Count()
         {
             int count = 0;
-            string query = String.Format("select count(*) as count from {0}", m_Table);
-            using (NpgsqlConnection dbcon = new NpgsqlConnection(m_connectionString))
-            using (NpgsqlCommand cmd = new NpgsqlCommand(query, dbcon))
-            {
-                dbcon.Open();
-                IDataReader reader = cmd.ExecuteReader();
-                reader.Read();
-                count = Convert.ToInt32(reader["count"]);
-                reader.Close();
-            }
+            string query = "SELECT COUNT(*) AS count FROM \"fsassets\"";
+
+            using NpgsqlConnection dbcon = new(m_connectionString);
+            using NpgsqlCommand cmd = new(query, dbcon);
+            
+            dbcon.Open();
+
+            using NpgsqlDataReader reader = cmd.ExecuteReader();
+
+            reader.Read();
+            count = Convert.ToInt32(reader["count"]);
+            reader.Close();
 
             return count;
         }
 
         public bool Delete(string id)
         {
-            string query = String.Format("delete from {0} where \"id\" = :id", m_Table);
-            using (NpgsqlConnection dbcon = new NpgsqlConnection(m_connectionString))
-            using (NpgsqlCommand cmd = new NpgsqlCommand(query, dbcon))
-            {
-                dbcon.Open();
-                cmd.Parameters.Add(m_database.CreateParameter("id", new UUID(id)));
-                cmd.ExecuteNonQuery();
-            }
+            string query = "DELETE FROM \"fsassets\" WHERE \"id\" = :id";
+
+            using NpgsqlConnection dbcon = new(m_connectionString);
+            using NpgsqlCommand cmd = new(query, dbcon);
+
+            dbcon.Open();
+            cmd.Parameters.Add(m_database.CreateParameter("id", new UUID(id)));
+            cmd.ExecuteNonQuery();
 
             return true;
         }
@@ -257,49 +263,55 @@ namespace OpenSim.Data.PGSQL
         public void Import(string conn, string table, int start, int count, bool force, FSStoreDelegate store)
         {
             int imported = 0;
-            string limit = String.Empty;
-            if(count != -1)
-            {
-                limit = String.Format(" limit {0} offset {1}", start, count);
-            }
-            string query = String.Format("select * from {0}{1}", table, limit);
+            
+            if (!Regex.IsMatch(table, @"^\w+$"))
+                throw new ArgumentException($"Invalid table name: {table}");
+            
+            string query = $"SELECT * FROM {table} ORDER BY \"id\"";
+            if (count != -1)
+                query += " LIMIT :count OFFSET :start";
+
             try
             {
                 using NpgsqlConnection remote = new(conn);
                 using NpgsqlCommand cmd = new(query, remote);
+
+                remote.Open();
+
+                if (count != -1)
                 {
-                    remote.Open();
-                    MainConsole.Instance.Output("Querying database");
-                    MainConsole.Instance.Output("Reading data");
-                    using (NpgsqlDataReader reader = cmd.ExecuteReader(CommandBehavior.Default))
+                    cmd.Parameters.Add(m_database.CreateParameter("start", start));
+                    cmd.Parameters.Add(m_database.CreateParameter("count", count));
+                }
+
+                MainConsole.Instance.Output("Querying database");
+                MainConsole.Instance.Output("Reading data");
+
+                using NpgsqlDataReader reader = cmd.ExecuteReader(CommandBehavior.Default);
+
+                while (reader.Read())
+                {
+                    if ((imported % 100) == 0)
+                        MainConsole.Instance.Output($"{imported} assets imported so far");
+
+                    AssetBase asset = new();
+                    AssetMetadata meta = new()
                     {
-                        while (reader.Read())
-                        {
-                            if ((imported % 100) == 0)
-                            {
-                                MainConsole.Instance.Output(String.Format("{0} assets imported so far", imported));
-                            }
-    
-                            AssetBase asset = new AssetBase();
-                            AssetMetadata meta = new AssetMetadata();
+                        ID = reader["id"].ToString(),
+                        FullID = new UUID(reader["id"].ToString()),
+                        Name = string.Empty,
+                        Description = string.Empty,
+                        Type = (sbyte)Convert.ToInt32(reader["assetType"]),
+                        ContentType = SLUtil.SLAssetTypeToContentType((sbyte)Convert.ToInt32(reader["assetType"])),
+                        CreationDate = Util.ToDateTime(Convert.ToInt32(reader["create_time"]))
+                    };
 
-                            meta.ID = reader["id"].ToString();
-                            meta.FullID = new UUID(meta.ID);
+                    asset.Metadata = meta;
+                    asset.Data = (byte[])reader["data"];
 
-                            meta.Name = String.Empty;
-                            meta.Description = String.Empty;
-                            meta.Type = (sbyte)Convert.ToInt32(reader["assetType"]);
-                            meta.ContentType = SLUtil.SLAssetTypeToContentType(meta.Type);
-                            meta.CreationDate = Util.ToDateTime(Convert.ToInt32(reader["create_time"]));
+                    store(asset, force);
 
-                            asset.Metadata = meta;
-                            asset.Data = (byte[])reader["data"];
-
-                            store(asset, force);
-
-                            imported++;
-                        }
-                    }
+                    imported++;
                 }
             }
             catch (Exception e)

@@ -50,10 +50,9 @@ namespace OpenSim.Data.PGSQL
     public class PGSQLSimulationData : ISimulationDataStore
     {
         private const string _migrationStore = "RegionStore";
-        private const string LogHeader = "[REGION DB PGSQL]";
 
         // private static FileSystemDataStore Instance = new FileSystemDataStore();
-        private static readonly ILog _Log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
+        private static readonly ILog m_Log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
 
         /// <summary>
         /// The database manager
@@ -112,76 +111,74 @@ namespace OpenSim.Data.PGSQL
             Dictionary<UUID, SceneObjectGroup> objects = [];
             SceneObjectGroup grp = null;
 
-            string sql = @"SELECT *,
-                           CASE WHEN prims.""UUID"" = prims.""SceneGroupID"" THEN 0 ELSE 1 END as sort
-                            FROM prims
-                            LEFT JOIN primshapes ON prims.""UUID"" = primshapes.""UUID""
-                            WHERE ""RegionUUID"" = :RegionUUID
-                            ORDER BY ""SceneGroupID"" asc, sort asc, ""LinkNumber"" asc";
+            string query = "SELECT *, " +
+                         "CASE WHEN \"prims\".\"UUID\" = \"prims\".\"SceneGroupID\" THEN 0 ELSE 1 END AS sort " +
+                         "FROM \"prims\" " +
+                         "LEFT JOIN \"primshapes\" ON \"prims\".\"UUID\" = \"primshapes\".\"UUID\" " +
+                         "WHERE \"RegionUUID\" = :RegionUUID " +
+                         "ORDER BY \"SceneGroupID\" ASC, sort ASC, \"LinkNumber\" ASC";
 
-            using (NpgsqlConnection conn = new NpgsqlConnection(m_connectionString))
-            using (NpgsqlCommand command = new NpgsqlCommand(sql, conn))
+            using NpgsqlConnection conn = new(m_connectionString);
+            using NpgsqlCommand command = new(query, conn);
+            
+            command.Parameters.Add(_Database.CreateParameter("regionUUID", regionUUID));
+            conn.Open();
+
+            using NpgsqlDataReader reader = command.ExecuteReader();
+
+            while (reader.Read())
             {
-                command.Parameters.Add(_Database.CreateParameter("regionUUID", regionUUID));
-                conn.Open();
-                using (NpgsqlDataReader reader = command.ExecuteReader())
+                SceneObjectPart sceneObjectPart = BuildPrim(reader);
+                if (reader["Shape"] is DBNull)
+                    sceneObjectPart.Shape = PrimitiveBaseShape.Default;
+                else
+                    sceneObjectPart.Shape = BuildShape(reader);
+
+                prims[sceneObjectPart.UUID] = sceneObjectPart;
+
+                UUID groupID = new UUID((Guid)reader["SceneGroupID"]);
+
+                if (groupID != lastGroupID) // New SOG
                 {
-                    while (reader.Read())
+                    if (grp != null)
+                        objects[grp.UUID] = grp;
+
+                    lastGroupID = groupID;
+
+                    // There sometimes exist OpenSim bugs that 'orphan groups' so that none of the prims are
+                    // recorded as the root prim (for which the UUID must equal the persisted group UUID).  In
+                    // this case, force the UUID to be the same as the group UUID so that at least these can be
+                    // deleted (we need to change the UUID so that any other prims in the linkset can also be
+                    // deleted).
+                    if (!groupID.IsZero() && sceneObjectPart.UUID.NotEqual(groupID))
                     {
-                        SceneObjectPart sceneObjectPart = BuildPrim(reader);
-                        if (reader["Shape"] is DBNull)
-                            sceneObjectPart.Shape = PrimitiveBaseShape.Default;
-                        else
-                            sceneObjectPart.Shape = BuildShape(reader);
+                        m_Log.WarnFormat("[REGION DB]: Found root prim {0} {1} at {2} where group was actually {3}.  Forcing UUID to group UUID",
+                            sceneObjectPart.Name, sceneObjectPart.UUID, sceneObjectPart.GroupPosition, groupID);
 
-                        prims[sceneObjectPart.UUID] = sceneObjectPart;
-
-                        UUID groupID = new UUID((Guid)reader["SceneGroupID"]);
-
-                        if (groupID != lastGroupID) // New SOG
-                        {
-                            if (grp != null)
-                                objects[grp.UUID] = grp;
-
-                            lastGroupID = groupID;
-
-                            // There sometimes exist OpenSim bugs that 'orphan groups' so that none of the prims are
-                            // recorded as the root prim (for which the UUID must equal the persisted group UUID).  In
-                            // this case, force the UUID to be the same as the group UUID so that at least these can be
-                            // deleted (we need to change the UUID so that any other prims in the linkset can also be
-                            // deleted).
-                            if (!groupID.IsZero() && sceneObjectPart.UUID.NotEqual(groupID))
-                            {
-                                _Log.WarnFormat(
-                                    "[REGION DB]: Found root prim {0} {1} at {2} where group was actually {3}.  Forcing UUID to group UUID",
-                                    sceneObjectPart.Name, sceneObjectPart.UUID, sceneObjectPart.GroupPosition, groupID);
-
-                                sceneObjectPart.UUID = groupID;
-                            }
-
-                            grp = new SceneObjectGroup(sceneObjectPart);
-                            if (reader["lnkstBinData"] is not DBNull)
-                            {
-                                byte[] data = (byte[])reader["lnkstBinData"];
-                                grp.LinksetData = LinksetData.FromBin(data);
-                            }
-                            if(reader["StartStr"] is not  DBNull)
-                            {
-                                grp.RezStringParameter = (string)reader["StartStr"];
-                            }
-                        }
-                        else
-                        {
-                            // Black magic to preserve link numbers
-                            // Why is this needed, fix this in AddPart method.
-                            int link = sceneObjectPart.LinkNum;
-
-                            grp.AddPart(sceneObjectPart);
-
-                            if (link != 0)
-                                sceneObjectPart.LinkNum = link;
-                        }
+                        sceneObjectPart.UUID = groupID;
                     }
+
+                    grp = new SceneObjectGroup(sceneObjectPart);
+                    if (reader["lnkstBinData"] is not DBNull)
+                    {
+                        byte[] data = (byte[])reader["lnkstBinData"];
+                        grp.LinksetData = LinksetData.FromBin(data);
+                    }
+                    if (reader["StartStr"] is not DBNull)
+                    {
+                        grp.RezStringParameter = (string)reader["StartStr"];
+                    }
+                }
+                else
+                {
+                    // Black magic to preserve link numbers
+                    // Why is this needed, fix this in AddPart method.
+                    int link = sceneObjectPart.LinkNum;
+
+                    grp.AddPart(sceneObjectPart);
+
+                    if (link != 0)
+                        sceneObjectPart.LinkNum = link;
                 }
             }
 
@@ -192,31 +189,29 @@ namespace OpenSim.Data.PGSQL
             // most of which probably have no items... get a
             // list from DB of all prims which have items and
             // LoadItems only on those
-            List<SceneObjectPart> primsWithInventory = new List<SceneObjectPart>();
-            string qry = "select distinct \"primID\" from primitems";
-            using (NpgsqlConnection conn = new NpgsqlConnection(m_connectionString))
-            using (NpgsqlCommand command = new NpgsqlCommand(qry, conn))
+            List<SceneObjectPart> primsWithInventory = [];
+            query = "SELECT DISTINCT \"primID\" FROM \"primitems\"";
+
+            using NpgsqlCommand cmd = new(query, conn);
+            
+            reader.Close();
+            using NpgsqlDataReader itemReader = cmd.ExecuteReader();
+
+            while (itemReader.Read())
             {
-                conn.Open();
-                using (NpgsqlDataReader itemReader = command.ExecuteReader())
+                if (itemReader["primID"] is not DBNull)
                 {
-                    while (itemReader.Read())
+                    if (UUID.TryParse(itemReader["primID"].ToString(), out UUID primID) &&
+                            prims.TryGetValue(primID, out SceneObjectPart sop))
                     {
-                        if (itemReader["primID"] is not DBNull)
-                        {
-                            if(UUID.TryParse(itemReader["primID"].ToString(), out UUID primID) &&
-                                    prims.TryGetValue(primID, out SceneObjectPart sop))
-                            {
-                                primsWithInventory.Add(sop);
-                            }
-                        }
+                        primsWithInventory.Add(sop);
                     }
                 }
             }
-
+            
             LoadItems(primsWithInventory);
 
-            _Log.DebugFormat("[REGION DB]: Loaded {0} objects using {1} prims", objects.Count, prims.Count);
+            m_Log.DebugFormat("[REGION DB]: Loaded {0} objects using {1} prims", objects.Count, prims.Count);
 
             return new List<SceneObjectGroup>(objects.Values);
         }
@@ -227,32 +222,30 @@ namespace OpenSim.Data.PGSQL
         /// <param name="allPrims">all prims with inventory on a region</param>
         private void LoadItems(List<SceneObjectPart> allPrimsWithInventory)
         {
-            string sql = @"SELECT * FROM primitems WHERE ""primID"" = :PrimID";
-            using (NpgsqlConnection conn = new NpgsqlConnection(m_connectionString))
-            using (NpgsqlCommand command = new NpgsqlCommand(sql, conn))
+            string query = "SELECT * FROM \"primitems\" WHERE \"primID\" = :PrimID";
+
+            using NpgsqlConnection conn = new(m_connectionString);
+            using NpgsqlCommand command = new(query, conn);
+            conn.Open();
+            foreach (SceneObjectPart objectPart in allPrimsWithInventory)
             {
-                conn.Open();
-                foreach (SceneObjectPart objectPart in allPrimsWithInventory)
+                command.Parameters.Clear();
+                command.Parameters.Add(_Database.CreateParameter("PrimID", objectPart.UUID));
+
+                List<TaskInventoryItem> inventory = [];
+
+                using NpgsqlDataReader reader = command.ExecuteReader();
+                
+                while (reader.Read())
                 {
-                    command.Parameters.Clear();
-                    command.Parameters.Add(_Database.CreateParameter("PrimID", objectPart.UUID));
+                    TaskInventoryItem item = BuildItem(reader);
 
-                    List<TaskInventoryItem> inventory = new List<TaskInventoryItem>();
-
-                    using (NpgsqlDataReader reader = command.ExecuteReader())
-                    {
-                        while (reader.Read())
-                        {
-                            TaskInventoryItem item = BuildItem(reader);
-
-                            item.ParentID = objectPart.UUID; // Values in database are
-                            // often wrong
-                            inventory.Add(item);
-                        }
-                    }
-
-                    objectPart.Inventory.RestoreInventoryItems(inventory);
+                    item.ParentID = objectPart.UUID; // Values in database are
+                                                     // often wrong
+                    inventory.Add(item);
                 }
+
+                objectPart.Inventory.RestoreInventoryItems(inventory);
             }
         }
 
@@ -265,61 +258,59 @@ namespace OpenSim.Data.PGSQL
         {
             //_Log.DebugFormat("[PGSQL]: Adding/Changing SceneObjectGroup: {0} to region: {1}, object has {2} prims.", obj.UUID, regionUUID, obj.Parts.Length);
 
-            using (NpgsqlConnection conn = new NpgsqlConnection(m_connectionString))
-            {
-                conn.Open();
-                NpgsqlTransaction transaction = conn.BeginTransaction();
+            using NpgsqlConnection conn = new(m_connectionString);
+            conn.Open();
+            NpgsqlTransaction transaction = conn.BeginTransaction();
 
+            try
+            {
+                foreach (SceneObjectPart sceneObjectPart in obj.Parts)
+                {
+                    //Update prim
+                    using (NpgsqlCommand sqlCommand = conn.CreateCommand())
+                    {
+                        sqlCommand.Transaction = transaction;
+                        try
+                        {
+                            StoreSceneObjectPrim(sceneObjectPart, sqlCommand, obj.UUID, regionUUID);
+                        }
+                        catch (NpgsqlException sqlEx)
+                        {
+                            m_Log.ErrorFormat("[REGION DB]: Store SceneObjectPrim SQL error: {0}", sqlEx.Message);
+                            throw;
+                        }
+                    }
+
+                    //Update primshapes
+                    using (NpgsqlCommand sqlCommand = conn.CreateCommand())
+                    {
+                        sqlCommand.Transaction = transaction;
+                        try
+                        {
+                            StoreSceneObjectPrimShapes(sceneObjectPart, sqlCommand, obj.UUID, regionUUID);
+                        }
+                        catch (NpgsqlException sqlEx)
+                        {
+                            m_Log.ErrorFormat("[REGION DB]: Store SceneObjectPrimShapes SQL error: {0}", sqlEx.Message);
+                            throw;
+                        }
+                    }
+                }
+
+                transaction.Commit();
+            }
+            catch (Exception ex)
+            {
+                m_Log.ErrorFormat("[REGION DB]: Store SceneObjectGroup error: {0}, Rolling back...", ex.Message);
                 try
                 {
-                    foreach (SceneObjectPart sceneObjectPart in obj.Parts)
-                    {
-                        //Update prim
-                        using (NpgsqlCommand sqlCommand = conn.CreateCommand())
-                        {
-                            sqlCommand.Transaction = transaction;
-                            try
-                            {
-                                StoreSceneObjectPrim(sceneObjectPart, sqlCommand, obj.UUID, regionUUID);
-                            }
-                            catch (NpgsqlException sqlEx)
-                            {
-                                _Log.Error($"[REGION DB]: Store SceneObjectPrim SQL error: {sqlEx.Message}");
-                                throw;
-                            }
-                        }
-
-                        //Update primshapes
-                        using (NpgsqlCommand sqlCommand = conn.CreateCommand())
-                        {
-                            sqlCommand.Transaction = transaction;
-                            try
-                            {
-                                StoreSceneObjectPrimShapes(sceneObjectPart, sqlCommand, obj.UUID, regionUUID);
-                            }
-                            catch (NpgsqlException sqlEx)
-                            {
-                                _Log.Error($"[REGION DB]: Store SceneObjectPrimShapes SQL error: {sqlEx.Message}");
-                                throw;
-                            }
-                        }
-                    }
-
-                    transaction.Commit();
+                    transaction.Rollback();
                 }
-                catch (Exception ex)
+                catch (Exception ex2)
                 {
-                    _Log.ErrorFormat("[REGION DB]: Store SceneObjectGroup error: {0}, Rolling back...", ex.Message);
-                    try
-                    {
-                        transaction.Rollback();
-                    }
-                    catch (Exception ex2)
-                    {
-                        //Show error
-                        _Log.InfoFormat("[REGION DB]: Rollback of SceneObjectGroup store transaction failed with error: {0}", ex2.Message);
+                    //Show error
+                    m_Log.InfoFormat("[REGION DB]: Rollback of SceneObjectGroup store transaction failed with error: {0}", ex2.Message);
 
-                    }
                 }
             }
         }
@@ -336,46 +327,22 @@ namespace OpenSim.Data.PGSQL
             //Big query to update or insert a new prim.
 
             string queryPrims = @"
-        UPDATE prims SET
-            ""CreationDate"" = :CreationDate, ""Name"" = :Name, ""Text"" = :Text, ""Description"" = :Description, ""SitName"" = :SitName,
-            ""TouchName"" = :TouchName, ""ObjectFlags"" = :ObjectFlags, ""OwnerMask"" = :OwnerMask, ""NextOwnerMask"" = :NextOwnerMask, ""GroupMask"" = :GroupMask,
-            ""EveryoneMask"" = :EveryoneMask, ""BaseMask"" = :BaseMask, ""PositionX"" = :PositionX, ""PositionY"" = :PositionY, ""PositionZ"" = :PositionZ,
-            ""GroupPositionX"" = :GroupPositionX, ""GroupPositionY"" = :GroupPositionY, ""GroupPositionZ"" = :GroupPositionZ, ""VelocityX"" = :VelocityX,
-            ""VelocityY"" = :VelocityY, ""VelocityZ"" = :VelocityZ, ""AngularVelocityX"" = :AngularVelocityX, ""AngularVelocityY"" = :AngularVelocityY,
-            ""AngularVelocityZ"" = :AngularVelocityZ, ""AccelerationX"" = :AccelerationX, ""AccelerationY"" = :AccelerationY,
-            ""AccelerationZ"" = :AccelerationZ, ""RotationX"" = :RotationX, ""RotationY"" = :RotationY, ""RotationZ"" = :RotationZ, ""RotationW"" = :RotationW,
-            ""SitTargetOffsetX"" = :SitTargetOffsetX, ""SitTargetOffsetY"" = :SitTargetOffsetY, ""SitTargetOffsetZ"" = :SitTargetOffsetZ,
-            ""SitTargetOrientW"" = :SitTargetOrientW, ""SitTargetOrientX"" = :SitTargetOrientX, ""SitTargetOrientY"" = :SitTargetOrientY,
-            ""SitTargetOrientZ"" = :SitTargetOrientZ, ""RegionUUID"" = :RegionUUID, ""CreatorID"" = :CreatorID, ""OwnerID"" = :OwnerID, ""GroupID"" = :GroupID,
-            ""LastOwnerID"" = :LastOwnerID, ""SceneGroupID"" = :SceneGroupID, ""PayPrice"" = :PayPrice, ""PayButton1"" = :PayButton1, ""PayButton2"" = :PayButton2,
-            ""PayButton3"" = :PayButton3, ""PayButton4"" = :PayButton4, ""LoopedSound"" = :LoopedSound, ""LoopedSoundGain"" = :LoopedSoundGain,
-            ""TextureAnimation"" = :TextureAnimation, ""CameraEyeOffsetX"" = :CameraEyeOffsetX,
-            ""CameraEyeOffsetY"" = :CameraEyeOffsetY, ""CameraEyeOffsetZ"" = :CameraEyeOffsetZ, ""CameraAtOffsetX"" = :CameraAtOffsetX,
-            ""CameraAtOffsetY"" = :CameraAtOffsetY, ""CameraAtOffsetZ"" = :CameraAtOffsetZ, ""ForceMouselook"" = :ForceMouselook,
-            ""ScriptAccessPin"" = :ScriptAccessPin, ""AllowedDrop"" = :AllowedDrop, ""DieAtEdge"" = :DieAtEdge, ""SalePrice"" = :SalePrice,
-            ""PhysicsShapeType"" = :PhysicsShapeType, ""Density"" = :Density, ""GravityModifier"" = :GravityModifier, ""Friction"" = :Friction, ""Restitution"" = :Restitution, 
-            ""PassCollisions"" = :PassCollisions, ""RotationAxisLocks"" = :RotationAxisLocks, ""RezzerID"" = :RezzerID,
-            ""ClickAction"" = :ClickAction, ""Material"" = :Material, ""CollisionSound"" = :CollisionSound, ""CollisionSoundVolume"" = :CollisionSoundVolume, ""PassTouches"" = :PassTouches,
-            ""LinkNumber"" = :LinkNumber, ""MediaURL"" = :MediaURL, ""DynAttrs"" = :DynAttrs, ""Vehicle"" = :Vehicle,
-            ""PhysInertia"" = :PhysInertia, ""standtargetx"" =:standtargetx, ""standtargety"" =:standtargety, ""standtargetz"" =:standtargetz,
-            ""sitactrange"" =:sitactrange, ""pseudocrc"" = :pseudocrc, ""sopanims"" = :sopanims, ""lnkstBinData"" = :lnkstBinData, ""StartStr"" = :StartStr 
-
-        WHERE ""UUID"" = :UUID ;
-
-        INSERT INTO
-            prims (
-            ""UUID"", ""CreationDate"", ""Name"", ""Text"", ""Description"", ""SitName"", ""TouchName"", ""ObjectFlags"", ""OwnerMask"", ""NextOwnerMask"", ""GroupMask"",
-            ""EveryoneMask"", ""BaseMask"", ""PositionX"", ""PositionY"", ""PositionZ"", ""GroupPositionX"", ""GroupPositionY"", ""GroupPositionZ"", ""VelocityX"",
-            ""VelocityY"", ""VelocityZ"", ""AngularVelocityX"", ""AngularVelocityY"", ""AngularVelocityZ"", ""AccelerationX"", ""AccelerationY"", ""AccelerationZ"",
-            ""RotationX"", ""RotationY"", ""RotationZ"", ""RotationW"", ""SitTargetOffsetX"", ""SitTargetOffsetY"", ""SitTargetOffsetZ"", ""SitTargetOrientW"",
-            ""SitTargetOrientX"", ""SitTargetOrientY"", ""SitTargetOrientZ"", ""RegionUUID"", ""CreatorID"", ""OwnerID"", ""GroupID"", ""LastOwnerID"", ""SceneGroupID"",
-            ""PayPrice"", ""PayButton1"", ""PayButton2"", ""PayButton3"", ""PayButton4"", ""LoopedSound"", ""LoopedSoundGain"", ""TextureAnimation"",
-            ""CameraEyeOffsetX"", ""CameraEyeOffsetY"", ""CameraEyeOffsetZ"", ""CameraAtOffsetX"", ""CameraAtOffsetY"", ""CameraAtOffsetZ"",
-            ""ForceMouselook"", ""ScriptAccessPin"", ""AllowedDrop"", ""DieAtEdge"", ""SalePrice"", ""SaleType"", ""ColorR"", ""ColorG"", ""ColorB"", ""ColorA"",
-            ""ParticleSystem"", ""ClickAction"", ""Material"", ""CollisionSound"", ""CollisionSoundVolume"", ""PassTouches"", ""LinkNumber"", ""MediaURL"", ""DynAttrs"",
-            ""PhysicsShapeType"", ""Density"", ""GravityModifier"", ""Friction"", ""Restitution"", ""PassCollisions"", ""RotationAxisLocks"", ""RezzerID"" , ""Vehicle"", ""PhysInertia"",
-            ""standtargetx"", ""standtargety"", ""standtargetz"", ""sitactrange"", ""pseudocrc"",""sopanims"",""lnkstBinData"", ""StartStr""
-            ) Select
+            INSERT INTO ""prims"" (
+            ""UUID"", ""CreationDate"", ""Name"", ""Text"", ""Description"", ""SitName"", ""TouchName"", ""ObjectFlags"", ""OwnerMask"",
+            ""NextOwnerMask"", ""GroupMask"", ""EveryoneMask"", ""BaseMask"", ""PositionX"", ""PositionY"", ""PositionZ"", ""GroupPositionX"",
+            ""GroupPositionY"", ""GroupPositionZ"", ""VelocityX"", ""VelocityY"", ""VelocityZ"", ""AngularVelocityX"", ""AngularVelocityY"",
+            ""AngularVelocityZ"", ""AccelerationX"", ""AccelerationY"", ""AccelerationZ"", ""RotationX"", ""RotationY"", ""RotationZ"",
+            ""RotationW"", ""SitTargetOffsetX"", ""SitTargetOffsetY"", ""SitTargetOffsetZ"", ""SitTargetOrientW"", ""SitTargetOrientX"",
+            ""SitTargetOrientY"", ""SitTargetOrientZ"", ""RegionUUID"", ""CreatorID"", ""OwnerID"", ""GroupID"", ""LastOwnerID"",
+            ""SceneGroupID"", ""PayPrice"", ""PayButton1"", ""PayButton2"", ""PayButton3"", ""PayButton4"", ""LoopedSound"",
+            ""LoopedSoundGain"", ""TextureAnimation"", ""CameraEyeOffsetX"", ""CameraEyeOffsetY"", ""CameraEyeOffsetZ"", ""CameraAtOffsetX"",
+            ""CameraAtOffsetY"", ""CameraAtOffsetZ"", ""ForceMouselook"", ""ScriptAccessPin"", ""AllowedDrop"", ""DieAtEdge"", ""SalePrice"",
+            ""SaleType"", ""ColorR"", ""ColorG"", ""ColorB"", ""ColorA"", ""ParticleSystem"", ""ClickAction"", ""Material"",
+            ""CollisionSound"", ""CollisionSoundVolume"", ""PassTouches"", ""LinkNumber"", ""MediaURL"", ""DynAttrs"", ""PhysicsShapeType"",
+            ""Density"", ""GravityModifier"", ""Friction"", ""Restitution"", ""PassCollisions"", ""RotationAxisLocks"", ""RezzerID"",
+            ""Vehicle"", ""PhysInertia"",""standtargetx"", ""standtargety"", ""standtargetz"", ""sitactrange"", ""pseudocrc"",
+            ""sopanims"",""lnkstBinData"", ""StartStr""
+            ) VALUES (
             :UUID, :CreationDate, :Name, :Text, :Description, :SitName, :TouchName, :ObjectFlags, :OwnerMask, :NextOwnerMask, :GroupMask,
             :EveryoneMask, :BaseMask, :PositionX, :PositionY, :PositionZ, :GroupPositionX, :GroupPositionY, :GroupPositionZ, :VelocityX,
             :VelocityY, :VelocityZ, :AngularVelocityX, :AngularVelocityY, :AngularVelocityZ, :AccelerationX, :AccelerationY, :AccelerationZ,
@@ -385,10 +352,45 @@ namespace OpenSim.Data.PGSQL
             :CameraEyeOffsetX, :CameraEyeOffsetY, :CameraEyeOffsetZ, :CameraAtOffsetX, :CameraAtOffsetY, :CameraAtOffsetZ,
             :ForceMouselook, :ScriptAccessPin, :AllowedDrop, :DieAtEdge, :SalePrice, :SaleType, :ColorR, :ColorG, :ColorB, :ColorA,
             :ParticleSystem, :ClickAction, :Material, :CollisionSound, :CollisionSoundVolume, :PassTouches, :LinkNumber, :MediaURL, :DynAttrs,
-            :PhysicsShapeType, :Density, :GravityModifier, :Friction, :Restitution, :PassCollisions, :RotationAxisLocks, :RezzerID, :Vehicle, :PhysInertia,
-            :standtargetx, :standtargety, :standtargetz,:sitactrange, :pseudocrc, :sopanims, :lnkstBinData, :StartStr
-            where not EXISTS (SELECT ""UUID"" FROM prims WHERE ""UUID"" = :UUID);
-        ";
+            :PhysicsShapeType, :Density, :GravityModifier, :Friction, :Restitution, :PassCollisions, :RotationAxisLocks, :RezzerID, :Vehicle,
+            :PhysInertia, :standtargetx, :standtargety, :standtargetz,:sitactrange, :pseudocrc, :sopanims, :lnkstBinData, :StartStr )
+            ON CONFLICT (""UUID"") DO UPDATE SET
+            ""CreationDate"" = EXCLUDED.""CreationDate"", ""Name"" = EXCLUDED.""Name"", ""Text"" = EXCLUDED.""Text"",
+            ""Description"" = EXCLUDED.""Description"", ""SitName"" = EXCLUDED.""SitName"", ""TouchName"" = EXCLUDED.""TouchName"",
+            ""ObjectFlags"" = EXCLUDED.""ObjectFlags"", ""OwnerMask"" = EXCLUDED.""OwnerMask"", ""NextOwnerMask"" = EXCLUDED.""NextOwnerMask"",
+            ""GroupMask"" = EXCLUDED.""GroupMask"", ""EveryoneMask"" = EXCLUDED.""EveryoneMask"", ""BaseMask"" = EXCLUDED.""BaseMask"",
+            ""PositionX"" = EXCLUDED.""PositionX"", ""PositionY"" = EXCLUDED.""PositionY"", ""PositionZ"" = EXCLUDED.""PositionZ"",
+            ""GroupPositionX"" = EXCLUDED.""GroupPositionX"", ""GroupPositionY"" = EXCLUDED.""GroupPositionY"", ""GroupPositionZ"" = EXCLUDED.""GroupPositionZ"",
+            ""VelocityX"" = EXCLUDED.""VelocityX"", ""VelocityY"" = EXCLUDED.""VelocityY"", ""VelocityZ"" = EXCLUDED.""VelocityZ"",
+            ""AngularVelocityX"" = EXCLUDED.""AngularVelocityX"", ""AngularVelocityY"" = EXCLUDED.""AngularVelocityY"", ""AngularVelocityZ"" = EXCLUDED.""AngularVelocityZ"",
+            ""AccelerationX"" = EXCLUDED.""AccelerationX"", ""AccelerationY"" = EXCLUDED.""AccelerationY"", ""AccelerationZ"" = EXCLUDED.""AccelerationZ"",
+            ""RotationX"" = EXCLUDED.""RotationX"", ""RotationY"" = EXCLUDED.""RotationY"", ""RotationZ"" = EXCLUDED.""RotationZ"", ""RotationW"" = EXCLUDED.""RotationW"",
+            ""SitTargetOffsetX"" = EXCLUDED.""SitTargetOffsetX"", ""SitTargetOffsetY"" = EXCLUDED.""SitTargetOffsetY"", ""SitTargetOffsetZ"" = EXCLUDED.""SitTargetOffsetZ"",
+            ""SitTargetOrientW"" = EXCLUDED.""SitTargetOrientW"", ""SitTargetOrientX"" = EXCLUDED.""SitTargetOrientX"", ""SitTargetOrientY"" = EXCLUDED.""SitTargetOrientY"",
+            ""SitTargetOrientZ"" = EXCLUDED.""SitTargetOrientZ"", ""RegionUUID"" = EXCLUDED.""RegionUUID"", ""CreatorID"" = EXCLUDED.""CreatorID"",
+            ""OwnerID"" = EXCLUDED.""OwnerID"", ""GroupID"" = EXCLUDED.""GroupID"", ""LastOwnerID"" = EXCLUDED.""LastOwnerID"",
+            ""SceneGroupID"" = EXCLUDED.""SceneGroupID"", ""PayPrice"" = EXCLUDED.""PayPrice"",
+            ""PayButton1"" = EXCLUDED.""PayButton1"", ""PayButton2"" = EXCLUDED.""PayButton2"",
+            ""PayButton3"" = EXCLUDED.""PayButton3"", ""PayButton4"" = EXCLUDED.""PayButton4"",
+            ""LoopedSound"" = EXCLUDED.""LoopedSound"", ""LoopedSoundGain"" = EXCLUDED.""LoopedSoundGain"",
+            ""TextureAnimation"" = EXCLUDED.""TextureAnimation"",
+            ""CameraEyeOffsetX"" = EXCLUDED.""CameraEyeOffsetX"", ""CameraEyeOffsetY"" = EXCLUDED.""CameraEyeOffsetY"", ""CameraEyeOffsetZ"" = EXCLUDED.""CameraEyeOffsetZ"",
+            ""CameraAtOffsetX"" = EXCLUDED.""CameraAtOffsetX"", ""CameraAtOffsetY"" = EXCLUDED.""CameraAtOffsetY"", ""CameraAtOffsetZ"" = EXCLUDED.""CameraAtOffsetZ"",
+            ""ForceMouselook"" = EXCLUDED.""ForceMouselook"", ""ScriptAccessPin"" = EXCLUDED.""ScriptAccessPin"",
+            ""AllowedDrop"" = EXCLUDED.""AllowedDrop"", ""DieAtEdge"" = EXCLUDED.""DieAtEdge"",
+            ""SalePrice"" = EXCLUDED.""SalePrice"", ""SaleType"" = EXCLUDED.""SaleType"",
+            ""ColorR"" = EXCLUDED.""ColorR"", ""ColorG"" = EXCLUDED.""ColorG"", ""ColorB"" = EXCLUDED.""ColorB"", ""ColorA"" = EXCLUDED.""ColorA"",
+            ""PhysicsShapeType"" = EXCLUDED.""PhysicsShapeType"", ""Density"" = EXCLUDED.""Density"",
+            ""GravityModifier"" = EXCLUDED.""GravityModifier"", ""Friction"" = EXCLUDED.""Friction"", ""Restitution"" = EXCLUDED.""Restitution"",
+            ""PassCollisions"" = EXCLUDED.""PassCollisions"", ""RotationAxisLocks"" = EXCLUDED.""RotationAxisLocks"",
+            ""RezzerID"" = EXCLUDED.""RezzerID"", ""ParticleSystem"" = EXCLUDED.""ParticleSystem"",
+            ""ClickAction"" = EXCLUDED.""ClickAction"", ""Material"" = EXCLUDED.""Material"", ""CollisionSound"" = EXCLUDED.""CollisionSound"",
+            ""CollisionSoundVolume"" = EXCLUDED.""CollisionSoundVolume"", ""PassTouches"" = EXCLUDED.""PassTouches"",
+            ""LinkNumber"" = EXCLUDED.""LinkNumber"", ""MediaURL"" = EXCLUDED.""MediaURL"", ""DynAttrs"" = EXCLUDED.""DynAttrs"",
+            ""Vehicle"" = EXCLUDED.""Vehicle"", ""PhysInertia"" = EXCLUDED.""PhysInertia"", 
+            ""standtargetx"" = EXCLUDED.""standtargetx"", ""standtargety"" = EXCLUDED.""standtargety"", ""standtargetz"" = EXCLUDED.""standtargetz"",
+            ""sitactrange"" = EXCLUDED.""sitactrange"", ""pseudocrc"" = EXCLUDED.""pseudocrc"", ""sopanims"" = EXCLUDED.""sopanims"",
+            ""lnkstBinData"" = EXCLUDED.""lnkstBinData"", ""StartStr"" = EXCLUDED.""StartStr"" ";
 
             //Set commandtext.
             sqlCommand.CommandText = queryPrims;
@@ -411,27 +413,25 @@ namespace OpenSim.Data.PGSQL
             //Big query to or insert or update primshapes
 
             string queryPrimShapes = @"
-        UPDATE primshapes SET
-            ""Shape"" = :Shape, ""ScaleX"" = :ScaleX, ""ScaleY"" = :ScaleY, ""ScaleZ"" = :ScaleZ, ""PCode"" = :PCode, ""PathBegin"" = :PathBegin,
-            ""PathEnd"" = :PathEnd, ""PathScaleX"" = :PathScaleX, ""PathScaleY"" = :PathScaleY, ""PathShearX"" = :PathShearX, ""PathShearY"" = :PathShearY,
-            ""PathSkew"" = :PathSkew, ""PathCurve"" = :PathCurve, ""PathRadiusOffset"" = :PathRadiusOffset, ""PathRevolutions"" = :PathRevolutions,
-            ""PathTaperX"" = :PathTaperX, ""PathTaperY"" = :PathTaperY, ""PathTwist"" = :PathTwist, ""PathTwistBegin"" = :PathTwistBegin,
-            ""ProfileBegin"" = :ProfileBegin, ""ProfileEnd"" = :ProfileEnd, ""ProfileCurve"" = :ProfileCurve, ""ProfileHollow"" = :ProfileHollow,
-            ""Texture"" = :Texture, ""ExtraParams"" = :ExtraParams, ""State"" = :State, ""Media"" = :Media, ""MatOvrd"" = :MatOvrd
-        WHERE ""UUID"" = :UUID ;
-
-        INSERT INTO
-            primshapes (
+            INSERT INTO ""primshapes"" (
             ""UUID"", ""Shape"", ""ScaleX"", ""ScaleY"", ""ScaleZ"", ""PCode"", ""PathBegin"", ""PathEnd"", ""PathScaleX"", ""PathScaleY"", ""PathShearX"", ""PathShearY"",
             ""PathSkew"", ""PathCurve"", ""PathRadiusOffset"", ""PathRevolutions"", ""PathTaperX"", ""PathTaperY"", ""PathTwist"", ""PathTwistBegin"", ""ProfileBegin"",
             ""ProfileEnd"", ""ProfileCurve"", ""ProfileHollow"", ""Texture"", ""ExtraParams"", ""State"", ""Media"", ""MatOvrd""
-            )
-            Select
+            ) VALUES (
             :UUID, :Shape, :ScaleX, :ScaleY, :ScaleZ, :PCode, :PathBegin, :PathEnd, :PathScaleX, :PathScaleY, :PathShearX, :PathShearY,
             :PathSkew, :PathCurve, :PathRadiusOffset, :PathRevolutions, :PathTaperX, :PathTaperY, :PathTwist, :PathTwistBegin, :ProfileBegin,
-            :ProfileEnd, :ProfileCurve, :ProfileHollow, :Texture, :ExtraParams, :State, :Media, :MatOvrd
-        where not EXISTS (SELECT ""UUID"" FROM primshapes WHERE ""UUID"" = :UUID);
-        ";
+            :ProfileEnd, :ProfileCurve, :ProfileHollow, :Texture, :ExtraParams, :State, :Media, :MatOvrd )
+            ON CONFLICT (""UUID"") DO UPDATE SET 
+            ""Shape"" = EXCLUDED.""Shape"", ""ScaleX"" = EXCLUDED.""ScaleX"", ""ScaleY"" = EXCLUDED.""ScaleY"", ""ScaleZ"" = EXCLUDED.""ScaleZ"",
+            ""PCode"" = EXCLUDED.""PCode"", ""PathBegin"" = EXCLUDED.""PathBegin"", ""PathEnd"" = EXCLUDED.""PathEnd"",
+            ""PathScaleX"" = EXCLUDED.""PathScaleX"", ""PathScaleY"" = EXCLUDED.""PathScaleY"", ""PathShearX"" = EXCLUDED.""PathShearX"",
+            ""PathShearY"" = EXCLUDED.""PathShearY"", ""PathSkew"" = EXCLUDED.""PathSkew"", ""PathCurve"" = EXCLUDED.""PathCurve"",
+            ""PathRadiusOffset"" = EXCLUDED.""PathRadiusOffset"", ""PathRevolutions"" = EXCLUDED.""PathRevolutions"",
+            ""PathTaperX"" = EXCLUDED.""PathTaperX"", ""PathTaperY"" = EXCLUDED.""PathTaperY"", ""PathTwist"" = EXCLUDED.""PathTwist"",
+            ""PathTwistBegin"" = EXCLUDED.""PathTwistBegin"", ""ProfileBegin"" = EXCLUDED.""ProfileBegin"",
+            ""ProfileEnd"" = EXCLUDED.""ProfileEnd"", ""ProfileCurve"" = EXCLUDED.""ProfileCurve"", ""ProfileHollow"" = EXCLUDED.""ProfileHollow"",
+            ""Texture"" = EXCLUDED.""Texture"", ""ExtraParams"" = EXCLUDED.""ExtraParams"", ""State"" = EXCLUDED.""State"",
+            ""Media"" = EXCLUDED.""Media"", ""MatOvrd"" = EXCLUDED.""MatOvrd"" ";
 
             //Set commandtext.
             sqlCommand.CommandText = queryPrimShapes;
@@ -455,28 +455,34 @@ namespace OpenSim.Data.PGSQL
             //_Log.InfoFormat("[PGSQL]: Removing obj: {0} from region: {1}", objectID, regionUUID);
 
             //Remove from prims and primsitem table
-            string sqlPrims = @"DELETE FROM PRIMS WHERE ""SceneGroupID"" = :objectID";
-            string sqlPrimItems = @"DELETE FROM PRIMITEMS WHERE ""primID"" in (SELECT ""UUID"" FROM PRIMS WHERE ""SceneGroupID"" = :objectID)";
-            string sqlPrimShapes = @"DELETE FROM PRIMSHAPES WHERE ""UUID"" in (SELECT ""UUID"" FROM PRIMS WHERE ""SceneGroupID"" = :objectID)";
+            string primsQuery = "DELETE FROM \"prims\" WHERE \"SceneGroupID\" = :objectID";
+            string primItemsQuery = "DELETE FROM \"primitems\" WHERE \"primID\" in (SELECT \"UUID\" FROM PRIMS WHERE \"SceneGroupID\" = :objectID)";
+            string primShapesQuery = "DELETE FROM \"primshapes\" WHERE \"UUID\" in (SELECT \"UUID\" FROM PRIMS WHERE \"SceneGroupID\" = :objectID)";
 
             lock (_Database)
             {
                 //Using the non transaction mode.
-                using (NpgsqlConnection conn = new NpgsqlConnection(m_connectionString))
-                using (NpgsqlCommand cmd = new NpgsqlCommand())
+                using NpgsqlConnection conn = new(m_connectionString);
+                conn.Open();
+                using NpgsqlTransaction transaction = conn.BeginTransaction();
+
+                using (NpgsqlCommand cmd = new(primShapesQuery, conn, transaction))
                 {
-                    cmd.Connection = conn;
-                    cmd.CommandText = sqlPrimShapes;
-                    conn.Open();
                     cmd.Parameters.Add(_Database.CreateParameter("objectID", objectID));
                     cmd.ExecuteNonQuery();
-
-                    cmd.CommandText = sqlPrimItems;
-                    cmd.ExecuteNonQuery();
-
-                    cmd.CommandText = sqlPrims;
+                }
+                using (NpgsqlCommand cmd = new(primItemsQuery, conn, transaction))
+                {
+                    cmd.Parameters.Add(_Database.CreateParameter("objectID", objectID));
                     cmd.ExecuteNonQuery();
                 }
+                using (NpgsqlCommand cmd = new(primsQuery, conn, transaction))
+                {
+                    cmd.Parameters.Add(_Database.CreateParameter("objectID", objectID));
+                    cmd.ExecuteNonQuery();
+                }
+
+                transaction.Commit();
             }
         }
 
@@ -546,38 +552,35 @@ namespace OpenSim.Data.PGSQL
         {
             TerrainData terrData = null;
 
-            string sql = @"select ""RegionUUID"", ""Revision"", ""Heightfield"" from terrain
-                            where ""RegionUUID"" = :RegionUUID order by ""Revision"" desc limit 1; ";
+            string query = "SELECT \"RegionUUID\", \"Revision\", \"Heightfield\" FROM \"terrain\" " +
+                           "WHERE \"RegionUUID\" = :RegionUUID ORDER BY \"Revision\" DESC LIMIT 1; ";
 
-            using (NpgsqlConnection conn = new NpgsqlConnection(m_connectionString))
+            using NpgsqlConnection conn = new(m_connectionString);
+            using NpgsqlCommand cmd = new(query, conn);
+
+            // PGSqlParameter param = new PGSqlParameter();
+            cmd.Parameters.Add(_Database.CreateParameter("RegionUUID", regionID));
+            conn.Open();
+
+            using NpgsqlDataReader reader = cmd.ExecuteReader();
+            
+            int rev;
+            if (reader.Read())
             {
-                using (NpgsqlCommand cmd = new NpgsqlCommand(sql, conn))
+                rev = Convert.ToInt32(reader["Revision"]);
+                if ((reader["Heightfield"] != DBNull.Value))
                 {
-                    // PGSqlParameter param = new PGSqlParameter();
-                    cmd.Parameters.Add(_Database.CreateParameter("RegionUUID", regionID));
-                    conn.Open();
-                    using (NpgsqlDataReader reader = cmd.ExecuteReader())
-                    {
-                        int rev;
-                        if (reader.Read())
-                        {
-                            rev = Convert.ToInt32(reader["Revision"]);
-                            if ((reader["Heightfield"] != DBNull.Value))
-                            {
-                                byte[] blob = (byte[])reader["Heightfield"];
-                                terrData = TerrainData.CreateFromDatabaseBlobFactory(pSizeX, pSizeY, pSizeZ, rev, blob);
-                            }
-                        }
-                        else
-                        {
-                            _Log.Info("[REGION DB]: No terrain found for region");
-                            return null;
-                        }
-                        _Log.Info("[REGION DB]: Loaded terrain revision r" + rev);
-                    }
+                    byte[] blob = (byte[])reader["Heightfield"];
+                    terrData = TerrainData.CreateFromDatabaseBlobFactory(pSizeX, pSizeY, pSizeZ, rev, blob);
                 }
             }
-
+            else
+            {
+                m_Log.Info("[REGION DB]: No terrain found for region");
+                return null;
+            }
+            m_Log.Info("[REGION DB]: Loaded terrain revision r" + rev);  
+            
             return terrData;
         }
 
@@ -585,29 +588,26 @@ namespace OpenSim.Data.PGSQL
         {
             TerrainData terrData = null;
 
-            string sql = @"select ""RegionUUID"", ""Revision"", ""Heightfield"" from bakedterrain
-                            where ""RegionUUID"" = :RegionUUID; ";
+            string query = "SELECT \"RegionUUID\", \"Revision\", \"Heightfield\" FROM \"bakedterrain\" " +
+                           "WHERE \"RegionUUID\" = :RegionUUID; ";
 
-            using (NpgsqlConnection conn = new NpgsqlConnection(m_connectionString))
+            using NpgsqlConnection conn = new(m_connectionString);
+            using NpgsqlCommand cmd = new(query, conn);
+            
+            // PGSqlParameter param = new PGSqlParameter();
+            cmd.Parameters.Add(_Database.CreateParameter("RegionUUID", regionID));
+            conn.Open();
+
+            using NpgsqlDataReader reader = cmd.ExecuteReader();
+
+            int rev;
+            if (reader.Read())
             {
-                using (NpgsqlCommand cmd = new NpgsqlCommand(sql, conn))
+                rev = Convert.ToInt32(reader["Revision"]);
+                if ((reader["Heightfield"] != DBNull.Value))
                 {
-                    // PGSqlParameter param = new PGSqlParameter();
-                    cmd.Parameters.Add(_Database.CreateParameter("RegionUUID", regionID));
-                    conn.Open();
-                    using (NpgsqlDataReader reader = cmd.ExecuteReader())
-                    {
-                        int rev;
-                        if (reader.Read())
-                        {
-                            rev = Convert.ToInt32(reader["Revision"]);
-                            if ((reader["Heightfield"] != DBNull.Value))
-                            {
-                                byte[] blob = (byte[])reader["Heightfield"];
-                                terrData = TerrainData.CreateFromDatabaseBlobFactory(pSizeX, pSizeY, pSizeZ, rev, blob);
-                            }
-                        }
-                    }
+                    byte[] blob = (byte[])reader["Heightfield"];
+                    terrData = TerrainData.CreateFromDatabaseBlobFactory(pSizeX, pSizeY, pSizeZ, rev, blob);
                 }
             }
 
@@ -630,7 +630,7 @@ namespace OpenSim.Data.PGSQL
             terrData.GetDatabaseBlob(out int terrainDBRevision, out Array terrainDBblob);
 
             string query = "INSERT INTO \"terrain\" (\"RegionUUID\", \"Revision\", \"Heightfield\") VALUES (:RegionUUID, :Revision, :Heightfield) " +
-                           "ON CONFLICT (\"RegionUUID\") DO UPDATE SET \"terrain\".\"Revision\" = \"terrain\".\"Revision\" + 1, " +
+                           "ON CONFLICT (\"RegionUUID\") DO UPDATE SET \"Revision\" = EXCLUDED.\"Revision\" + 1, " +
                            "\"Heightfield\" = EXCLUDED.\"Heightfield\"";
 
             using NpgsqlConnection conn = new(m_connectionString);
@@ -659,7 +659,7 @@ namespace OpenSim.Data.PGSQL
             terrData.GetDatabaseBlob(out int terrainDBRevision, out Array terrainDBblob);
 
             string query = "INSERT INTO \"bakedterrain\" (\"RegionUUID\", \"Revision\", \"Heightfield\") VALUES (:RegionUUID, :Revision, :Heightfield) " +
-                           "ON CONFLICT (\"RegionUUID\") DO UPDATE SET \"bakedterrain\".\"Revision\" = \"bakedterrain\".\"Revision\" + 1, " +
+                           "ON CONFLICT (\"RegionUUID\") DO UPDATE SET \"Revision\" = EXCLUDED.\"Revision\" + 1, " +
                            "\"Heightfield\" = EXCLUDED.\"Heightfield\"";
 
             using (NpgsqlConnection conn = new(m_connectionString))
@@ -685,39 +685,38 @@ namespace OpenSim.Data.PGSQL
         {
             List<LandData> LandDataForRegion = [];
 
-            string sql = @"select * from land where ""RegionUUID"" = :RegionUUID";
+            string query = "SELECT * FROM \"land\" WHERE \"RegionUUID\" = :RegionUUID";
 
-            //Retrieve all land data from region
-            using (NpgsqlConnection conn = new NpgsqlConnection(m_connectionString))
-            using (NpgsqlCommand cmd = new NpgsqlCommand(sql, conn))
+            using (NpgsqlConnection conn = new(m_connectionString))
+            using (NpgsqlCommand cmd = new(query, conn))
             {
                 cmd.Parameters.Add(_Database.CreateParameter("RegionUUID", regionUUID));
                 conn.Open();
-                using (NpgsqlDataReader readerLandData = cmd.ExecuteReader())
+
+                using NpgsqlDataReader readerLandData = cmd.ExecuteReader();
+
+                while (readerLandData.Read())
                 {
-                    while (readerLandData.Read())
-                    {
-                        LandDataForRegion.Add(BuildLandData(readerLandData));
-                    }
+                    LandDataForRegion.Add(BuildLandData(readerLandData));
                 }
             }
 
             //Retrieve all accesslist data for all landdata
             foreach (LandData LandData in LandDataForRegion)
             {
-                sql = @"select * from landaccesslist where ""LandUUID"" = :LandUUID";
-                using (NpgsqlConnection conn = new NpgsqlConnection(m_connectionString))
-                using (NpgsqlCommand cmd = new NpgsqlCommand(sql, conn))
+                query = $"SELECT * FROM \"landaccesslist\" WHERE \"LandUUID\" = :LandUUID";
+
+                using NpgsqlConnection conn = new(m_connectionString);
+                using NpgsqlCommand cmd = new(query, conn);
+
+                cmd.Parameters.Add(_Database.CreateParameter("LandUUID", LandData.GlobalID));
+                conn.Open();
+
+                using NpgsqlDataReader readerAccessList = cmd.ExecuteReader();
+
+                while (readerAccessList.Read())
                 {
-                    cmd.Parameters.Add(_Database.CreateParameter("LandUUID", LandData.GlobalID));
-                    conn.Open();
-                    using (NpgsqlDataReader readerAccessList = cmd.ExecuteReader())
-                    {
-                        while (readerAccessList.Read())
-                        {
-                            LandData.ParcelAccessList.Add(BuildLandAccessData(readerAccessList));
-                        }
-                    }
+                    LandData.ParcelAccessList.Add(BuildLandAccessData(readerAccessList));
                 }
             }
 
@@ -738,41 +737,46 @@ namespace OpenSim.Data.PGSQL
             RemoveLandObject(parcel.LandData.GlobalID);
 
             //Insert new values
-            string sql = @"INSERT INTO land
-                (""UUID"",""RegionUUID"",""LocalLandID"",""Bitmap"",""Name"",""Description"",""OwnerUUID"",""IsGroupOwned"",""Area"",""AuctionID"",""Category"",""ClaimDate"",""ClaimPrice"",
-                 ""GroupUUID"",""SalePrice"",""LandStatus"",""LandFlags"",""LandingType"",""MediaAutoScale"",""MediaTextureUUID"",""MediaURL"",""MusicURL"",""PassHours"",""PassPrice"",
-                 ""SnapshotUUID"",""UserLocationX"",""UserLocationY"",""UserLocationZ"",""UserLookAtX"",""UserLookAtY"",""UserLookAtZ"",""AuthbuyerID"",""OtherCleanTime"",""Dwell"",
-                 ""MediaType"",""MediaDescription"",""MediaSize"",""MediaLoop"",""ObscureMusic"",""ObscureMedia"",""SeeAVs"",""AnyAVSounds"",""GroupAVSounds"",
-                 ""environment"")
+            string landQuery = @"INSERT INTO ""land"" (
+                 ""UUID"", ""RegionUUID"", ""LocalLandID"", ""Bitmap"", ""Name"", ""Description"", ""OwnerUUID"", ""IsGroupOwned"", ""Area"", 
+                 ""AuctionID"", ""Category"", ""ClaimDate"", ""ClaimPrice"", ""GroupUUID"", ""SalePrice"", ""LandStatus"", ""LandFlags"", 
+                 ""LandingType"", ""MediaAutoScale"", ""MediaTextureUUID"", ""MediaURL"", ""MusicURL"", ""PassHours"", ""PassPrice"",
+                 ""SnapshotUUID"", ""UserLocationX"", ""UserLocationY"", ""UserLocationZ"", ""UserLookAtX"", ""UserLookAtY"", ""UserLookAtZ"",
+                 ""AuthbuyerID"", ""OtherCleanTime"", ""Dwell"", ""MediaType"", ""MediaDescription"", ""MediaSize"", ""MediaLoop"", ""ObscureMusic"",
+                 ""ObscureMedia"", ""SeeAVs"", ""AnyAVSounds"", ""GroupAVSounds"", ""environment"")
                 VALUES
-                (:UUID,:RegionUUID,:LocalLandID,:Bitmap,:Name,:Description,:OwnerUUID,:IsGroupOwned,:Area,:AuctionID,:Category,:ClaimDate,:ClaimPrice,
-                 :GroupUUID,:SalePrice,:LandStatus,:LandFlags,:LandingType,:MediaAutoScale,:MediaTextureUUID,:MediaURL,:MusicURL,:PassHours,:PassPrice,
-                 :SnapshotUUID,:UserLocationX,:UserLocationY,:UserLocationZ,:UserLookAtX,:UserLookAtY,:UserLookAtZ,:AuthbuyerID,:OtherCleanTime,:Dwell,
-                 :MediaType,:MediaDescription,:MediaWidth::text || ',' || :MediaHeight::text,:MediaLoop,:ObscureMusic,:ObscureMedia,:SeeAVs::int::smallint,
-                 :AnyAVSounds::int::smallint,:GroupAVSounds::int::smallint,:environment)";
+                (:UUID, :RegionUUID, :LocalLandID, :Bitmap, :Name, :Description, :OwnerUUID, :IsGroupOwned, :Area, :AuctionID, :Category, 
+                 :ClaimDate, :ClaimPrice, :GroupUUID, :SalePrice, :LandStatus, :LandFlags, :LandingType, :MediaAutoScale, :MediaTextureUUID, 
+                 :MediaURL, :MusicURL, :PassHours, :PassPrice, :SnapshotUUID, :UserLocationX, :UserLocationY, :UserLocationZ, :UserLookAtX, 
+                 :UserLookAtY, :UserLookAtZ, :AuthbuyerID, :OtherCleanTime, :Dwell, :MediaType, :MediaDescription, 
+                 :MediaWidth::text || ',' || :MediaHeight::text, :MediaLoop, :ObscureMusic, :ObscureMedia, :SeeAVs::int::smallint,
+                 :AnyAVSounds::int::smallint, :GroupAVSounds::int::smallint, :environment)";
 
-            using (NpgsqlConnection conn = new NpgsqlConnection(m_connectionString))
-            using (NpgsqlCommand cmd = new NpgsqlCommand(sql, conn))
+            string accessQuery = "INSERT INTO \"landaccesslist\" (\"LandUUID\", \"AccessUUID\", \"Flags\", \"Expires\") " +
+                    "VALUES (:LandUUID, :AccessUUID, :Flags, :Expires)";
+
+            using NpgsqlConnection conn = new(m_connectionString);
+            conn.Open();
+            using NpgsqlTransaction transaction = conn.BeginTransaction();
+
+            using (NpgsqlCommand cmd = new(landQuery, conn, transaction))
             {
                 cmd.Parameters.AddRange(CreateLandParameters(parcel.LandData, parcel.RegionUUID));
-                conn.Open();
                 cmd.ExecuteNonQuery();
             }
 
-            sql = @"INSERT INTO landaccesslist (""LandUUID"",""AccessUUID"",""Flags"",""Expires"") VALUES (:LandUUID,:AccessUUID,:Flags,:Expires)";
-
-            using (NpgsqlConnection conn = new NpgsqlConnection(m_connectionString))
-            using (NpgsqlCommand cmd = new NpgsqlCommand(sql, conn))
+            using (NpgsqlCommand cmd = new(accessQuery, conn, transaction))
             {
-                conn.Open();
                 foreach (LandAccessEntry parcelAccessEntry in parcel.LandData.ParcelAccessList)
                 {
-                    cmd.Parameters.AddRange(CreateLandAccessParameters(parcelAccessEntry, parcel.RegionUUID));
+                    cmd.Parameters.AddRange(CreateLandAccessParameters(parcelAccessEntry, parcel.LandData.GlobalID));
 
                     cmd.ExecuteNonQuery();
                     cmd.Parameters.Clear();
                 }
             }
+
+            transaction.Commit();
         }
 
         /// <summary>
@@ -781,85 +785,70 @@ namespace OpenSim.Data.PGSQL
         /// <param name="globalID">UUID of landobject</param>
         public void RemoveLandObject(UUID globalID)
         {
-            string sql = @"delete from land where ""UUID""=:UUID";
-            using (NpgsqlConnection conn = new NpgsqlConnection(m_connectionString))
-            using (NpgsqlCommand cmd = new NpgsqlCommand(sql, conn))
+            string landQuery = "DELETE FROM \"land\" WHERE \"UUID\" = :UUID";
+            string accessQuery = "DELETE FROM \"landaccesslist\" WHERE \"LandUUID\" = :UUID";
+
+            using NpgsqlConnection conn = new(m_connectionString);
+            conn.Open();
+            using NpgsqlTransaction transaction = conn.BeginTransaction();
+        
+            using (NpgsqlCommand del = new(landQuery, conn, transaction))
             {
-                cmd.Parameters.Add(_Database.CreateParameter("UUID", globalID));
-                conn.Open();
-                cmd.ExecuteNonQuery();
+                del.Parameters.Add(_Database.CreateParameter("UUID", globalID));
+                del.ExecuteNonQuery();
             }
-            sql = @"delete from landaccesslist where ""LandUUID""=:UUID";
-            using (NpgsqlConnection conn = new NpgsqlConnection(m_connectionString))
-            using (NpgsqlCommand cmd = new NpgsqlCommand(sql, conn))
+        
+            using (NpgsqlCommand del = new(accessQuery, conn, transaction))
             {
-                cmd.Parameters.Add(_Database.CreateParameter("UUID", globalID));
-                conn.Open();
-                cmd.ExecuteNonQuery();
+                del.Parameters.Add(_Database.CreateParameter("UUID", globalID));
+                del.ExecuteNonQuery();
             }
+        
+            transaction.Commit();
         }
 
         #region Environment Settings
         public string LoadRegionEnvironmentSettings(UUID regionUUID)
         {
-            string sql = "select * from regionenvironment where region_id = :region_id";
-            using (NpgsqlConnection conn = new NpgsqlConnection(m_connectionString))
-            using (NpgsqlCommand cmd = new NpgsqlCommand(sql, conn))
-            {
-                cmd.Parameters.Add(_Database.CreateParameter("region_id", regionUUID));
-                conn.Open();
-                using (NpgsqlDataReader result = cmd.ExecuteReader())
-                {
-                    if (!result.Read())
-                    {
-                        return String.Empty;
-                    }
-                    else
-                    {
-                        return Convert.ToString(result["llsd_settings"]);
-                    }
-                }
-            }
+            string query = "SELECT * FROM \"regionenvironment\" WHERE \"region_id\" = :region_id";
+
+            using NpgsqlConnection conn = new(m_connectionString);
+            using NpgsqlCommand cmd = new(query, conn);
+
+            cmd.Parameters.Add(_Database.CreateParameter("region_id", regionUUID));
+            conn.Open();
+
+            using NpgsqlDataReader result = cmd.ExecuteReader();
+
+            return !result.Read() ? string.Empty : Convert.ToString(result["llsd_settings"]);
         }
 
         public void StoreRegionEnvironmentSettings(UUID regionUUID, string settings)
         {
+            string query = "INSERT INTO \"regionenvironment\" (\"region_id\", \"llsd_settings\") VALUES (:region_id, :llsd_settings)" +
+                           "ON CONFLICT (\"region_id\") DO UPDATE SET \"llsd_settings\" = EXCLUDED.\"llsd_settings\";";
+
+            using (NpgsqlConnection conn = new(m_connectionString))
+            using (NpgsqlCommand cmd = new(query, conn))
             {
-                string sql = "DELETE FROM regionenvironment WHERE region_id = :region_id ;";
-
-                using (NpgsqlConnection conn = new NpgsqlConnection(m_connectionString))
-                using (NpgsqlCommand cmd = new NpgsqlCommand(sql, conn))
-                {
-                    cmd.Parameters.Add(_Database.CreateParameter("region_id", regionUUID));
-                    conn.Open();
-                    cmd.ExecuteNonQuery();
-                }
-
-                sql = "INSERT INTO regionenvironment (region_id, llsd_settings) VALUES (:region_id, :llsd_settings) ;";
-
-                using (NpgsqlConnection conn = new NpgsqlConnection(m_connectionString))
-                using (NpgsqlCommand cmd = new NpgsqlCommand(sql, conn))
-                {
-                    cmd.Parameters.Add(_Database.CreateParameter("region_id", regionUUID));
-                    cmd.Parameters.Add(_Database.CreateParameter("llsd_settings", settings));
-
-                    conn.Open();
-                    cmd.ExecuteNonQuery();
-                }
+                cmd.Parameters.Add(_Database.CreateParameter("region_id", regionUUID));
+                cmd.Parameters.Add(_Database.CreateParameter("llsd_settings", settings));
+                conn.Open();
+                cmd.ExecuteNonQuery();
             }
         }
 
         public void RemoveRegionEnvironmentSettings(UUID regionUUID)
         {
-            string sql = "delete from regionenvironment where region_id = :region_id ;";
-            using (NpgsqlConnection conn = new NpgsqlConnection(m_connectionString))
-            using (NpgsqlCommand cmd = new NpgsqlCommand(sql, conn))
-            {
-                cmd.Parameters.Add(_Database.CreateParameter("region_id", regionUUID));
+            string query = "DELETE FROM \"regionenvironment\" WHERE \"region_id\" = :region_id ;";
 
-                conn.Open();
-                cmd.ExecuteNonQuery();
-            }
+            using NpgsqlConnection conn = new(m_connectionString);
+            using NpgsqlCommand cmd = new(query, conn);
+
+            cmd.Parameters.Add(_Database.CreateParameter("region_id", regionUUID));
+
+            conn.Open();
+            cmd.ExecuteNonQuery();
         }
         #endregion
 
@@ -870,10 +859,11 @@ namespace OpenSim.Data.PGSQL
         /// <returns></returns>
         public RegionSettings LoadRegionSettings(UUID regionUUID)
         {
-            string sql = @"select * from regionsettings where ""regionUUID"" = :regionUUID";
             RegionSettings regionSettings = null;
-            using (NpgsqlConnection conn = new NpgsqlConnection(m_connectionString))
-            using (NpgsqlCommand cmd = new NpgsqlCommand(sql, conn))
+            string query = "SELECT * FROM \"regionsettings\" WHERE \"regionUUID\" = :regionUUID";
+
+            using (NpgsqlConnection conn = new(m_connectionString))
+            using (NpgsqlCommand cmd = new(query, conn))
             {
                 cmd.Parameters.Add(_Database.CreateParameter("regionUUID", regionUUID));
                 conn.Open();
@@ -911,16 +901,18 @@ namespace OpenSim.Data.PGSQL
         /// <param name="regionSettings">region settings.</param>
         public void StoreRegionSettings(RegionSettings regionSettings)
         {
-            const string queryString = """
-                         INSERT INTO regionsettings ( "regionUUID", block_terraform, block_fly, allow_damage, restrict_pushing,
-                         allow_land_resell, allow_land_join_divide, block_show_in_search, agent_limit, object_bonus,
-                         maturity, disable_scripts, disable_collisions, disable_physics, terrain_texture_1, terrain_texture_2,
-                         terrain_texture_3, terrain_texture_4, elevation_1_nw, elevation_2_nw, elevation_1_ne, elevation_2_ne,
-                         elevation_1_se, elevation_2_se, elevation_1_sw, elevation_2_sw, water_height, terrain_raise_limit,
-                         terrain_lower_limit, use_estate_sun, fixed_sun, sun_position, covenant, covenant_datetime, "Sandbox",
-                         sunvectorx, sunvectory, sunvectorz, loaded_creation_datetime, loaded_creation_id, "map_tile_ID",
-                         block_search, casino, "TelehubObject", "parcel_tile_ID", "cacheID", "TerrainPBR1", "TerrainPBR2",
-                         "TerrainPBR3", "TerrainPBR4")
+            string query = @"
+                         INSERT INTO ""regionsettings"" ( ""regionUUID"", ""block_terraform"", ""block_fly"", ""allow_damage"",
+                         ""restrict_pushing"", ""allow_land_resell"", ""allow_land_join_divide"", ""block_show_in_search"",
+                         ""agent_limit"", ""object_bonus"", ""maturity"", ""disable_scripts"", ""disable_collisions"",
+                         ""disable_physics"", ""terrain_texture_1"", ""terrain_texture_2"", ""terrain_texture_3"", ""terrain_texture_4"",
+                         ""elevation_1_nw"", ""elevation_2_nw"", ""elevation_1_ne"", ""elevation_2_ne"",
+                         ""elevation_1_se"", ""elevation_2_se"", ""elevation_1_sw"", ""elevation_2_sw"",
+                         ""water_height"", ""terrain_raise_limit"", ""terrain_lower_limit"", ""use_estate_sun"", ""fixed_sun"",
+                         ""sun_position"", ""covenant"", ""covenant_datetime"", ""Sandbox"",
+                         ""sunvectorx"", ""sunvectory"", ""sunvectorz"", ""loaded_creation_datetime"", ""loaded_creation_id"",
+                         ""map_tile_ID"", ""block_search"", ""casino"", ""TelehubObject"", ""parcel_tile_ID"", ""cacheID"",
+                         ""TerrainPBR1"", ""TerrainPBR2"", ""TerrainPBR3"", ""TerrainPBR4"")
                          VALUES
                          (:RegionUUID, :block_terraform, :block_fly, :allow_damage, :restrict_pushing, :allow_land_resell,
                          :allow_land_join_divide, :block_show_in_search, :agent_limit, :object_bonus, :maturity, :disable_scripts,
@@ -931,46 +923,52 @@ namespace OpenSim.Data.PGSQL
                          :sunvectory, :sunvectorz, :Loaded_Creation_DateTime, :Loaded_Creation_ID, :map_tile_ID,
                          :block_search, :casino, :TelehubObject, :ParcelImageID, :cacheID, :TerrainPBR1, :TerrainPBR2,
                          :TerrainPBR3, :TerrainPBR4)
-                         ON CONFLICT ("regionUUID")
-                         DO UPDATE SET "regionUUID" = :RegionUUID, block_terraform = :block_terraform, block_fly = :block_fly,
-                         allow_damage = :allow_damage, restrict_pushing = :restrict_pushing, allow_land_resell = :allow_land_resell,
-                         allow_land_join_divide = :allow_land_join_divide, block_show_in_search = :block_show_in_search,
-                         agent_limit = :agent_limit, object_bonus = :object_bonus, maturity = :maturity, disable_scripts = :disable_scripts,
-                         disable_collisions = :disable_collisions, disable_physics = :disable_physics, terrain_texture_1 = :terrain_texture_1,
-                         terrain_texture_2 = :terrain_texture_2, terrain_texture_3 = :terrain_texture_3, terrain_texture_4 = :terrain_texture_4,
-                         elevation_1_nw = :elevation_1_nw, elevation_2_nw = :elevation_2_nw, elevation_1_ne = :elevation_1_ne,
-                         elevation_2_ne = :elevation_2_ne, elevation_1_se = :elevation_1_se, elevation_2_se = :elevation_2_se,
-                         elevation_1_sw = :elevation_1_sw, elevation_2_sw = :elevation_2_sw, water_height = :water_height,
-                         terrain_raise_limit = :terrain_raise_limit, terrain_lower_limit = :terrain_lower_limit,
-                         use_estate_sun = :use_estate_sun, fixed_sun = :fixed_sun, sun_position = :sun_position, covenant = :covenant,
-                         covenant_datetime = :covenant_datetime, "Sandbox" = :Sandbox, sunvectorx = :sunvectorx,
-                         sunvectory = :sunvectory, sunvectorz = :sunvectorz, loaded_creation_datetime = :Loaded_Creation_DateTime,
-                         loaded_creation_id = :Loaded_Creation_ID, "map_tile_ID" = :map_tile_ID, block_search = :block_search,
-                         casino = :casino, "TelehubObject" = :TelehubObject, "parcel_tile_ID" = :ParcelImageID, "cacheID" = :cacheID,
-                         "TerrainPBR1" = :TerrainPBR1, "TerrainPBR2" = :TerrainPBR2, "TerrainPBR3" = :TerrainPBR3,
-                         "TerrainPBR4" = :TerrainPBR4
-                         """;
+                         ON CONFLICT (""regionUUID"") DO UPDATE SET
+                         ""block_terraform"" = EXCLUDED.""block_terraform"",
+                         ""block_fly"" = EXCLUDED.""block_fly"", ""allow_damage"" = EXCLUDED.""allow_damage"",
+                         ""restrict_pushing"" = EXCLUDED.""restrict_pushing"", ""allow_land_resell"" = EXCLUDED.""allow_land_resell"",
+                         ""allow_land_join_divide"" = EXCLUDED.""allow_land_join_divide"", ""block_show_in_search"" = EXCLUDED.""block_show_in_search"",
+                         ""agent_limit"" = EXCLUDED.""agent_limit"", ""object_bonus"" = EXCLUDED.""object_bonus"", ""maturity"" = EXCLUDED.""maturity"",
+                         ""disable_scripts"" = EXCLUDED.""disable_scripts"", ""disable_collisions"" = EXCLUDED.""disable_collisions"",
+                         ""disable_physics"" = EXCLUDED.""disable_physics"",
+                         ""terrain_texture_1"" = EXCLUDED.""terrain_texture_1"", ""terrain_texture_2"" = EXCLUDED.""terrain_texture_2"",
+                         ""terrain_texture_3"" = EXCLUDED.""terrain_texture_3"", ""terrain_texture_4"" = EXCLUDED.""terrain_texture_4"",
+                         ""elevation_1_nw"" = EXCLUDED.""elevation_1_nw"", ""elevation_2_nw"" = EXCLUDED.""elevation_2_nw"",
+                         ""elevation_1_ne"" = EXCLUDED.""elevation_1_ne"", ""elevation_2_ne"" = EXCLUDED.""elevation_2_ne"",
+                         ""elevation_1_se"" = EXCLUDED.""elevation_1_se"", ""elevation_2_se"" = EXCLUDED.""elevation_2_se"",
+                         ""elevation_1_sw"" = EXCLUDED.""elevation_1_sw"", ""elevation_2_sw"" = EXCLUDED.""elevation_2_sw"",
+                         ""water_height"" = EXCLUDED.""water_height"",
+                         ""terrain_raise_limit"" = EXCLUDED.""terrain_raise_limit"", ""terrain_lower_limit"" = EXCLUDED.""terrain_lower_limit"",
+                         ""use_estate_sun"" = EXCLUDED.""use_estate_sun"", ""fixed_sun"" = EXCLUDED.""fixed_sun"",
+                         ""sun_position"" = EXCLUDED.""sun_position"", ""covenant"" = EXCLUDED.""covenant"", ""covenant_datetime"" = EXCLUDED.""covenant_datetime"",
+                         ""Sandbox"" = EXCLUDED.""Sandbox"", ""sunvectorx"" = EXCLUDED.""sunvectorx"", ""sunvectory"" = EXCLUDED.""sunvectory"",
+                         ""sunvectorz"" = EXCLUDED.""sunvectorz"", ""loaded_creation_datetime"" = EXCLUDED.""loaded_creation_datetime"",
+                         ""loaded_creation_id"" = EXCLUDED.""loaded_creation_id"", ""map_tile_ID"" = EXCLUDED.""map_tile_ID"",
+                         ""block_search"" = EXCLUDED.""block_search"", ""casino"" = EXCLUDED.""casino"",
+                         ""TelehubObject"" = EXCLUDED.""TelehubObject"", ""parcel_tile_ID"" = EXCLUDED.""parcel_tile_ID"",
+                         ""cacheID"" = EXCLUDED.""cacheID"",
+                         ""TerrainPBR1"" = EXCLUDED.""TerrainPBR1"", ""TerrainPBR2"" = EXCLUDED.""TerrainPBR2"",
+                         ""TerrainPBR3"" = EXCLUDED.""TerrainPBR3"", ""TerrainPBR4"" = EXCLUDED.""TerrainPBR4"" ";
 
-            using (NpgsqlConnection connection = new(m_connectionString))
+            using (NpgsqlConnection conn = new(m_connectionString))
             {
-                connection.Open();
-                NpgsqlCommand command = new NpgsqlCommand(queryString, connection, connection.BeginTransaction());
-                using (command)
+                conn.Open();
+                using NpgsqlTransaction transaction = conn.BeginTransaction();
+                using NpgsqlCommand command = new(query, conn, transaction);
+                try
                 {
-                    try
-                    {
-                        command.Parameters.AddRange(CreateRegionSettingParameters(regionSettings));
-                        command.ExecuteNonQuery();
-                        command.Transaction.Commit();
-                    }
-                    catch (Exception e)
-                    {
-                        Console.WriteLine(e);
-                        command.Transaction.Rollback();
-                        throw;
-                    }
+                    command.Parameters.AddRange(CreateRegionSettingParameters(regionSettings));
+                    command.ExecuteNonQuery();
+                    command.Transaction.Commit();
+                }
+                catch (Exception e)
+                {
+                    Console.WriteLine(e);
+                    command.Transaction.Rollback();
+                    throw;
                 }
             }
+            
             SaveSpawnPoints(regionSettings);
         }
 
@@ -989,66 +987,62 @@ namespace OpenSim.Data.PGSQL
         private static RegionSettings BuildRegionSettings(IDataRecord row)
         {
             //TODO change this is some more generic code so we doesnt have to change it every time a new field is added?
-            RegionSettings newSettings = new RegionSettings();
+            RegionSettings newSettings = new()
+            {
+                RegionUUID = new UUID((Guid)row["regionUUID"]),
+                BlockTerraform = Convert.ToBoolean(row["block_terraform"]),
+                AllowDamage = Convert.ToBoolean(row["allow_damage"]),
+                BlockFly = Convert.ToBoolean(row["block_fly"]),
+                RestrictPushing = Convert.ToBoolean(row["restrict_pushing"]),
+                AllowLandResell = Convert.ToBoolean(row["allow_land_resell"]),
+                AllowLandJoinDivide = Convert.ToBoolean(row["allow_land_join_divide"]),
+                BlockShowInSearch = Convert.ToBoolean(row["block_show_in_search"]),
+                AgentLimit = Convert.ToInt32(row["agent_limit"]),
+                ObjectBonus = Convert.ToDouble(row["object_bonus"]),
+                Maturity = Convert.ToInt32(row["maturity"]),
+                DisableScripts = Convert.ToBoolean(row["disable_scripts"]),
+                DisableCollisions = Convert.ToBoolean(row["disable_collisions"]),
+                DisablePhysics = Convert.ToBoolean(row["disable_physics"]),
+                TerrainTexture1 = new UUID((Guid)row["terrain_texture_1"]),
+                TerrainTexture2 = new UUID((Guid)row["terrain_texture_2"]),
+                TerrainTexture3 = new UUID((Guid)row["terrain_texture_3"]),
+                TerrainTexture4 = new UUID((Guid)row["terrain_texture_4"]),
+                Elevation1NW = Convert.ToDouble(row["elevation_1_nw"]),
+                Elevation2NW = Convert.ToDouble(row["elevation_2_nw"]),
+                Elevation1NE = Convert.ToDouble(row["elevation_1_ne"]),
+                Elevation2NE = Convert.ToDouble(row["elevation_2_ne"]),
+                Elevation1SE = Convert.ToDouble(row["elevation_1_se"]),
+                Elevation2SE = Convert.ToDouble(row["elevation_2_se"]),
+                Elevation1SW = Convert.ToDouble(row["elevation_1_sw"]),
+                Elevation2SW = Convert.ToDouble(row["elevation_2_sw"]),
+                WaterHeight = Convert.ToDouble(row["water_height"]),
+                TerrainRaiseLimit = Convert.ToDouble(row["terrain_raise_limit"]),
+                TerrainLowerLimit = Convert.ToDouble(row["terrain_lower_limit"]),
+                UseEstateSun = Convert.ToBoolean(row["use_estate_sun"]),
+                Sandbox = Convert.ToBoolean(row["Sandbox"]),
+                FixedSun = Convert.ToBoolean(row["fixed_sun"]),
+                SunPosition = Convert.ToDouble(row["sun_position"]),
+                SunVector = new Vector3(Convert.ToSingle(row["sunvectorx"]),
+                                        Convert.ToSingle(row["sunvectory"]),
+                                        Convert.ToSingle(row["sunvectorz"])),
+                Covenant = new UUID((Guid)row["covenant"]),
+                CovenantChangedDateTime = Convert.ToInt32(row["covenant_datetime"]),
+                LoadedCreationDateTime = Convert.ToInt32(row["loaded_creation_datetime"]),
 
-            newSettings.RegionUUID = new UUID((Guid)row["regionUUID"]);
-            newSettings.BlockTerraform = Convert.ToBoolean(row["block_terraform"]);
-            newSettings.AllowDamage = Convert.ToBoolean(row["allow_damage"]);
-            newSettings.BlockFly = Convert.ToBoolean(row["block_fly"]);
-            newSettings.RestrictPushing = Convert.ToBoolean(row["restrict_pushing"]);
-            newSettings.AllowLandResell = Convert.ToBoolean(row["allow_land_resell"]);
-            newSettings.AllowLandJoinDivide = Convert.ToBoolean(row["allow_land_join_divide"]);
-            newSettings.BlockShowInSearch = Convert.ToBoolean(row["block_show_in_search"]);
-            newSettings.AgentLimit = Convert.ToInt32(row["agent_limit"]);
-            newSettings.ObjectBonus = Convert.ToDouble(row["object_bonus"]);
-            newSettings.Maturity = Convert.ToInt32(row["maturity"]);
-            newSettings.DisableScripts = Convert.ToBoolean(row["disable_scripts"]);
-            newSettings.DisableCollisions = Convert.ToBoolean(row["disable_collisions"]);
-            newSettings.DisablePhysics = Convert.ToBoolean(row["disable_physics"]);
-            newSettings.TerrainTexture1 = new UUID((Guid)row["terrain_texture_1"]);
-            newSettings.TerrainTexture2 = new UUID((Guid)row["terrain_texture_2"]);
-            newSettings.TerrainTexture3 = new UUID((Guid)row["terrain_texture_3"]);
-            newSettings.TerrainTexture4 = new UUID((Guid)row["terrain_texture_4"]);
-            newSettings.Elevation1NW = Convert.ToDouble(row["elevation_1_nw"]);
-            newSettings.Elevation2NW = Convert.ToDouble(row["elevation_2_nw"]);
-            newSettings.Elevation1NE = Convert.ToDouble(row["elevation_1_ne"]);
-            newSettings.Elevation2NE = Convert.ToDouble(row["elevation_2_ne"]);
-            newSettings.Elevation1SE = Convert.ToDouble(row["elevation_1_se"]);
-            newSettings.Elevation2SE = Convert.ToDouble(row["elevation_2_se"]);
-            newSettings.Elevation1SW = Convert.ToDouble(row["elevation_1_sw"]);
-            newSettings.Elevation2SW = Convert.ToDouble(row["elevation_2_sw"]);
-            newSettings.WaterHeight = Convert.ToDouble(row["water_height"]);
-            newSettings.TerrainRaiseLimit = Convert.ToDouble(row["terrain_raise_limit"]);
-            newSettings.TerrainLowerLimit = Convert.ToDouble(row["terrain_lower_limit"]);
-            newSettings.UseEstateSun = Convert.ToBoolean(row["use_estate_sun"]);
-            newSettings.Sandbox = Convert.ToBoolean(row["Sandbox"]);
-            newSettings.FixedSun = Convert.ToBoolean(row["fixed_sun"]);
-            newSettings.SunPosition = Convert.ToDouble(row["sun_position"]);
-            newSettings.SunVector = new Vector3(
-                                                 Convert.ToSingle(row["sunvectorx"]),
-                                                 Convert.ToSingle(row["sunvectory"]),
-                                                 Convert.ToSingle(row["sunvectorz"])
-                                                 );
-            newSettings.Covenant = new UUID((Guid)row["covenant"]);
-            newSettings.CovenantChangedDateTime = Convert.ToInt32(row["covenant_datetime"]);
-            newSettings.LoadedCreationDateTime = Convert.ToInt32(row["loaded_creation_datetime"]);
+                LoadedCreationID = ((row["loaded_creation_id"] is DBNull) ? string.Empty : (string)row["loaded_creation_id"]),
 
-            if (row["loaded_creation_id"] is DBNull)
-                newSettings.LoadedCreationID = "";
-            else
-                newSettings.LoadedCreationID = (String)row["loaded_creation_id"];
+                TerrainPBR1 = new UUID((Guid)row["TerrainPBR1"]),
+                TerrainPBR2 = new UUID((Guid)row["TerrainPBR2"]),
+                TerrainPBR3 = new UUID((Guid)row["TerrainPBR3"]),
+                TerrainPBR4 = new UUID((Guid)row["TerrainPBR4"]),
 
-            newSettings.TerrainImageID = new UUID((string)row["map_tile_ID"]);
-            newSettings.ParcelImageID = new UUID((Guid)row["parcel_tile_ID"]);
-            newSettings.TelehubObject = new UUID((Guid)row["TelehubObject"]);
+                TerrainImageID = new UUID((string)row["map_tile_ID"]),
+                ParcelImageID = new UUID((Guid)row["parcel_tile_ID"]),
+                TelehubObject = new UUID((Guid)row["TelehubObject"])
+            };
 
-            if (!(row["cacheID"] is DBNull))
+            if (row["cacheID"] is not DBNull)
                 newSettings.CacheID = new UUID((Guid)row["cacheID"]);
-
-            newSettings.TerrainPBR1 = new UUID((Guid)row["TerrainPBR1"]);
-            newSettings.TerrainPBR2 = new UUID((Guid)row["TerrainPBR2"]);
-            newSettings.TerrainPBR3 = new UUID((Guid)row["TerrainPBR3"]);
-            newSettings.TerrainPBR4 = new UUID((Guid)row["TerrainPBR4"]);
 
             return newSettings;
         }
@@ -1058,52 +1052,65 @@ namespace OpenSim.Data.PGSQL
         /// </summary>
         /// <param name="row">datarecord with land data</param>
         /// <returns></returns>
-        private static LandData BuildLandData(IDataRecord row)
+        private static LandData BuildLandData(NpgsqlDataReader row)
         {
-            LandData newData = new LandData();
+            LandData newData = new()
+            {
+                GlobalID = new UUID((Guid)row["UUID"]),
+                LocalID = Convert.ToInt32(row["LocalLandID"]),
 
-            newData.GlobalID = new UUID((Guid)row["UUID"]);
-            newData.LocalID = Convert.ToInt32(row["LocalLandID"]);
+                // Bitmap is a byte[512]
+                Bitmap = (Byte[])row["Bitmap"],
 
-            // Bitmap is a byte[512]
-            newData.Bitmap = (Byte[])row["Bitmap"];
+                Name = (string)row["Name"],
+                Description = (string)row["Description"],
+                OwnerID = new UUID((Guid)row["OwnerUUID"]),
+                IsGroupOwned = Convert.ToBoolean(row["IsGroupOwned"]),
+                Area = Convert.ToInt32(row["Area"]),
+                AuctionID = Convert.ToUInt32(row["AuctionID"]), //Unemplemented
+                Category = (ParcelCategory)Convert.ToInt32(row["Category"]),
+                //Enum libsecondlife.Parcel.ParcelCategory
+                ClaimDate = Convert.ToInt32(row["ClaimDate"]),
+                ClaimPrice = Convert.ToInt32(row["ClaimPrice"]),
+                GroupID = new UUID((Guid)row["GroupUUID"]),
+                SalePrice = Convert.ToInt32(row["SalePrice"]),
+                Status = (ParcelStatus)Convert.ToInt32(row["LandStatus"]),
+                //Enum. libsecondlife.Parcel.ParcelStatus
+                Flags = Convert.ToUInt32(row["LandFlags"]),
+                LandingType = Convert.ToByte(row["LandingType"]),
+                MediaAutoScale = Convert.ToByte(row["MediaAutoScale"]),
+                MediaID = new UUID((Guid)row["MediaTextureUUID"]),
+                MediaURL = (string)row["MediaURL"],
+                MusicURL = (string)row["MusicURL"],
+                PassHours = Convert.ToSingle(row["PassHours"]),
+                PassPrice = Convert.ToInt32(row["PassPrice"]),
 
-            newData.Name = (string)row["Name"];
-            newData.Description = (string)row["Description"];
-            newData.OwnerID = new UUID((Guid)row["OwnerUUID"]);
-            newData.IsGroupOwned = Convert.ToBoolean(row["IsGroupOwned"]);
-            newData.Area = Convert.ToInt32(row["Area"]);
-            newData.AuctionID = Convert.ToUInt32(row["AuctionID"]); //Unemplemented
-            newData.Category = (ParcelCategory)Convert.ToInt32(row["Category"]);
-            //Enum libsecondlife.Parcel.ParcelCategory
-            newData.ClaimDate = Convert.ToInt32(row["ClaimDate"]);
-            newData.ClaimPrice = Convert.ToInt32(row["ClaimPrice"]);
-            newData.GroupID = new UUID((Guid)row["GroupUUID"]);
-            newData.SalePrice = Convert.ToInt32(row["SalePrice"]);
-            newData.Status = (ParcelStatus)Convert.ToInt32(row["LandStatus"]);
-            //Enum. libsecondlife.Parcel.ParcelStatus
-            newData.Flags = Convert.ToUInt32(row["LandFlags"]);
-            newData.LandingType = Convert.ToByte(row["LandingType"]);
-            newData.MediaAutoScale = Convert.ToByte(row["MediaAutoScale"]);
-            newData.MediaID = new UUID((Guid)row["MediaTextureUUID"]);
-            newData.MediaURL = (string)row["MediaURL"];
-            newData.MusicURL = (string)row["MusicURL"];
-            newData.PassHours = Convert.ToSingle(row["PassHours"]);
-            newData.PassPrice = Convert.ToInt32(row["PassPrice"]);
+                //            UUID authedbuyer;
+                //            UUID snapshotID;
+                //
+                //            if (UUID.TryParse((string)row["AuthBuyerID"], out authedbuyer))
+                //                newData.AuthBuyerID = authedbuyer;
+                //
+                //            if (UUID.TryParse((string)row["SnapshotUUID"], out snapshotID))
+                //                newData.SnapshotID = snapshotID;
+                AuthBuyerID = new UUID((Guid)row["AuthbuyerID"]),
+                SnapshotID = new UUID((Guid)row["SnapshotUUID"]),
 
-            //            UUID authedbuyer;
-            //            UUID snapshotID;
-            //
-            //            if (UUID.TryParse((string)row["AuthBuyerID"], out authedbuyer))
-            //                newData.AuthBuyerID = authedbuyer;
-            //
-            //            if (UUID.TryParse((string)row["SnapshotUUID"], out snapshotID))
-            //                newData.SnapshotID = snapshotID;
-            newData.AuthBuyerID = new UUID((Guid)row["AuthBuyerID"]);
-            newData.SnapshotID = new UUID((Guid)row["SnapshotUUID"]);
+                OtherCleanTime = Convert.ToInt32(row["OtherCleanTime"]),
+                Dwell = Convert.ToSingle(row["Dwell"]),
 
-            newData.OtherCleanTime = Convert.ToInt32(row["OtherCleanTime"]);
-            newData.Dwell = Convert.ToSingle(row["Dwell"]);
+                ParcelAccessList = new List<LandAccessEntry>(),
+                MediaDescription = (string)row["MediaDescription"],
+                MediaType = (string)row["MediaType"],
+
+                MediaLoop = Convert.ToBoolean(row["MediaLoop"]),
+                ObscureMusic = Convert.ToBoolean(row["ObscureMusic"]),
+                ObscureMedia = Convert.ToBoolean(row["ObscureMedia"]),
+
+                SeeAVs = Convert.ToBoolean(row["SeeAVs"]),
+                AnyAVSounds = Convert.ToBoolean(row["AnyAVSounds"]),
+                GroupAVSounds = Convert.ToBoolean(row["GroupAVSounds"])
+            };
 
             try
             {
@@ -1118,25 +1125,15 @@ namespace OpenSim.Data.PGSQL
             {
                 newData.UserLocation = Vector3.Zero;
                 newData.UserLookAt = Vector3.Zero;
-                _Log.ErrorFormat("[PARCEL]: unable to get parcel telehub settings for {1}", newData.Name);
+                m_Log.ErrorFormat("[PARCEL]: unable to get parcel telehub settings for {0}", newData.Name);
             }
 
-            newData.ParcelAccessList = new List<LandAccessEntry>();
-            newData.MediaDescription = (string)row["MediaDescription"];
-            newData.MediaType = (string)row["MediaType"];
             string[] sizes = ((string)row["MediaSize"]).Split(',');
             if (sizes.Length > 1)
             {
                 newData.MediaWidth = Convert.ToInt32(sizes[0]);
                 newData.MediaHeight = Convert.ToInt32(sizes[1]);
             }
-            newData.MediaLoop = Convert.ToBoolean(row["MediaLoop"]);
-            newData.ObscureMusic = Convert.ToBoolean(row["ObscureMusic"]);
-            newData.ObscureMedia = Convert.ToBoolean(row["ObscureMedia"]);
-
-            newData.SeeAVs = Convert.ToBoolean(row["SeeAVs"]);
-            newData.AnyAVSounds = Convert.ToBoolean(row["AnyAVSounds"]);
-            newData.GroupAVSounds = Convert.ToBoolean(row["GroupAVSounds"]);
 
             if (row["environment"] is DBNull)
             {
@@ -1175,12 +1172,14 @@ namespace OpenSim.Data.PGSQL
         /// </summary>
         /// <param name="row">datarecord with landaccess data</param>
         /// <returns></returns>
-        private static LandAccessEntry BuildLandAccessData(IDataRecord row)
+        private static LandAccessEntry BuildLandAccessData(NpgsqlDataReader row)
         {
-            LandAccessEntry entry = new LandAccessEntry();
-            entry.AgentID = new UUID((Guid)row["AccessUUID"]);
-            entry.Flags = (AccessList)Convert.ToInt32(row["Flags"]);
-            entry.Expires = Convert.ToInt32(row["Expires"]);
+            LandAccessEntry entry = new()
+            {
+                AgentID = new UUID((Guid)row["AccessUUID"]),
+                Flags = (AccessList)Convert.ToInt32(row["Flags"]),
+                Expires = Convert.ToInt32(row["Expires"])
+            };
             return entry;
         }
 
@@ -1189,102 +1188,112 @@ namespace OpenSim.Data.PGSQL
         /// </summary>
         /// <param name="primRow">datarecord</param>
         /// <returns></returns>
-        private static SceneObjectPart BuildPrim(IDataRecord primRow)
+        private static SceneObjectPart BuildPrim(NpgsqlDataReader primRow)
         {
-            SceneObjectPart prim = new SceneObjectPart();
+            SceneObjectPart prim = new()
+            {
+                UUID = new UUID((Guid)primRow["UUID"]),
+                // explicit conversion of integers is required, which sort
+                // of sucks.  No idea if there is a shortcut here or not.
+                CreationDate = Convert.ToInt32(primRow["CreationDate"]),
+                Name = (string)primRow["Name"],
+                // various text fields
+                Text = (string)primRow["Text"],
+                Color = Color.FromArgb(Convert.ToInt32(primRow["ColorA"]),
+                                            Convert.ToInt32(primRow["ColorR"]),
+                                            Convert.ToInt32(primRow["ColorG"]),
+                                            Convert.ToInt32(primRow["ColorB"])),
+                Description = (string)primRow["Description"],
+                SitName = (string)primRow["SitName"],
+                TouchName = (string)primRow["TouchName"],
+                // permissions
+                Flags = (PrimFlags)Convert.ToUInt32(primRow["ObjectFlags"]),
+                //prim.creatorID = new UUID((Guid)primRow["creatorID"]);
+                CreatorIdentification = (string)primRow["CreatorID"].ToString(),
+                OwnerID = new UUID((Guid)primRow["OwnerID"]),
+                GroupID = new UUID((Guid)primRow["GroupID"]),
+                LastOwnerID = new UUID((Guid)primRow["LastOwnerID"]),
 
-            prim.UUID = new UUID((Guid)primRow["UUID"]);
-            // explicit conversion of integers is required, which sort
-            // of sucks.  No idea if there is a shortcut here or not.
-            prim.CreationDate = Convert.ToInt32(primRow["CreationDate"]);
-            prim.Name = (string)primRow["Name"];
-            // various text fields
-            prim.Text = (string)primRow["Text"];
-            prim.Color = Color.FromArgb(Convert.ToInt32(primRow["ColorA"]),
-                                        Convert.ToInt32(primRow["ColorR"]),
-                                        Convert.ToInt32(primRow["ColorG"]),
-                                        Convert.ToInt32(primRow["ColorB"]));
-            prim.Description = (string)primRow["Description"];
-            prim.SitName = (string)primRow["SitName"];
-            prim.TouchName = (string)primRow["TouchName"];
-            // permissions
-            prim.Flags = (PrimFlags)Convert.ToUInt32(primRow["ObjectFlags"]);
-            //prim.creatorID = new UUID((Guid)primRow["creatorID"]);
-            prim.CreatorIdentification = (string)primRow["CreatorID"].ToString();
-            prim.OwnerID = new UUID((Guid)primRow["OwnerID"]);
-            prim.GroupID = new UUID((Guid)primRow["GroupID"]);
-            prim.LastOwnerID = new UUID((Guid)primRow["LastOwnerID"]);
-            
-            if (primRow["RezzerID"] != DBNull.Value)
-                prim.RezzerID = new UUID((Guid)primRow["RezzerID"]);
-            else
-                prim.RezzerID = UUID.Zero;
+                SitActiveRange = Convert.ToSingle(primRow["sitactrange"]),
+
+                PayPrice = [Convert.ToInt32(primRow["PayPrice"]),
+                            Convert.ToInt32(primRow["PayButton1"]), Convert.ToInt32(primRow["PayButton2"]),
+                            Convert.ToInt32(primRow["PayButton3"]), Convert.ToInt32(primRow["PayButton4"])],
+
+                Sound = new UUID((Guid)primRow["LoopedSound"]),
+                SoundGain = Convert.ToSingle(primRow["LoopedSoundGain"]),
+
+                RezzerID = ((primRow["RezzerID"] != DBNull.Value) ? new UUID((Guid)primRow["RezzerID"]) : UUID.Zero),
+
+                OwnerMask = Convert.ToUInt32(primRow["OwnerMask"]),
+                NextOwnerMask = Convert.ToUInt32(primRow["NextOwnerMask"]),
+                GroupMask = Convert.ToUInt32(primRow["GroupMask"]),
+                EveryoneMask = Convert.ToUInt32(primRow["EveryoneMask"]),
+                BaseMask = Convert.ToUInt32(primRow["BaseMask"]),
+
+                // vectors
+                OffsetPosition = new Vector3(Convert.ToSingle(primRow["PositionX"]),
+                                             Convert.ToSingle(primRow["PositionY"]),
+                                             Convert.ToSingle(primRow["PositionZ"])),
+
+                GroupPosition = new Vector3(Convert.ToSingle(primRow["GroupPositionX"]),
+                                            Convert.ToSingle(primRow["GroupPositionY"]),
+                                            Convert.ToSingle(primRow["GroupPositionZ"])),
+
+                Velocity = new Vector3(Convert.ToSingle(primRow["VelocityX"]),
+                                       Convert.ToSingle(primRow["VelocityY"]),
+                                       Convert.ToSingle(primRow["VelocityZ"])),
+
+                AngularVelocity = new Vector3(Convert.ToSingle(primRow["AngularVelocityX"]),
+                                              Convert.ToSingle(primRow["AngularVelocityY"]),
+                                              Convert.ToSingle(primRow["AngularVelocityZ"])),
+
+                Acceleration = new Vector3(Convert.ToSingle(primRow["AccelerationX"]),
+                                           Convert.ToSingle(primRow["AccelerationY"]),
+                                           Convert.ToSingle(primRow["AccelerationZ"])),
+
+                // quaternions
+                RotationOffset = new Quaternion(Convert.ToSingle(primRow["RotationX"]),
+                                                Convert.ToSingle(primRow["RotationY"]),
+                                                Convert.ToSingle(primRow["RotationZ"]),
+                                                Convert.ToSingle(primRow["RotationW"])),
+
+                SitTargetPositionLL = new Vector3(Convert.ToSingle(primRow["SitTargetOffsetX"]),
+                                                  Convert.ToSingle(primRow["SitTargetOffsetY"]),
+                                                  Convert.ToSingle(primRow["SitTargetOffsetZ"])),
+
+                SitTargetOrientationLL = new Quaternion(Convert.ToSingle(primRow["SitTargetOrientX"]),
+                                                        Convert.ToSingle(primRow["SitTargetOrientY"]),
+                                                        Convert.ToSingle(primRow["SitTargetOrientZ"]),
+                                                        Convert.ToSingle(primRow["SitTargetOrientW"])),
+
+                StandOffset = new Vector3(Convert.ToSingle(primRow["standtargetx"]),
+                                          Convert.ToSingle(primRow["standtargety"]),
+                                          Convert.ToSingle(primRow["standtargetz"])),
+
+                ScriptAccessPin = Convert.ToInt32(primRow["ScriptAccessPin"]),
+
+                SalePrice = Convert.ToInt32(primRow["SalePrice"]),
+                ObjectSaleType = Convert.ToByte(primRow["SaleType"]),
                 
-            prim.OwnerMask = Convert.ToUInt32(primRow["OwnerMask"]);
-            prim.NextOwnerMask = Convert.ToUInt32(primRow["NextOwnerMask"]);
-            prim.GroupMask = Convert.ToUInt32(primRow["GroupMask"]);
-            prim.EveryoneMask = Convert.ToUInt32(primRow["EveryoneMask"]);
-            prim.BaseMask = Convert.ToUInt32(primRow["BaseMask"]);
-            // vectors
-            prim.OffsetPosition = new Vector3(
-                                Convert.ToSingle(primRow["PositionX"]),
-                                Convert.ToSingle(primRow["PositionY"]),
-                                Convert.ToSingle(primRow["PositionZ"]));
+                Material = Convert.ToByte(primRow["Material"]),
 
-            prim.GroupPosition = new Vector3(
-                                    Convert.ToSingle(primRow["GroupPositionX"]),
-                                    Convert.ToSingle(primRow["GroupPositionY"]),
-                                    Convert.ToSingle(primRow["GroupPositionZ"]));
+                CollisionSound = new UUID((Guid)primRow["CollisionSound"]),
+                CollisionSoundVolume = Convert.ToSingle(primRow["CollisionSoundVolume"]),
+                
+                PassTouches = (bool)primRow["PassTouches"],
+                PassCollisions = (bool)primRow["PassCollisions"],
 
-            prim.Velocity = new Vector3(
-                                Convert.ToSingle(primRow["VelocityX"]),
-                                Convert.ToSingle(primRow["VelocityY"]),
-                                Convert.ToSingle(primRow["VelocityZ"]));
+                PhysicsShapeType = Convert.ToByte(primRow["PhysicsShapeType"]),
+                Density = Convert.ToSingle(primRow["Density"]),
+                GravityModifier = Convert.ToSingle(primRow["GravityModifier"]),
+                Friction = Convert.ToSingle(primRow["Friction"]),
+                Restitution = Convert.ToSingle(primRow["Restitution"]),
+                RotationAxisLocks = Convert.ToByte(primRow["RotationAxisLocks"]),
 
-            prim.AngularVelocity = new Vector3(
-                                Convert.ToSingle(primRow["AngularVelocityX"]),
-                                Convert.ToSingle(primRow["AngularVelocityY"]),
-                                Convert.ToSingle(primRow["AngularVelocityZ"]));
+                DynAttrs = ((primRow["DynAttrs"] is not DBNull && (string)primRow["DynAttrs"] != "") ? DAMap.FromXml((string)primRow["DynAttrs"]) : null)
+            };
 
-            prim.Acceleration = new Vector3(
-                                Convert.ToSingle(primRow["AccelerationX"]),
-                                Convert.ToSingle(primRow["AccelerationY"]),
-                                Convert.ToSingle(primRow["AccelerationZ"]));
-
-            // quaternions
-            prim.RotationOffset = new Quaternion(
-                                Convert.ToSingle(primRow["RotationX"]),
-                                Convert.ToSingle(primRow["RotationY"]),
-                                Convert.ToSingle(primRow["RotationZ"]),
-                                Convert.ToSingle(primRow["RotationW"]));
-
-            prim.SitTargetPositionLL = new Vector3(
-                                Convert.ToSingle(primRow["SitTargetOffsetX"]),
-                                Convert.ToSingle(primRow["SitTargetOffsetY"]),
-                                Convert.ToSingle(primRow["SitTargetOffsetZ"]));
-
-
-            prim.SitTargetOrientationLL = new Quaternion(
-                                Convert.ToSingle(primRow["SitTargetOrientX"]),
-                                Convert.ToSingle(primRow["SitTargetOrientY"]),
-                                Convert.ToSingle(primRow["SitTargetOrientZ"]),
-                                Convert.ToSingle(primRow["SitTargetOrientW"]));
-
-            prim.StandOffset = new Vector3(
-                               Convert.ToSingle(primRow["standtargetx"]),
-                               Convert.ToSingle(primRow["standtargety"]),
-                               Convert.ToSingle(primRow["standtargetz"]));
-
-            prim.SitActiveRange = Convert.ToSingle(primRow["sitactrange"]);
-
-            prim.PayPrice[0] = Convert.ToInt32(primRow["PayPrice"]);
-            prim.PayPrice[1] = Convert.ToInt32(primRow["PayButton1"]);
-            prim.PayPrice[2] = Convert.ToInt32(primRow["PayButton2"]);
-            prim.PayPrice[3] = Convert.ToInt32(primRow["PayButton3"]);
-            prim.PayPrice[4] = Convert.ToInt32(primRow["PayButton4"]);
-
-            prim.Sound = new UUID((Guid)primRow["LoopedSound"]);
-            prim.SoundGain = Convert.ToSingle(primRow["LoopedSoundGain"]);
             if (prim.Sound.IsZero())
                 prim.SoundFlags = 0;
             else
@@ -1310,45 +1319,20 @@ namespace OpenSim.Data.PGSQL
             if (Convert.ToInt16(primRow["ForceMouselook"]) != 0)
                 prim.SetForceMouselook(true);
 
-            prim.ScriptAccessPin = Convert.ToInt32(primRow["ScriptAccessPin"]);
-
             if (Convert.ToInt16(primRow["AllowedDrop"]) != 0)
                 prim.AllowedDrop = true;
 
             if (Convert.ToInt16(primRow["DieAtEdge"]) != 0)
                 prim.DIE_AT_EDGE = true;
 
-            prim.SalePrice = Convert.ToInt32(primRow["SalePrice"]);
-            prim.ObjectSaleType = Convert.ToByte(primRow["SaleType"]);
-
-            prim.Material = Convert.ToByte(primRow["Material"]);
-
-            if (!(primRow["ClickAction"] is DBNull))
+            if (primRow["ClickAction"] is not DBNull)
                 prim.ClickAction = Convert.ToByte(primRow["ClickAction"]);
 
-            prim.CollisionSound = new UUID((Guid)primRow["CollisionSound"]);
-            prim.CollisionSoundVolume = Convert.ToSingle(primRow["CollisionSoundVolume"]);
-
-            prim.PassTouches = (bool)primRow["PassTouches"];
-            prim.PassCollisions = (bool)primRow["PassCollisions"];
-
-            if (!(primRow["MediaURL"] is System.DBNull))
+            if (primRow["MediaURL"] is not DBNull)
                 prim.MediaUrl = (string)primRow["MediaURL"];
 
-            if (!(primRow["DynAttrs"] is System.DBNull) && (string)primRow["DynAttrs"] != "")
-                prim.DynAttrs = DAMap.FromXml((string)primRow["DynAttrs"]);
-            else
-                prim.DynAttrs = null;
-
-            prim.PhysicsShapeType = Convert.ToByte(primRow["PhysicsShapeType"]);
-            prim.Density = Convert.ToSingle(primRow["Density"]);
-            prim.GravityModifier = Convert.ToSingle(primRow["GravityModifier"]);
-            prim.Friction = Convert.ToSingle(primRow["Friction"]);
-            prim.Restitution = Convert.ToSingle(primRow["Restitution"]);
-            prim.RotationAxisLocks = Convert.ToByte(primRow["RotationAxisLocks"]);
-
             SOPVehicle vehicle = null;
-            if (!(primRow["Vehicle"] is System.DBNull))
+            if (primRow["Vehicle"] is not DBNull)
             {
                 vehicle = SOPVehicle.FromXml2(primRow["Vehicle"].ToString());
                 if (vehicle != null)
@@ -1356,7 +1340,7 @@ namespace OpenSim.Data.PGSQL
             }
 
             PhysicsInertiaData pdata = null;
-            if (!(primRow["PhysInertia"] is System.DBNull))
+            if (primRow["PhysInertia"] is not DBNull)
                 pdata = PhysicsInertiaData.FromXml2(primRow["PhysInertia"].ToString());
             prim.PhysicsInertia = pdata;
 
@@ -1385,36 +1369,36 @@ namespace OpenSim.Data.PGSQL
         /// </summary>
         /// <param name="shapeRow">The row.</param>
         /// <returns></returns>
-        private static PrimitiveBaseShape BuildShape(IDataRecord shapeRow)
+        private static PrimitiveBaseShape BuildShape(NpgsqlDataReader shapeRow)
         {
-            PrimitiveBaseShape baseShape = new PrimitiveBaseShape();
+            PrimitiveBaseShape baseShape = new()
+            {
+                Scale = new Vector3((float)Convert.ToDouble(shapeRow["ScaleX"]),
+                                    (float)Convert.ToDouble(shapeRow["ScaleY"]),
+                                    (float)Convert.ToDouble(shapeRow["ScaleZ"])),
 
-            baseShape.Scale = new Vector3(
-                        (float)Convert.ToDouble(shapeRow["ScaleX"]),
-                        (float)Convert.ToDouble(shapeRow["ScaleY"]),
-                        (float)Convert.ToDouble(shapeRow["ScaleZ"]));
-
-            // paths
-            baseShape.PCode = Convert.ToByte(shapeRow["PCode"]);
-            baseShape.PathBegin = Convert.ToUInt16(shapeRow["PathBegin"]);
-            baseShape.PathEnd = Convert.ToUInt16(shapeRow["PathEnd"]);
-            baseShape.PathScaleX = Convert.ToByte(shapeRow["PathScaleX"]);
-            baseShape.PathScaleY = Convert.ToByte(shapeRow["PathScaleY"]);
-            baseShape.PathShearX = Convert.ToByte(shapeRow["PathShearX"]);
-            baseShape.PathShearY = Convert.ToByte(shapeRow["PathShearY"]);
-            baseShape.PathSkew = Convert.ToSByte(shapeRow["PathSkew"]);
-            baseShape.PathCurve = Convert.ToByte(shapeRow["PathCurve"]);
-            baseShape.PathRadiusOffset = Convert.ToSByte(shapeRow["PathRadiusOffset"]);
-            baseShape.PathRevolutions = Convert.ToByte(shapeRow["PathRevolutions"]);
-            baseShape.PathTaperX = Convert.ToSByte(shapeRow["PathTaperX"]);
-            baseShape.PathTaperY = Convert.ToSByte(shapeRow["PathTaperY"]);
-            baseShape.PathTwist = Convert.ToSByte(shapeRow["PathTwist"]);
-            baseShape.PathTwistBegin = Convert.ToSByte(shapeRow["PathTwistBegin"]);
-            // profile
-            baseShape.ProfileBegin = Convert.ToUInt16(shapeRow["ProfileBegin"]);
-            baseShape.ProfileEnd = Convert.ToUInt16(shapeRow["ProfileEnd"]);
-            baseShape.ProfileCurve = Convert.ToByte(shapeRow["ProfileCurve"]);
-            baseShape.ProfileHollow = Convert.ToUInt16(shapeRow["ProfileHollow"]);
+                // paths
+                PCode = Convert.ToByte(shapeRow["PCode"]),
+                PathBegin = Convert.ToUInt16(shapeRow["PathBegin"]),
+                PathEnd = Convert.ToUInt16(shapeRow["PathEnd"]),
+                PathScaleX = Convert.ToByte(shapeRow["PathScaleX"]),
+                PathScaleY = Convert.ToByte(shapeRow["PathScaleY"]),
+                PathShearX = Convert.ToByte(shapeRow["PathShearX"]),
+                PathShearY = Convert.ToByte(shapeRow["PathShearY"]),
+                PathSkew = Convert.ToSByte(shapeRow["PathSkew"]),
+                PathCurve = Convert.ToByte(shapeRow["PathCurve"]),
+                PathRadiusOffset = Convert.ToSByte(shapeRow["PathRadiusOffset"]),
+                PathRevolutions = Convert.ToByte(shapeRow["PathRevolutions"]),
+                PathTaperX = Convert.ToSByte(shapeRow["PathTaperX"]),
+                PathTaperY = Convert.ToSByte(shapeRow["PathTaperY"]),
+                PathTwist = Convert.ToSByte(shapeRow["PathTwist"]),
+                PathTwistBegin = Convert.ToSByte(shapeRow["PathTwistBegin"]),
+                // profile
+                ProfileBegin = Convert.ToUInt16(shapeRow["ProfileBegin"]),
+                ProfileEnd = Convert.ToUInt16(shapeRow["ProfileEnd"]),
+                ProfileCurve = Convert.ToByte(shapeRow["ProfileCurve"]),
+                ProfileHollow = Convert.ToUInt16(shapeRow["ProfileHollow"])
+            };
 
             byte[] textureEntry = (byte[])shapeRow["Texture"];
             baseShape.TextureEntry = textureEntry;
@@ -1447,33 +1431,34 @@ namespace OpenSim.Data.PGSQL
         /// </summary>
         /// <param name="inventoryRow"></param>
         /// <returns></returns>
-        private static TaskInventoryItem BuildItem(IDataRecord inventoryRow)
+        private static TaskInventoryItem BuildItem(NpgsqlDataReader inventoryRow)
         {
-            TaskInventoryItem taskItem = new TaskInventoryItem();
+            TaskInventoryItem taskItem = new()
+            {
+                ItemID = new UUID((Guid)inventoryRow["itemID"]),
+                ParentPartID = new UUID((Guid)inventoryRow["primID"]),
+                AssetID = new UUID((Guid)inventoryRow["assetID"]),
+                ParentID = new UUID((Guid)inventoryRow["parentFolderID"]),
 
-            taskItem.ItemID = new UUID((Guid)inventoryRow["itemID"]);
-            taskItem.ParentPartID = new UUID((Guid)inventoryRow["primID"]);
-            taskItem.AssetID = new UUID((Guid)inventoryRow["assetID"]);
-            taskItem.ParentID = new UUID((Guid)inventoryRow["parentFolderID"]);
+                InvType = Convert.ToInt32(inventoryRow["invType"]),
+                Type = Convert.ToInt32(inventoryRow["assetType"]),
 
-            taskItem.InvType = Convert.ToInt32(inventoryRow["invType"]);
-            taskItem.Type = Convert.ToInt32(inventoryRow["assetType"]);
+                Name = (string)inventoryRow["name"],
+                Description = (string)inventoryRow["description"],
+                CreationDate = Convert.ToUInt32(inventoryRow["creationDate"]),
+                //taskItem.creatorID = new UUID((Guid)inventoryRow["creatorID"]);
+                CreatorIdentification = (string)inventoryRow["creatorID"].ToString(),
+                OwnerID = new UUID((Guid)inventoryRow["ownerID"]),
+                LastOwnerID = new UUID((Guid)inventoryRow["lastOwnerID"]),
+                GroupID = new UUID((Guid)inventoryRow["groupID"]),
 
-            taskItem.Name = (string)inventoryRow["name"];
-            taskItem.Description = (string)inventoryRow["description"];
-            taskItem.CreationDate = Convert.ToUInt32(inventoryRow["creationDate"]);
-            //taskItem.creatorID = new UUID((Guid)inventoryRow["creatorID"]);
-            taskItem.CreatorIdentification = (string)inventoryRow["creatorID"].ToString();
-            taskItem.OwnerID = new UUID((Guid)inventoryRow["ownerID"]);
-            taskItem.LastOwnerID = new UUID((Guid)inventoryRow["lastOwnerID"]);
-            taskItem.GroupID = new UUID((Guid)inventoryRow["groupID"]);
-
-            taskItem.NextPermissions = Convert.ToUInt32(inventoryRow["nextPermissions"]);
-            taskItem.CurrentPermissions = Convert.ToUInt32(inventoryRow["currentPermissions"]);
-            taskItem.BasePermissions = Convert.ToUInt32(inventoryRow["basePermissions"]);
-            taskItem.EveryonePermissions = Convert.ToUInt32(inventoryRow["everyonePermissions"]);
-            taskItem.GroupPermissions = Convert.ToUInt32(inventoryRow["groupPermissions"]);
-            taskItem.Flags = Convert.ToUInt32(inventoryRow["flags"]);
+                NextPermissions = Convert.ToUInt32(inventoryRow["nextPermissions"]),
+                CurrentPermissions = Convert.ToUInt32(inventoryRow["currentPermissions"]),
+                BasePermissions = Convert.ToUInt32(inventoryRow["basePermissions"]),
+                EveryonePermissions = Convert.ToUInt32(inventoryRow["everyonePermissions"]),
+                GroupPermissions = Convert.ToUInt32(inventoryRow["groupPermissions"]),
+                Flags = Convert.ToUInt32(inventoryRow["flags"])
+            };
 
             return taskItem;
         }
@@ -1489,28 +1474,28 @@ namespace OpenSim.Data.PGSQL
         /// <returns></returns>
         private NpgsqlParameter[] CreatePrimInventoryParameters(TaskInventoryItem taskItem)
         {
-            List<NpgsqlParameter> parameters = new List<NpgsqlParameter>();
-
-            parameters.Add(_Database.CreateParameter("itemID", taskItem.ItemID));
-            parameters.Add(_Database.CreateParameter("primID", taskItem.ParentPartID));
-            parameters.Add(_Database.CreateParameter("assetID", taskItem.AssetID));
-            parameters.Add(_Database.CreateParameter("parentFolderID", taskItem.ParentID));
-            parameters.Add(_Database.CreateParameter("invType", taskItem.InvType));
-            parameters.Add(_Database.CreateParameter("assetType", taskItem.Type));
-
-            parameters.Add(_Database.CreateParameter("name", taskItem.Name));
-            parameters.Add(_Database.CreateParameter("description", taskItem.Description));
-            parameters.Add(_Database.CreateParameter("creationDate", taskItem.CreationDate));
-            parameters.Add(_Database.CreateParameter("creatorID", taskItem.CreatorID));
-            parameters.Add(_Database.CreateParameter("ownerID", taskItem.OwnerID));
-            parameters.Add(_Database.CreateParameter("lastOwnerID", taskItem.LastOwnerID));
-            parameters.Add(_Database.CreateParameter("groupID", taskItem.GroupID));
-            parameters.Add(_Database.CreateParameter("nextPermissions", taskItem.NextPermissions));
-            parameters.Add(_Database.CreateParameter("currentPermissions", taskItem.CurrentPermissions));
-            parameters.Add(_Database.CreateParameter("basePermissions", taskItem.BasePermissions));
-            parameters.Add(_Database.CreateParameter("everyonePermissions", taskItem.EveryonePermissions));
-            parameters.Add(_Database.CreateParameter("groupPermissions", taskItem.GroupPermissions));
-            parameters.Add(_Database.CreateParameter("flags", taskItem.Flags));
+            List<NpgsqlParameter> parameters =
+            [
+                _Database.CreateParameter("itemID", taskItem.ItemID),
+                _Database.CreateParameter("primID", taskItem.ParentPartID),
+                _Database.CreateParameter("assetID", taskItem.AssetID),
+                _Database.CreateParameter("parentFolderID", taskItem.ParentID),
+                _Database.CreateParameter("invType", taskItem.InvType),
+                _Database.CreateParameter("assetType", taskItem.Type),
+                _Database.CreateParameter("name", taskItem.Name),
+                _Database.CreateParameter("description", taskItem.Description),
+                _Database.CreateParameter("creationDate", taskItem.CreationDate),
+                _Database.CreateParameter("creatorID", taskItem.CreatorID),
+                _Database.CreateParameter("ownerID", taskItem.OwnerID),
+                _Database.CreateParameter("lastOwnerID", taskItem.LastOwnerID),
+                _Database.CreateParameter("groupID", taskItem.GroupID),
+                _Database.CreateParameter("nextPermissions", taskItem.NextPermissions),
+                _Database.CreateParameter("currentPermissions", taskItem.CurrentPermissions),
+                _Database.CreateParameter("basePermissions", taskItem.BasePermissions),
+                _Database.CreateParameter("everyonePermissions", taskItem.EveryonePermissions),
+                _Database.CreateParameter("groupPermissions", taskItem.GroupPermissions),
+                _Database.CreateParameter("flags", taskItem.Flags),
+            ];
 
             return parameters.ToArray();
         }
@@ -1587,55 +1572,54 @@ namespace OpenSim.Data.PGSQL
         /// <returns></returns>
         private NpgsqlParameter[] CreateLandParameters(LandData land, UUID regionUUID)
         {
-            List<NpgsqlParameter> parameters = new List<NpgsqlParameter>();
-
-            parameters.Add(_Database.CreateParameter("UUID", land.GlobalID));
-            parameters.Add(_Database.CreateParameter("RegionUUID", regionUUID));
-            parameters.Add(_Database.CreateParameter("LocalLandID", land.LocalID));
-
-            // Bitmap is a byte[512]
-            parameters.Add(_Database.CreateParameter("Bitmap", land.Bitmap));
-
-            parameters.Add(_Database.CreateParameter("Name", land.Name));
-            parameters.Add(_Database.CreateParameter("Description", land.Description));
-            parameters.Add(_Database.CreateParameter("OwnerUUID", land.OwnerID));
-            parameters.Add(_Database.CreateParameter("IsGroupOwned", land.IsGroupOwned));
-            parameters.Add(_Database.CreateParameter("Area", land.Area));
-            parameters.Add(_Database.CreateParameter("AuctionID", land.AuctionID)); //Unemplemented
-            parameters.Add(_Database.CreateParameter("Category", (int)land.Category)); //Enum libsecondlife.Parcel.ParcelCategory
-            parameters.Add(_Database.CreateParameter("ClaimDate", land.ClaimDate));
-            parameters.Add(_Database.CreateParameter("ClaimPrice", land.ClaimPrice));
-            parameters.Add(_Database.CreateParameter("GroupUUID", land.GroupID));
-            parameters.Add(_Database.CreateParameter("SalePrice", land.SalePrice));
-            parameters.Add(_Database.CreateParameter("LandStatus", (int)land.Status)); //Enum. libsecondlife.Parcel.ParcelStatus
-            parameters.Add(_Database.CreateParameter("LandFlags", land.Flags));
-            parameters.Add(_Database.CreateParameter("LandingType", Convert.ToInt32( land.LandingType) ));
-            parameters.Add(_Database.CreateParameter("MediaAutoScale", Convert.ToInt32( land.MediaAutoScale )));
-            parameters.Add(_Database.CreateParameter("MediaTextureUUID", land.MediaID));
-            parameters.Add(_Database.CreateParameter("MediaURL", land.MediaURL));
-            parameters.Add(_Database.CreateParameter("MusicURL", land.MusicURL));
-            parameters.Add(_Database.CreateParameter("PassHours", land.PassHours));
-            parameters.Add(_Database.CreateParameter("PassPrice", land.PassPrice));
-            parameters.Add(_Database.CreateParameter("SnapshotUUID", land.SnapshotID));
-            parameters.Add(_Database.CreateParameter("UserLocationX", land.UserLocation.X));
-            parameters.Add(_Database.CreateParameter("UserLocationY", land.UserLocation.Y));
-            parameters.Add(_Database.CreateParameter("UserLocationZ", land.UserLocation.Z));
-            parameters.Add(_Database.CreateParameter("UserLookAtX", land.UserLookAt.X));
-            parameters.Add(_Database.CreateParameter("UserLookAtY", land.UserLookAt.Y));
-            parameters.Add(_Database.CreateParameter("UserLookAtZ", land.UserLookAt.Z));
-            parameters.Add(_Database.CreateParameter("AuthBuyerID", land.AuthBuyerID));
-            parameters.Add(_Database.CreateParameter("OtherCleanTime", land.OtherCleanTime));
-            parameters.Add(_Database.CreateParameter("Dwell", land.Dwell));
-            parameters.Add(_Database.CreateParameter("MediaDescription", land.MediaDescription));
-            parameters.Add(_Database.CreateParameter("MediaType", land.MediaType));
-            parameters.Add(_Database.CreateParameter("MediaWidth", land.MediaWidth));
-            parameters.Add(_Database.CreateParameter("MediaHeight", land.MediaHeight));
-            parameters.Add(_Database.CreateParameter("MediaLoop", land.MediaLoop));
-            parameters.Add(_Database.CreateParameter("ObscureMusic", land.ObscureMusic));
-            parameters.Add(_Database.CreateParameter("ObscureMedia", land.ObscureMedia));
-            parameters.Add(_Database.CreateParameter("SeeAVs", land.SeeAVs));
-            parameters.Add(_Database.CreateParameter("AnyAVSounds", land.AnyAVSounds));
-            parameters.Add(_Database.CreateParameter("GroupAVSounds", land.GroupAVSounds));
+            List<NpgsqlParameter> parameters =
+            [
+                _Database.CreateParameter("UUID", land.GlobalID),
+                _Database.CreateParameter("RegionUUID", regionUUID),
+                _Database.CreateParameter("LocalLandID", land.LocalID),
+                // Bitmap is a byte[512]
+                _Database.CreateParameter("Bitmap", land.Bitmap),
+                _Database.CreateParameter("Name", land.Name),
+                _Database.CreateParameter("Description", land.Description),
+                _Database.CreateParameter("OwnerUUID", land.OwnerID),
+                _Database.CreateParameter("IsGroupOwned", land.IsGroupOwned),
+                _Database.CreateParameter("Area", land.Area),
+                _Database.CreateParameter("AuctionID", land.AuctionID), //Unemplemented
+                _Database.CreateParameter("Category", (int)land.Category), //Enum libsecondlife.Parcel.ParcelCategory
+                _Database.CreateParameter("ClaimDate", land.ClaimDate),
+                _Database.CreateParameter("ClaimPrice", land.ClaimPrice),
+                _Database.CreateParameter("GroupUUID", land.GroupID),
+                _Database.CreateParameter("SalePrice", land.SalePrice),
+                _Database.CreateParameter("LandStatus", (int)land.Status), //Enum. libsecondlife.Parcel.ParcelStatus
+                _Database.CreateParameter("LandFlags", land.Flags),
+                _Database.CreateParameter("LandingType", Convert.ToInt32( land.LandingType) ),
+                _Database.CreateParameter("MediaAutoScale", Convert.ToInt32( land.MediaAutoScale )),
+                _Database.CreateParameter("MediaTextureUUID", land.MediaID),
+                _Database.CreateParameter("MediaURL", land.MediaURL),
+                _Database.CreateParameter("MusicURL", land.MusicURL),
+                _Database.CreateParameter("PassHours", land.PassHours),
+                _Database.CreateParameter("PassPrice", land.PassPrice),
+                _Database.CreateParameter("SnapshotUUID", land.SnapshotID),
+                _Database.CreateParameter("UserLocationX", land.UserLocation.X),
+                _Database.CreateParameter("UserLocationY", land.UserLocation.Y),
+                _Database.CreateParameter("UserLocationZ", land.UserLocation.Z),
+                _Database.CreateParameter("UserLookAtX", land.UserLookAt.X),
+                _Database.CreateParameter("UserLookAtY", land.UserLookAt.Y),
+                _Database.CreateParameter("UserLookAtZ", land.UserLookAt.Z),
+                _Database.CreateParameter("AuthBuyerID", land.AuthBuyerID),
+                _Database.CreateParameter("OtherCleanTime", land.OtherCleanTime),
+                _Database.CreateParameter("Dwell", land.Dwell),
+                _Database.CreateParameter("MediaDescription", land.MediaDescription),
+                _Database.CreateParameter("MediaType", land.MediaType),
+                _Database.CreateParameter("MediaWidth", land.MediaWidth),
+                _Database.CreateParameter("MediaHeight", land.MediaHeight),
+                _Database.CreateParameter("MediaLoop", land.MediaLoop),
+                _Database.CreateParameter("ObscureMusic", land.ObscureMusic),
+                _Database.CreateParameter("ObscureMedia", land.ObscureMedia),
+                _Database.CreateParameter("SeeAVs", land.SeeAVs),
+                _Database.CreateParameter("AnyAVSounds", land.AnyAVSounds),
+                _Database.CreateParameter("GroupAVSounds", land.GroupAVSounds),
+            ];
 
             if (land.Environment == null)
                 parameters.Add(_Database.CreateParameter("environment", ""));
@@ -1682,56 +1666,57 @@ namespace OpenSim.Data.PGSQL
         /// <returns></returns>
         private NpgsqlParameter[] CreatePrimParameters(SceneObjectPart prim, UUID sceneGroupID, UUID regionUUID)
         {
-            List<NpgsqlParameter> parameters = new List<NpgsqlParameter>();
-
-            parameters.Add(_Database.CreateParameter("UUID", prim.UUID));
-            parameters.Add(_Database.CreateParameter("RegionUUID", regionUUID));
-            parameters.Add(_Database.CreateParameter("CreationDate", prim.CreationDate));
-            parameters.Add(_Database.CreateParameter("Name", prim.Name));
-            parameters.Add(_Database.CreateParameter("SceneGroupID", sceneGroupID));
-            // the UUID of the root part for this SceneObjectGroup
-            // various text fields
-            parameters.Add(_Database.CreateParameter("Text", prim.Text));
-            parameters.Add(_Database.CreateParameter("ColorR", prim.Color.R));
-            parameters.Add(_Database.CreateParameter("ColorG", prim.Color.G));
-            parameters.Add(_Database.CreateParameter("ColorB", prim.Color.B));
-            parameters.Add(_Database.CreateParameter("ColorA", prim.Color.A));
-            parameters.Add(_Database.CreateParameter("Description", prim.Description));
-            parameters.Add(_Database.CreateParameter("SitName", prim.SitName));
-            parameters.Add(_Database.CreateParameter("TouchName", prim.TouchName));
-            // permissions
-            parameters.Add(_Database.CreateParameter("ObjectFlags", (uint)prim.Flags));
-            parameters.Add(_Database.CreateParameter("CreatorID", prim.CreatorID));
-            parameters.Add(_Database.CreateParameter("OwnerID", prim.OwnerID));
-            parameters.Add(_Database.CreateParameter("GroupID", prim.GroupID));
-            parameters.Add(_Database.CreateParameter("LastOwnerID", prim.LastOwnerID));
-            parameters.Add(_Database.CreateParameter("RezzerID", prim.RezzerID));
-            parameters.Add(_Database.CreateParameter("OwnerMask", prim.OwnerMask));
-            parameters.Add(_Database.CreateParameter("NextOwnerMask", prim.NextOwnerMask));
-            parameters.Add(_Database.CreateParameter("GroupMask", prim.GroupMask));
-            parameters.Add(_Database.CreateParameter("EveryoneMask", prim.EveryoneMask));
-            parameters.Add(_Database.CreateParameter("BaseMask", prim.BaseMask));
-            // vectors
-            parameters.Add(_Database.CreateParameter("PositionX", prim.OffsetPosition.X));
-            parameters.Add(_Database.CreateParameter("PositionY", prim.OffsetPosition.Y));
-            parameters.Add(_Database.CreateParameter("PositionZ", prim.OffsetPosition.Z));
-            parameters.Add(_Database.CreateParameter("GroupPositionX", prim.GroupPosition.X));
-            parameters.Add(_Database.CreateParameter("GroupPositionY", prim.GroupPosition.Y));
-            parameters.Add(_Database.CreateParameter("GroupPositionZ", prim.GroupPosition.Z));
-            parameters.Add(_Database.CreateParameter("VelocityX", prim.Velocity.X));
-            parameters.Add(_Database.CreateParameter("VelocityY", prim.Velocity.Y));
-            parameters.Add(_Database.CreateParameter("VelocityZ", prim.Velocity.Z));
-            parameters.Add(_Database.CreateParameter("AngularVelocityX", prim.AngularVelocity.X));
-            parameters.Add(_Database.CreateParameter("AngularVelocityY", prim.AngularVelocity.Y));
-            parameters.Add(_Database.CreateParameter("AngularVelocityZ", prim.AngularVelocity.Z));
-            parameters.Add(_Database.CreateParameter("AccelerationX", prim.Acceleration.X));
-            parameters.Add(_Database.CreateParameter("AccelerationY", prim.Acceleration.Y));
-            parameters.Add(_Database.CreateParameter("AccelerationZ", prim.Acceleration.Z));
-            // quaternions
-            parameters.Add(_Database.CreateParameter("RotationX", prim.RotationOffset.X));
-            parameters.Add(_Database.CreateParameter("RotationY", prim.RotationOffset.Y));
-            parameters.Add(_Database.CreateParameter("RotationZ", prim.RotationOffset.Z));
-            parameters.Add(_Database.CreateParameter("RotationW", prim.RotationOffset.W));
+            List<NpgsqlParameter> parameters =
+            [
+                _Database.CreateParameter("UUID", prim.UUID),
+                _Database.CreateParameter("RegionUUID", regionUUID),
+                _Database.CreateParameter("CreationDate", prim.CreationDate),
+                _Database.CreateParameter("Name", prim.Name),
+                _Database.CreateParameter("SceneGroupID", sceneGroupID),
+                // the UUID of the root part for this SceneObjectGroup
+                // various text fields
+                _Database.CreateParameter("Text", prim.Text),
+                _Database.CreateParameter("ColorR", prim.Color.R),
+                _Database.CreateParameter("ColorG", prim.Color.G),
+                _Database.CreateParameter("ColorB", prim.Color.B),
+                _Database.CreateParameter("ColorA", prim.Color.A),
+                _Database.CreateParameter("Description", prim.Description),
+                _Database.CreateParameter("SitName", prim.SitName),
+                _Database.CreateParameter("TouchName", prim.TouchName),
+                // permissions
+                _Database.CreateParameter("ObjectFlags", (uint)prim.Flags),
+                _Database.CreateParameter("CreatorID", prim.CreatorID),
+                _Database.CreateParameter("OwnerID", prim.OwnerID),
+                _Database.CreateParameter("GroupID", prim.GroupID),
+                _Database.CreateParameter("LastOwnerID", prim.LastOwnerID),
+                _Database.CreateParameter("RezzerID", prim.RezzerID),
+                _Database.CreateParameter("OwnerMask", prim.OwnerMask),
+                _Database.CreateParameter("NextOwnerMask", prim.NextOwnerMask),
+                _Database.CreateParameter("GroupMask", prim.GroupMask),
+                _Database.CreateParameter("EveryoneMask", prim.EveryoneMask),
+                _Database.CreateParameter("BaseMask", prim.BaseMask),
+                // vectors
+                _Database.CreateParameter("PositionX", prim.OffsetPosition.X),
+                _Database.CreateParameter("PositionY", prim.OffsetPosition.Y),
+                _Database.CreateParameter("PositionZ", prim.OffsetPosition.Z),
+                _Database.CreateParameter("GroupPositionX", prim.GroupPosition.X),
+                _Database.CreateParameter("GroupPositionY", prim.GroupPosition.Y),
+                _Database.CreateParameter("GroupPositionZ", prim.GroupPosition.Z),
+                _Database.CreateParameter("VelocityX", prim.Velocity.X),
+                _Database.CreateParameter("VelocityY", prim.Velocity.Y),
+                _Database.CreateParameter("VelocityZ", prim.Velocity.Z),
+                _Database.CreateParameter("AngularVelocityX", prim.AngularVelocity.X),
+                _Database.CreateParameter("AngularVelocityY", prim.AngularVelocity.Y),
+                _Database.CreateParameter("AngularVelocityZ", prim.AngularVelocity.Z),
+                _Database.CreateParameter("AccelerationX", prim.Acceleration.X),
+                _Database.CreateParameter("AccelerationY", prim.Acceleration.Y),
+                _Database.CreateParameter("AccelerationZ", prim.Acceleration.Z),
+                // quaternions
+                _Database.CreateParameter("RotationX", prim.RotationOffset.X),
+                _Database.CreateParameter("RotationY", prim.RotationOffset.Y),
+                _Database.CreateParameter("RotationZ", prim.RotationOffset.Z),
+                _Database.CreateParameter("RotationW", prim.RotationOffset.W),
+            ];
 
             // Sit target
             Vector3 sitTargetPos = prim.SitTargetPositionLL;
@@ -1810,16 +1795,6 @@ namespace OpenSim.Data.PGSQL
 
             parameters.Add(_Database.CreateParameter("PassTouches", (bool)prim.PassTouches));
             parameters.Add(_Database.CreateParameter("PassCollisions", (bool)prim.PassCollisions));
-
-            if (prim.PassTouches)
-                parameters.Add(_Database.CreateParameter("PassTouches", true));
-            else
-                parameters.Add(_Database.CreateParameter("PassTouches", false));
-
-            if (prim.PassCollisions)
-                parameters.Add(_Database.CreateParameter("PassCollisions", true));
-            else
-                parameters.Add(_Database.CreateParameter("PassCollisions", false));
 
             parameters.Add(_Database.CreateParameter("LinkNumber", prim.LinkNum));
             parameters.Add(_Database.CreateParameter("MediaURL", prim.MediaUrl));
@@ -1944,34 +1919,34 @@ namespace OpenSim.Data.PGSQL
         {
             rs.ClearSpawnPoints();
 
-            string sql = @"SELECT ""Yaw"", ""Pitch"", ""Distance"" FROM spawn_points WHERE ""RegionUUID"" = :RegionUUID";
+            string query = "SELECT \"Yaw\", \"Pitch\", \"Distance\" FROM \"spawn_points\" WHERE \"RegionUUID\" = :RegionUUID";
 
-            using (NpgsqlConnection conn = new NpgsqlConnection(m_connectionString))
-            using (NpgsqlCommand cmd = new NpgsqlCommand(sql, conn))
+            using NpgsqlConnection conn = new(m_connectionString);
+            using NpgsqlCommand cmd = new(query, conn);
+
+            cmd.Parameters.Add(_Database.CreateParameter("RegionUUID", rs.RegionUUID));
+            conn.Open();
+
+            using NpgsqlDataReader reader = cmd.ExecuteReader();
+
+            while (reader.Read())
             {
-                cmd.Parameters.Add(_Database.CreateParameter("RegionUUID", rs.RegionUUID));
-                conn.Open();
-                using (NpgsqlDataReader reader = cmd.ExecuteReader())
+                SpawnPoint sp = new()
                 {
-                    while (reader.Read())
-                    {
-                        SpawnPoint sp = new() 
-                        {
-                            Yaw = Convert.ToSingle(reader["Yaw"]),
-                            Pitch = Convert.ToSingle(reader["Pitch"]),
-                            Distance = Convert.ToSingle(reader["Distance"])
-                        };
-                        rs.AddSpawnPoint(sp);
-                    }
-                }
+                    Yaw = Convert.ToSingle(reader["Yaw"]),
+                    Pitch = Convert.ToSingle(reader["Pitch"]),
+                    Distance = Convert.ToSingle(reader["Distance"])
+                };
+                rs.AddSpawnPoint(sp);
             }
         }
 
         private void SaveSpawnPoints(RegionSettings rs)
         {
-            string sql = @"DELETE FROM spawn_points WHERE ""RegionUUID"" = :RegionUUID";
-            using (NpgsqlConnection conn = new NpgsqlConnection(m_connectionString))
-            using (NpgsqlCommand cmd = new NpgsqlCommand(sql, conn))
+            string query = "DELETE FROM \"spawn_points\" WHERE \"RegionUUID\" = :RegionUUID";
+
+            using (NpgsqlConnection conn = new(m_connectionString))
+            using (NpgsqlCommand cmd = new(query, conn))
             {
                 cmd.Parameters.Add(_Database.CreateParameter("RegionUUID", rs.RegionUUID));
                 conn.Open();
@@ -1979,17 +1954,18 @@ namespace OpenSim.Data.PGSQL
             }
             foreach (SpawnPoint p in rs.SpawnPoints())
             {
-                sql = @"INSERT INTO spawn_points (""RegionUUID"", ""Yaw"", ""Pitch"", ""Distance"") VALUES (:RegionUUID, :Yaw, :Pitch, :Distance)";
-                using (NpgsqlConnection conn = new NpgsqlConnection(m_connectionString))
-                using (NpgsqlCommand cmd = new NpgsqlCommand(sql, conn))
-                {
-                    cmd.Parameters.Add(_Database.CreateParameter("RegionUUID", rs.RegionUUID));
-                    cmd.Parameters.Add(_Database.CreateParameter("Yaw", p.Yaw));
-                    cmd.Parameters.Add(_Database.CreateParameter("Pitch", p.Pitch));
-                    cmd.Parameters.Add(_Database.CreateParameter("Distance", p.Distance));
-                    conn.Open();
-                    cmd.ExecuteNonQuery();
-                }
+                query = "INSERT INTO \"spawn_points\" (\"RegionUUID\", \"Yaw\", \"Pitch\", \"Distance\") " +
+                        "VALUES (:RegionUUID, :Yaw, :Pitch, :Distance)";
+
+                using NpgsqlConnection conn = new(m_connectionString);
+                using NpgsqlCommand cmd = new(query, conn);
+
+                cmd.Parameters.Add(_Database.CreateParameter("RegionUUID", rs.RegionUUID));
+                cmd.Parameters.Add(_Database.CreateParameter("Yaw", p.Yaw));
+                cmd.Parameters.Add(_Database.CreateParameter("Pitch", p.Pitch));
+                cmd.Parameters.Add(_Database.CreateParameter("Distance", p.Distance));
+                conn.Open();
+                cmd.ExecuteNonQuery();
             }
         }
 
@@ -2000,13 +1976,14 @@ namespace OpenSim.Data.PGSQL
 
         public void SaveExtra(UUID regionID, string name, string value)
         {
-            const string queryString = """
-                                       INSERT INTO regionextra ("RegionID", "Name", "value")
-                                       VALUES (:RegionID, :Name, :Value)
-                                       """;
+            string query = "INSERT INTO \"regionextra\" (\"RegionID\", \"Name\", \"value\") " +
+                           "VALUES (:RegionID, :Name, :Value) ON CONFLICT (\"RegionID\", \"Name\") DO UPDATE SET value = :Value";
+
             using NpgsqlConnection connection = new(m_connectionString);
+
             connection.Open();
-            using NpgsqlCommand command = new(queryString, connection, connection.BeginTransaction());
+
+            using NpgsqlCommand command = new(query, connection, connection.BeginTransaction());
             try
             {
                 command.Parameters.AddWithValue("RegionID", regionID.ToString());
@@ -2017,17 +1994,18 @@ namespace OpenSim.Data.PGSQL
             }
             catch (Exception e)
             {
-                Console.WriteLine(e);
-                command.Transaction.Rollback();
+                m_Log.ErrorFormat("[REGION DB]: Extra Settings save failed: {0}", e.Message);
+                throw;
             }
         }
 
         public void RemoveExtra(UUID regionID, string name)
         {
-            const string queryString = """DELETE FROM regionextra WHERE "RegionID"=:RegionID AND "Name"=:Name""";
+            string query = "DELETE FROM \"regionextra\" WHERE \"RegionID\" = :RegionID AND \"Name\" = :Name";
+
             using NpgsqlConnection connection = new(m_connectionString);
             connection.Open();
-            using NpgsqlCommand command = new(queryString, connection, connection.BeginTransaction());
+            using NpgsqlCommand command = new(query, connection, connection.BeginTransaction());
             try
             {
                 command.Parameters.AddWithValue("RegionID", regionID.ToString());
@@ -2044,11 +2022,14 @@ namespace OpenSim.Data.PGSQL
 
         public Dictionary<string, string> GetExtra(UUID regionID)
         {
-            const string queryString = """SELECT * FROM regionextra WHERE "RegionID" = :RegionID""";
-            using NpgsqlConnection conn = new NpgsqlConnection(m_connectionString);
-            using NpgsqlCommand cmd = new NpgsqlCommand(queryString, conn);
+            string query = "SELECT * FROM \"regionextra\" WHERE \"RegionID\" = :RegionID";
+
+            using NpgsqlConnection conn = new(m_connectionString);
+            using NpgsqlCommand cmd = new(query, conn);
+
             cmd.Parameters.Add(_Database.CreateParameter("RegionID", regionID.ToString()));
             conn.Open();
+
             using NpgsqlDataReader reader = cmd.ExecuteReader();
 
             Dictionary<string, string> extraSettings = [];

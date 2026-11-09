@@ -44,13 +44,10 @@ namespace OpenSim.Data.PGSQL
 
         public void DeleteOld()
         {
-            using (NpgsqlCommand cmd = new NpgsqlCommand())
-            {
-                cmd.CommandText = String.Format("delete from {0} where \"TMStamp\" < CURRENT_DATE - INTERVAL '2 week'", m_Realm);
+            using NpgsqlCommand cmd = new();
+            cmd.CommandText = $"DELETE FROM {m_Realm} WHERE \"TMStamp\" < CURRENT_DATE - INTERVAL '2 week'";
 
-                ExecuteNonQuery(cmd);
-            }
-
+            ExecuteNonQuery(cmd);
         }
     }
 }

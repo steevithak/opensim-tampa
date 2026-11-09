@@ -54,16 +54,16 @@ namespace OpenSim.Data.PGSQL
             {
                 try
                 {
-                    cmd.CommandText = "select version from migrations where name = '" + type + "' " +
-                                      " order by version desc limit 1"; //Must be
-                    using (NpgsqlDataReader reader = cmd.ExecuteReader())
-                    {
-                        if (reader.Read())
-                        {
-                            version = Convert.ToInt32(reader["version"]);
-                        }
-                        reader.Close();
-                    }
+                    cmd.CommandText = "SELECT \"version\" FROM \"migrations\" WHERE \"name\" = :type ORDER BY \"version\" DESC LIMIT 1";
+
+                    cmd.Parameters.AddWithValue("type", type);
+
+                    using NpgsqlDataReader reader = cmd.ExecuteReader();
+
+                    if (reader.Read())
+                        version = Convert.ToInt32(reader["version"]);
+                    
+                    reader.Close();
                 }
                 catch
                 {
@@ -86,10 +86,8 @@ namespace OpenSim.Data.PGSQL
             {
                 try
                 {
-                    using (NpgsqlCommand cmd = new NpgsqlCommand(sql, (NpgsqlConnection)conn))
-                    {
-                        cmd.ExecuteNonQuery();
-                    }
+                    using NpgsqlCommand cmd = new(sql, (NpgsqlConnection)conn);
+                    cmd.ExecuteNonQuery();
                 }
                 catch (Exception)
                 {

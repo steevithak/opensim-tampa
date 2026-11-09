@@ -158,20 +158,21 @@ namespace OpenSim.Data.PGSQL
         /// <returns>A folder class</returns>
         public InventoryFolderBase getInventoryFolder(UUID folderID)
         {
-            string sql = "SELECT * FROM inventoryfolders WHERE \"folderID\" = :folderID";
-            using (NpgsqlConnection conn = new NpgsqlConnection(m_connectionString))
-            using (NpgsqlCommand cmd = new NpgsqlCommand(sql, conn))
+            string query = "SELECT * FROM inventoryfolders WHERE \"folderID\" = :folderID";
+
+            using NpgsqlConnection conn = new(m_connectionString);
+            using NpgsqlCommand cmd = new(query, conn);
+            
+            cmd.Parameters.Add(database.CreateParameter("folderID", folderID));
+            conn.Open();
+
+            using NpgsqlDataReader reader = cmd.ExecuteReader();
+
+            if (reader.Read())
             {
-                cmd.Parameters.Add(database.CreateParameter("folderID", folderID));
-                conn.Open();
-                using (NpgsqlDataReader reader = cmd.ExecuteReader())
-                {
-                    if (reader.Read())
-                    {
-                        return readInventoryFolder(reader);
-                    }
-                }
+                return readInventoryFolder(reader);
             }
+            
             m_log.InfoFormat("[INVENTORY DB] : Found no inventory folder with ID : {0}", folderID);
             return null;
         }
@@ -200,25 +201,25 @@ namespace OpenSim.Data.PGSQL
             if (parentID.IsZero())
                 return folders;
 
-            string sql = "SELECT * FROM inventoryfolders WHERE \"parentFolderID\" = :parentID";
-            using (NpgsqlConnection conn = new NpgsqlConnection(m_connectionString))
-            using (NpgsqlCommand cmd = new NpgsqlCommand(sql, conn))
+            string query = "SELECT * FROM inventoryfolders WHERE \"parentFolderID\" = :parentID";
+
+            using NpgsqlConnection conn = new(m_connectionString);
+            using NpgsqlCommand cmd = new(query, conn);
+            
+            cmd.Parameters.Add(database.CreateParameter("parentID", parentID));
+            conn.Open();
+            folders.AddRange(getInventoryFolders(cmd));
+
+            List<InventoryFolderBase> tempFolders = [];
+
+            foreach (InventoryFolderBase folderBase in folders)
             {
-                cmd.Parameters.Add(database.CreateParameter("parentID", parentID));
-                conn.Open();
-                folders.AddRange(getInventoryFolders(cmd));
-
-                List<InventoryFolderBase> tempFolders = new List<InventoryFolderBase>();
-
-                foreach (InventoryFolderBase folderBase in folders)
-                {
-                    tempFolders.AddRange(getFolderHierarchy(folderBase.ID, cmd));
-                }
-                if (tempFolders.Count > 0)
-                {
-                    folders.AddRange(tempFolders);
-                }
+                tempFolders.AddRange(getFolderHierarchy(folderBase.ID, cmd));
             }
+
+            if (tempFolders.Count > 0)
+                folders.AddRange(tempFolders);
+            
             return folders;
         }
 
@@ -228,8 +229,8 @@ namespace OpenSim.Data.PGSQL
         /// <param name="folder">Folder to create</param>
         public void addInventoryFolder(InventoryFolderBase folder)
         {
-            string sql = "INSERT INTO inventoryfolders (\"folderID\", \"agentID\", \"parentFolderID\", \"folderName\", type, version) " +
-                         "   VALUES (:folderID, :agentID, :parentFolderID, :folderName, :type, :version);";
+            string query = "INSERT INTO \"inventoryfolders\" (\"folderID\", \"agentID\", \"parentFolderID\", \"folderName\", \"type\", \"version\") " +
+                         "VALUES (:folderID, :agentID, :parentFolderID, :folderName, :type, :version);";
 
             string folderName = folder.Name;
             if (folderName.Length > 64)
@@ -237,24 +238,24 @@ namespace OpenSim.Data.PGSQL
                 folderName = folderName.Substring(0, 64);
                 m_log.Warn("[INVENTORY DB]: Name field truncated from " + folder.Name.Length.ToString() + " to " + folderName.Length + " characters on add");
             }
-            using (NpgsqlConnection conn = new NpgsqlConnection(m_connectionString))
-            using (NpgsqlCommand cmd = new NpgsqlCommand(sql, conn))
+
+            using NpgsqlConnection conn = new(m_connectionString);
+            using NpgsqlCommand cmd = new(query, conn);
+
+            cmd.Parameters.Add(database.CreateParameter("folderID", folder.ID));
+            cmd.Parameters.Add(database.CreateParameter("agentID", folder.Owner));
+            cmd.Parameters.Add(database.CreateParameter("parentFolderID", folder.ParentID));
+            cmd.Parameters.Add(database.CreateParameter("folderName", folderName));
+            cmd.Parameters.Add(database.CreateParameter("type", folder.Type));
+            cmd.Parameters.Add(database.CreateParameter("version", folder.Version));
+            conn.Open();
+            try
             {
-                cmd.Parameters.Add(database.CreateParameter("folderID", folder.ID));
-                cmd.Parameters.Add(database.CreateParameter("agentID", folder.Owner));
-                cmd.Parameters.Add(database.CreateParameter("parentFolderID", folder.ParentID));
-                cmd.Parameters.Add(database.CreateParameter("folderName", folderName));
-                cmd.Parameters.Add(database.CreateParameter("type", folder.Type));
-                cmd.Parameters.Add(database.CreateParameter("version", folder.Version));
-                conn.Open();
-                try
-                {
-                    cmd.ExecuteNonQuery();
-                }
-                catch (Exception e)
-                {
-                    m_log.ErrorFormat("[INVENTORY DB]: Error : {0}", e.Message);
-                }
+                cmd.ExecuteNonQuery();
+            }
+            catch (Exception e)
+            {
+                m_log.ErrorFormat("[INVENTORY DB]: Error : {0}", e.Message);
             }
         }
 
@@ -264,12 +265,8 @@ namespace OpenSim.Data.PGSQL
         /// <param name="folder">Folder to update</param>
         public void updateInventoryFolder(InventoryFolderBase folder)
         {
-            string sql = @"UPDATE inventoryfolders SET ""agentID"" = :agentID,
-                                                       ""parentFolderID"" = :parentFolderID,
-                                                       ""folderName"" = :folderName,
-                                                       type = :type,
-                                                       version = :version
-                           WHERE folderID = :folderID";
+            string query = "UPDATE \"inventoryfolders\" SET \"agentID\" = :agentID, \"parentFolderID\" = :parentFolderID, " +
+                        "\"folderName\" = :folderName, \"type\" = :type, \"version\" = :version WHERE \"folderID\" = :folderID";
 
             string folderName = folder.Name;
             if (folderName.Length > 64)
@@ -277,24 +274,24 @@ namespace OpenSim.Data.PGSQL
                 folderName = folderName.Substring(0, 64);
                 m_log.Warn("[INVENTORY DB]: Name field truncated from " + folder.Name.Length.ToString() + " to " + folderName.Length + " characters on update");
             }
-            using (NpgsqlConnection conn = new NpgsqlConnection(m_connectionString))
-            using (NpgsqlCommand cmd = new NpgsqlCommand(sql, conn))
+
+            using NpgsqlConnection conn = new(m_connectionString);
+            using NpgsqlCommand cmd = new(query, conn);
+
+            cmd.Parameters.Add(database.CreateParameter("folderID", folder.ID));
+            cmd.Parameters.Add(database.CreateParameter("agentID", folder.Owner));
+            cmd.Parameters.Add(database.CreateParameter("parentFolderID", folder.ParentID));
+            cmd.Parameters.Add(database.CreateParameter("folderName", folderName));
+            cmd.Parameters.Add(database.CreateParameter("type", folder.Type));
+            cmd.Parameters.Add(database.CreateParameter("version", folder.Version));
+            conn.Open();
+            try
             {
-                cmd.Parameters.Add(database.CreateParameter("folderID", folder.ID));
-                cmd.Parameters.Add(database.CreateParameter("agentID", folder.Owner));
-                cmd.Parameters.Add(database.CreateParameter("parentFolderID", folder.ParentID));
-                cmd.Parameters.Add(database.CreateParameter("folderName", folderName));
-                cmd.Parameters.Add(database.CreateParameter("type", folder.Type));
-                cmd.Parameters.Add(database.CreateParameter("version", folder.Version));
-                conn.Open();
-                try
-                {
-                    cmd.ExecuteNonQuery();
-                }
-                catch (Exception e)
-                {
-                    m_log.ErrorFormat("[INVENTORY DB]: Error : {0}", e.Message);
-                }
+                cmd.ExecuteNonQuery();
+            }
+            catch (Exception e)
+            {
+                m_log.ErrorFormat("[INVENTORY DB]: Error : {0}", e.Message);
             }
         }
 
@@ -304,21 +301,21 @@ namespace OpenSim.Data.PGSQL
         /// <param name="folder">Folder to update</param>
         public void moveInventoryFolder(InventoryFolderBase folder)
         {
-            string sql = @"UPDATE inventoryfolders SET ""parentFolderID"" = :parentFolderID WHERE ""folderID"" = :folderID";
-            using (NpgsqlConnection conn = new NpgsqlConnection(m_connectionString))
-            using (NpgsqlCommand cmd = new NpgsqlCommand(sql, conn))
+            string query = $"UPDATE \"inventoryfolders\" SET \"parentFolderID\" = :parentFolderID WHERE \"folderID\" = :folderID";
+
+            using NpgsqlConnection conn = new(m_connectionString);
+            using NpgsqlCommand cmd = new(query, conn);
+
+            cmd.Parameters.Add(database.CreateParameter("parentFolderID", folder.ParentID));
+            cmd.Parameters.Add(database.CreateParameter("folderID", folder.ID));
+            conn.Open();
+            try
             {
-                cmd.Parameters.Add(database.CreateParameter("parentFolderID", folder.ParentID));
-                cmd.Parameters.Add(database.CreateParameter("folderID", folder.ID));
-                conn.Open();
-                try
-                {
-                    cmd.ExecuteNonQuery();
-                }
-                catch (Exception e)
-                {
-                    m_log.ErrorFormat("[INVENTORY DB]: Error : {0}", e.Message);
-                }
+                cmd.ExecuteNonQuery();
+            }
+            catch (Exception e)
+            {
+                m_log.ErrorFormat("[INVENTORY DB]: Error : {0}", e.Message);
             }
         }
 
@@ -328,28 +325,27 @@ namespace OpenSim.Data.PGSQL
         /// <param name="folderID">Id of folder to delete</param>
         public void deleteInventoryFolder(UUID folderID)
         {
-            string sql = @"SELECT * FROM inventoryfolders WHERE ""parentFolderID"" = :parentID";
+            string query = $"SELECT * FROM \"inventoryfolders\" WHERE \"parentFolderID\" = :parentID";
 
-            using (NpgsqlConnection conn = new NpgsqlConnection(m_connectionString))
-            using (NpgsqlCommand cmd = new NpgsqlCommand(sql, conn))
+            using NpgsqlConnection conn = new(m_connectionString);
+            using NpgsqlCommand cmd = new(query, conn);
+
+            List<InventoryFolderBase> subFolders;
+            cmd.Parameters.Add(database.CreateParameter("parentID", UUID.Zero));
+            conn.Open();
+            subFolders = getFolderHierarchy(folderID, cmd);
+
+
+            //Delete all sub-folders
+            foreach (InventoryFolderBase f in subFolders)
             {
-                List<InventoryFolderBase> subFolders;
-                cmd.Parameters.Add(database.CreateParameter("parentID", UUID.Zero));
-                conn.Open();
-                subFolders = getFolderHierarchy(folderID, cmd);
-
-
-                //Delete all sub-folders
-                foreach (InventoryFolderBase f in subFolders)
-                {
-                    DeleteOneFolder(f.ID, conn);
-                    DeleteItemsInFolder(f.ID, conn);
-                }
-
-                //Delete the actual row
-                DeleteOneFolder(folderID, conn);
-                DeleteItemsInFolder(folderID, conn);
+                DeleteOneFolder(f.ID, conn);
+                DeleteItemsInFolder(f.ID, conn);
             }
+
+            //Delete the actual row
+            DeleteOneFolder(folderID, conn);
+            DeleteItemsInFolder(folderID, conn);
         }
 
         #endregion
@@ -363,23 +359,23 @@ namespace OpenSim.Data.PGSQL
         /// <returns>A list containing inventory items</returns>
         public List<InventoryItemBase> getInventoryInFolder(UUID folderID)
         {
-            string sql = @"SELECT * FROM inventoryitems WHERE ""parentFolderID"" = :parentFolderID";
-            using (NpgsqlConnection conn = new NpgsqlConnection(m_connectionString))
-            using (NpgsqlCommand cmd = new NpgsqlCommand(sql, conn))
-            {
-                cmd.Parameters.Add(database.CreateParameter("parentFolderID", folderID));
-                conn.Open();
-                List<InventoryItemBase> items = new List<InventoryItemBase>();
+            string query = $"SELECT * FROM \"inventoryitems\" WHERE \"parentFolderID\" = :parentFolderID";
 
-                using (NpgsqlDataReader reader = cmd.ExecuteReader())
-                {
-                    while (reader.Read())
-                    {
-                        items.Add(readInventoryItem(reader));
-                    }
-                }
-                return items;
+            using NpgsqlConnection conn = new(m_connectionString);
+            using NpgsqlCommand cmd = new(query, conn);
+
+            cmd.Parameters.Add(database.CreateParameter("parentFolderID", folderID));
+            conn.Open();
+            List<InventoryItemBase> items = [];
+
+            using NpgsqlDataReader reader = cmd.ExecuteReader();
+            
+            while (reader.Read())
+            {
+                items.Add(readInventoryItem(reader));
             }
+            
+            return items;
         }
 
         /// <summary>
@@ -389,21 +385,19 @@ namespace OpenSim.Data.PGSQL
         /// <returns>An inventory item</returns>
         public InventoryItemBase getInventoryItem(UUID itemID)
         {
-            string sql = @"SELECT * FROM inventoryitems WHERE ""inventoryID"" = :inventoryID";
-            using (NpgsqlConnection conn = new NpgsqlConnection(m_connectionString))
-            using (NpgsqlCommand cmd = new NpgsqlCommand(sql, conn))
-            {
-                cmd.Parameters.Add(database.CreateParameter("inventoryID", itemID));
-                conn.Open();
-                using (NpgsqlDataReader reader = cmd.ExecuteReader())
-                {
-                    if (reader.Read())
-                    {
-                        return readInventoryItem(reader);
-                    }
-                }
-            }
+            string query = $"SELECT * FROM \"inventoryitems\" WHERE \"inventoryID\" = :inventoryID";
 
+            using NpgsqlConnection conn = new(m_connectionString);
+            using NpgsqlCommand cmd = new(query, conn);
+            
+            cmd.Parameters.Add(database.CreateParameter("inventoryID", itemID));
+            conn.Open();
+
+            using NpgsqlDataReader reader = cmd.ExecuteReader();
+
+            if (reader.Read())
+                return readInventoryItem(reader);
+            
             m_log.InfoFormat("[INVENTORY DB]: Found no inventory item with ID : {0}", itemID);
             return null;
         }
@@ -420,16 +414,16 @@ namespace OpenSim.Data.PGSQL
                 return;
             }
 
-            string sql = @"INSERT INTO inventoryitems
-                            (""inventoryID"", ""assetID"", ""assetType"", ""parentFolderID"", ""avatarID"", ""inventoryName"",
-                             ""inventoryDescription"", ""inventoryNextPermissions"", ""inventoryCurrentPermissions"",
-                             ""invType"", ""creatorID"", ""inventoryBasePermissions"", ""inventoryEveryOnePermissions"", ""inventoryGroupPermissions"",
-                             ""salePrice"", ""SaleType"", ""creationDate"", ""groupID"", ""groupOwned"", flags)
-                        VALUES
-                            (:inventoryID, :assetID, :assetType, :parentFolderID, :avatarID, :inventoryName, :inventoryDescription,
-                             :inventoryNextPermissions, :inventoryCurrentPermissions, :invType, :creatorID,
-                             :inventoryBasePermissions, :inventoryEveryOnePermissions, :inventoryGroupPermissions, :SalePrice, :SaleType,
-                             :creationDate, :groupID, :groupOwned, :flags)";
+            string query = $"INSERT INTO \"inventoryitems\" " +
+                            "(\"inventoryID\", \"assetID\", \"assetType\", \"parentFolderID\", \"avatarID\", \"inventoryName\", " +
+                            "\"inventoryDescription\", \"inventoryNextPermissions\", \"inventoryCurrentPermissions\", " +
+                            "\"invType\", \"creatorID\", \"inventoryBasePermissions\", \"inventoryEveryOnePermissions\", " +
+                            "\"inventoryGroupPermissions\", \"salePrice\", \"saleType\", \"creationDate\", \"groupID\", \"groupOwned\", \"flags\") " +
+                            "VALUES (" +
+                            ":inventoryID, :assetID, :assetType, :parentFolderID, :avatarID, :inventoryName, :inventoryDescription, " +
+                            ":inventoryNextPermissions, :inventoryCurrentPermissions, :invType, :creatorID, " +
+                            ":inventoryBasePermissions, :inventoryEveryOnePermissions, :inventoryGroupPermissions, :SalePrice, :SaleType, " +
+                            ":creationDate, :groupID, :groupOwned, :flags)";
 
             string itemName = item.Name;
             if (item.Name.Length > 64)
@@ -445,8 +439,8 @@ namespace OpenSim.Data.PGSQL
                 m_log.Warn("[INVENTORY DB]: Description field truncated from " + item.Description.Length.ToString() + " to " + itemDesc.Length.ToString() + " characters");
             }
 
-            using (NpgsqlConnection conn = new NpgsqlConnection(m_connectionString))
-            using (NpgsqlCommand command = new NpgsqlCommand(sql, conn))
+            using (NpgsqlConnection conn = new(m_connectionString))
+            using (NpgsqlCommand command = new(query, conn))
             {
                 command.Parameters.Add(database.CreateParameter("inventoryID", item.ID));
                 command.Parameters.Add(database.CreateParameter("assetID", item.AssetID));
@@ -479,11 +473,12 @@ namespace OpenSim.Data.PGSQL
                 }
             }
 
-            sql = @"UPDATE inventoryfolders SET version = version + 1 WHERE ""folderID"" = @folderID";
-            using (NpgsqlConnection conn = new NpgsqlConnection(m_connectionString))
-            using (NpgsqlCommand command = new NpgsqlCommand(sql, conn))
+            query = $"UPDATE \"inventoryfolders\" SET \"version\" = \"version\" + 1 WHERE \"folderID\" = :folderID";
+
+            using (NpgsqlConnection conn = new(m_connectionString))
+            using (NpgsqlCommand command = new(query, conn))
             {
-                command.Parameters.Add(database.CreateParameter("folderID", item.Folder.ToString()));
+                command.Parameters.Add(database.CreateParameter("folderID", item.Folder));
                 conn.Open();
                 try
                 {
@@ -502,26 +497,14 @@ namespace OpenSim.Data.PGSQL
         /// <param name="item">Inventory item to update</param>
         public void updateInventoryItem(InventoryItemBase item)
         {
-            string sql = @"UPDATE inventoryitems SET ""assetID"" = :assetID,
-                                                ""assetType"" = :assetType,
-                                                ""parentFolderID"" = :parentFolderID,
-                                                ""avatarID"" = :avatarID,
-                                                ""inventoryName"" = :inventoryName,
-                                                ""inventoryDescription"" = :inventoryDescription,
-                                                ""inventoryNextPermissions"" = :inventoryNextPermissions,
-                                                ""inventoryCurrentPermissions"" = :inventoryCurrentPermissions,
-                                                ""invType"" = :invType,
-                                                ""creatorID"" = :creatorID,
-                                                ""inventoryBasePermissions"" = :inventoryBasePermissions,
-                                                ""inventoryEveryOnePermissions"" = :inventoryEveryOnePermissions,
-                                                ""inventoryGroupPermissions"" = :inventoryGroupPermissions,
-                                                ""salePrice"" = :SalePrice,
-                                                ""saleType"" = :SaleType,
-                                                ""creationDate"" = :creationDate,
-                                                ""groupID"" = :groupID,
-                                                ""groupOwned"" = :groupOwned,
-                                                flags = :flags
-                                        WHERE ""inventoryID"" = :inventoryID";
+            string query = $"UPDATE \"inventoryitems\" SET \"assetID\" = :assetID, \"assetType\" = :assetType, \"parentFolderID\" = :parentFolderID, " +
+                          "\"avatarID\" = :avatarID, \"inventoryName\" = :inventoryName, \"inventoryDescription\" = :inventoryDescription, " +
+                          "\"inventoryNextPermissions\" = :inventoryNextPermissions, \"inventoryCurrentPermissions\" = :inventoryCurrentPermissions, " +
+                          "\"invType\" = :invType, \"creatorID\" = :creatorID, \"inventoryBasePermissions\" = :inventoryBasePermissions, " +
+                          "\"inventoryEveryOnePermissions\" = :inventoryEveryOnePermissions, \"inventoryGroupPermissions\" = :inventoryGroupPermissions, " +
+                          "\"salePrice\" = :SalePrice, \"saleType\" = :SaleType, \"creationDate\" = :creationDate, \"groupID\" = :groupID, " +
+                          "\"groupOwned\" = :groupOwned, \"flags\" = :flags " +
+                          "WHERE \"inventoryID\" = :inventoryID";
 
             string itemName = item.Name;
             if (item.Name.Length > 64)
@@ -537,38 +520,38 @@ namespace OpenSim.Data.PGSQL
                 m_log.Warn("[INVENTORY DB]: Description field truncated from " + item.Description.Length.ToString() + " to " + itemDesc.Length.ToString() + " characters on update");
             }
 
-            using (NpgsqlConnection conn = new NpgsqlConnection(m_connectionString))
-            using (NpgsqlCommand command = new NpgsqlCommand(sql, conn))
+            using NpgsqlConnection conn = new(m_connectionString);
+            using NpgsqlCommand command = new(query, conn);
+
+            command.Parameters.Add(database.CreateParameter("inventoryID", item.ID));
+            command.Parameters.Add(database.CreateParameter("assetID", item.AssetID));
+            command.Parameters.Add(database.CreateParameter("assetType", item.AssetType));
+            command.Parameters.Add(database.CreateParameter("parentFolderID", item.Folder));
+            command.Parameters.Add(database.CreateParameter("avatarID", item.Owner));
+            command.Parameters.Add(database.CreateParameter("inventoryName", itemName));
+            command.Parameters.Add(database.CreateParameter("inventoryDescription", itemDesc));
+            command.Parameters.Add(database.CreateParameter("inventoryNextPermissions", item.NextPermissions));
+            command.Parameters.Add(database.CreateParameter("inventoryCurrentPermissions", item.CurrentPermissions));
+            command.Parameters.Add(database.CreateParameter("invType", item.InvType));
+            command.Parameters.Add(database.CreateParameter("creatorID", item.CreatorId));
+            command.Parameters.Add(database.CreateParameter("inventoryBasePermissions", item.BasePermissions));
+            command.Parameters.Add(database.CreateParameter("inventoryEveryOnePermissions", item.EveryOnePermissions));
+            command.Parameters.Add(database.CreateParameter("inventoryGroupPermissions", item.GroupPermissions));
+            command.Parameters.Add(database.CreateParameter("SalePrice", item.SalePrice));
+            command.Parameters.Add(database.CreateParameter("SaleType", item.SaleType));
+            command.Parameters.Add(database.CreateParameter("creationDate", item.CreationDate));
+            command.Parameters.Add(database.CreateParameter("groupID", item.GroupID));
+            command.Parameters.Add(database.CreateParameter("groupOwned", item.GroupOwned));
+            command.Parameters.Add(database.CreateParameter("flags", item.Flags));
+            conn.Open();
+
+            try
             {
-                command.Parameters.Add(database.CreateParameter("inventoryID", item.ID));
-                command.Parameters.Add(database.CreateParameter("assetID", item.AssetID));
-                command.Parameters.Add(database.CreateParameter("assetType", item.AssetType));
-                command.Parameters.Add(database.CreateParameter("parentFolderID", item.Folder));
-                command.Parameters.Add(database.CreateParameter("avatarID", item.Owner));
-                command.Parameters.Add(database.CreateParameter("inventoryName", itemName));
-                command.Parameters.Add(database.CreateParameter("inventoryDescription", itemDesc));
-                command.Parameters.Add(database.CreateParameter("inventoryNextPermissions", item.NextPermissions));
-                command.Parameters.Add(database.CreateParameter("inventoryCurrentPermissions", item.CurrentPermissions));
-                command.Parameters.Add(database.CreateParameter("invType", item.InvType));
-                command.Parameters.Add(database.CreateParameter("creatorID", item.CreatorId));
-                command.Parameters.Add(database.CreateParameter("inventoryBasePermissions", item.BasePermissions));
-                command.Parameters.Add(database.CreateParameter("inventoryEveryOnePermissions", item.EveryOnePermissions));
-                command.Parameters.Add(database.CreateParameter("inventoryGroupPermissions", item.GroupPermissions));
-                command.Parameters.Add(database.CreateParameter("SalePrice", item.SalePrice));
-                command.Parameters.Add(database.CreateParameter("SaleType", item.SaleType));
-                command.Parameters.Add(database.CreateParameter("creationDate", item.CreationDate));
-                command.Parameters.Add(database.CreateParameter("groupID", item.GroupID));
-                command.Parameters.Add(database.CreateParameter("groupOwned", item.GroupOwned));
-                command.Parameters.Add(database.CreateParameter("flags", item.Flags));
-                conn.Open();
-                try
-                {
-                    command.ExecuteNonQuery();
-                }
-                catch (Exception e)
-                {
-                    m_log.Error("[INVENTORY DB]: Error updating item :" + e.Message);
-                }
+                command.ExecuteNonQuery();
+            }
+            catch (Exception e)
+            {
+                m_log.ErrorFormat("[INVENTORY DB]: Error updating item: {0} {1}", item.ID, e.Message);
             }
         }
 
@@ -580,20 +563,20 @@ namespace OpenSim.Data.PGSQL
         /// <param name="itemID">the item UUID</param>
         public void deleteInventoryItem(UUID itemID)
         {
-            string sql = @"DELETE FROM inventoryitems WHERE ""inventoryID""=:inventoryID";
-            using (NpgsqlConnection conn = new NpgsqlConnection(m_connectionString))
-            using (NpgsqlCommand cmd = new NpgsqlCommand(sql, conn))
+            string query = $"DELETE FROM \"inventoryitems\" WHERE \"inventoryID\" = :inventoryID";
+
+            using NpgsqlConnection conn = new(m_connectionString);
+            using NpgsqlCommand cmd = new(query, conn);
+
+            cmd.Parameters.Add(database.CreateParameter("inventoryID", itemID));
+            try
             {
-                cmd.Parameters.Add(database.CreateParameter("inventoryID", itemID));
-                try
-                {
-                    conn.Open();
-                    cmd.ExecuteNonQuery();
-                }
-                catch (Exception e)
-                {
-                    m_log.Error("[INVENTORY DB]: Error deleting item :" + e.Message);
-                }
+                conn.Open();
+                cmd.ExecuteNonQuery();
+            }
+            catch (Exception e)
+            {
+                m_log.ErrorFormat("[INVENTORY DB]: Error deleting item: {0} {1}", itemID.ToString(), e.Message);
             }
         }
 
@@ -616,23 +599,23 @@ namespace OpenSim.Data.PGSQL
         /// </returns>
         public List<InventoryItemBase> fetchActiveGestures(UUID avatarID)
         {
-            string sql = @"SELECT * FROM inventoryitems WHERE ""avatarID"" = :uuid AND ""assetType"" = :assetType and flags = 1";
-            using (NpgsqlConnection conn = new NpgsqlConnection(m_connectionString))
-            using (NpgsqlCommand cmd = new NpgsqlCommand(sql, conn))
+            string query = "SELECT * FROM \"inventoryitems\" WHERE \"avatarID\" = :uuid AND \"assetType\" = :assetType AND flags = 1";
+
+            using NpgsqlConnection conn = new(m_connectionString);
+            using NpgsqlCommand cmd = new(query, conn);
+
+            cmd.Parameters.Add(database.CreateParameter("uuid", avatarID));
+            cmd.Parameters.Add(database.CreateParameter("assetType", (int)AssetType.Gesture));
+            conn.Open();
+
+            using NpgsqlDataReader reader = cmd.ExecuteReader();
+            List<InventoryItemBase> gestureList = [];
+
+            while (reader.Read())
             {
-                cmd.Parameters.Add(database.CreateParameter("uuid", avatarID));
-                cmd.Parameters.Add(database.CreateParameter("assetType", (int)AssetType.Gesture));
-                conn.Open();
-                using (NpgsqlDataReader reader = cmd.ExecuteReader())
-                {
-                    List<InventoryItemBase> gestureList = new List<InventoryItemBase>();
-                    while (reader.Read())
-                    {
-                        gestureList.Add(readInventoryItem(reader));
-                    }
-                    return gestureList;
-                }
+                gestureList.Add(readInventoryItem(reader));
             }
+            return gestureList;
         }
 
         #endregion
@@ -642,22 +625,23 @@ namespace OpenSim.Data.PGSQL
         /// <summary>
         /// Delete an item in inventory database
         /// </summary>
-        /// <param name="folderID">the item ID</param>
+        /// <param name="parentFolderID">the item ID</param>
         /// <param name="connection">connection to the database</param>
-        private void DeleteItemsInFolder(UUID folderID, NpgsqlConnection connection)
+        private void DeleteItemsInFolder(UUID parentFolderID, NpgsqlConnection connection)
         {
-            using (NpgsqlCommand command = new NpgsqlCommand(@"DELETE FROM inventoryitems WHERE ""folderID""=:folderID", connection))
-            {
-                command.Parameters.Add(database.CreateParameter("folderID", folderID));
+            string query = "DELETE FROM \"inventoryitems\" WHERE \"parentFolderID\" = :parentFolderID";
 
-                try
-                {
-                    command.ExecuteNonQuery();
-                }
-                catch (Exception e)
-                {
-                    m_log.Error("[INVENTORY DB] Error deleting item :" + e.Message);
-                }
+            using NpgsqlCommand cmd = new(query, connection);
+
+            cmd.Parameters.Add(database.CreateParameter("parentFolderID", parentFolderID));
+
+            try
+            {
+                cmd.ExecuteNonQuery();
+            }
+            catch (Exception e)
+            {
+                m_log.ErrorFormat("[INVENTORY DB] Error deleting item: {0} {1}", parentFolderID.ToString(), e.Message);
             }
         }
 
@@ -698,22 +682,19 @@ namespace OpenSim.Data.PGSQL
         /// <returns></returns>
         private List<InventoryFolderBase> getInventoryFolders(UUID parentID, UUID user)
         {
-            string sql = @"SELECT * FROM inventoryfolders WHERE ""parentFolderID"" = :parentID AND ""agentID"" = :uuid";
-            using (NpgsqlConnection conn = new NpgsqlConnection(m_connectionString))
-            using (NpgsqlCommand command = new NpgsqlCommand(sql, conn))
-            {
-                if (user.IsZero())
-                {
-                    command.Parameters.Add(database.CreateParameter("uuid", "%"));
-                }
-                else
-                {
-                    command.Parameters.Add(database.CreateParameter("uuid", user));
-                }
-                command.Parameters.Add(database.CreateParameter("parentID", parentID));
-                conn.Open();
-                return getInventoryFolders(command);
-            }
+            string query = $"SELECT * FROM \"inventoryfolders\" WHERE \"parentFolderID\" = :parentID";
+
+            if (user.IsNotZero())
+                query += "AND \"agentID\" = :uuid";
+
+            using NpgsqlConnection conn = new(m_connectionString);
+            using NpgsqlCommand command = new(query, conn);
+
+            command.Parameters.Add(database.CreateParameter("uuid", user.IsZero() ? "%" : user));
+            command.Parameters.Add(database.CreateParameter("parentID", parentID));
+
+            conn.Open();
+            return getInventoryFolders(command);
         }
 
         /// <summary>
@@ -723,16 +704,14 @@ namespace OpenSim.Data.PGSQL
         /// <returns></returns>
         private static List<InventoryFolderBase> getInventoryFolders(NpgsqlCommand command)
         {
-            using (NpgsqlDataReader reader = command.ExecuteReader())
-            {
+            using NpgsqlDataReader reader = command.ExecuteReader();
 
-                List<InventoryFolderBase> items = new List<InventoryFolderBase>();
-                while (reader.Read())
-                {
-                    items.Add(readInventoryFolder(reader));
-                }
-                return items;
+            List<InventoryFolderBase> items = [];
+            while (reader.Read())
+            {
+                items.Add(readInventoryFolder(reader));
             }
+            return items;
         }
 
         /// <summary>
@@ -744,13 +723,15 @@ namespace OpenSim.Data.PGSQL
         {
             try
             {
-                InventoryFolderBase folder = new InventoryFolderBase();
-                folder.Owner = DBGuid.FromDB(reader["agentID"]);
-                folder.ParentID = DBGuid.FromDB(reader["parentFolderID"]);
-                folder.ID = DBGuid.FromDB(reader["folderID"]);
-                folder.Name = (string)reader["folderName"];
-                folder.Type = (short)reader["type"];
-                folder.Version = Convert.ToUInt16(reader["version"]);
+                InventoryFolderBase folder = new()
+                {
+                    Owner = DBGuid.FromDB(reader["agentID"]),
+                    ParentID = DBGuid.FromDB(reader["parentFolderID"]),
+                    ID = DBGuid.FromDB(reader["folderID"]),
+                    Name = (string)reader["folderName"],
+                    Type = (short)reader["type"],
+                    Version = Convert.ToUInt16(reader["version"])
+                };
 
                 return folder;
             }
@@ -771,28 +752,29 @@ namespace OpenSim.Data.PGSQL
         {
             try
             {
-                InventoryItemBase item = new InventoryItemBase();
-
-                item.ID = DBGuid.FromDB(reader["inventoryID"]);
-                item.AssetID = DBGuid.FromDB(reader["assetID"]);
-                item.AssetType = Convert.ToInt32(reader["assetType"].ToString());
-                item.Folder = DBGuid.FromDB(reader["parentFolderID"]);
-                item.Owner = DBGuid.FromDB(reader["avatarID"]);
-                item.Name = reader["inventoryName"].ToString();
-                item.Description = reader["inventoryDescription"].ToString();
-                item.NextPermissions = Convert.ToUInt32(reader["inventoryNextPermissions"]);
-                item.CurrentPermissions = Convert.ToUInt32(reader["inventoryCurrentPermissions"]);
-                item.InvType = Convert.ToInt32(reader["invType"].ToString());
-                item.CreatorId = reader["creatorID"].ToString();
-                item.BasePermissions = Convert.ToUInt32(reader["inventoryBasePermissions"]);
-                item.EveryOnePermissions = Convert.ToUInt32(reader["inventoryEveryOnePermissions"]);
-                item.GroupPermissions = Convert.ToUInt32(reader["inventoryGroupPermissions"]);
-                item.SalePrice = Convert.ToInt32(reader["salePrice"]);
-                item.SaleType = Convert.ToByte(reader["saleType"]);
-                item.CreationDate = Convert.ToInt32(reader["creationDate"]);
-                item.GroupID = DBGuid.FromDB(reader["groupID"]);
-                item.GroupOwned = Convert.ToBoolean(reader["groupOwned"]);
-                item.Flags = Convert.ToUInt32(reader["flags"]);
+                InventoryItemBase item = new()
+                {
+                    ID = DBGuid.FromDB(reader["inventoryID"]),
+                    AssetID = DBGuid.FromDB(reader["assetID"]),
+                    AssetType = Convert.ToInt32(reader["assetType"].ToString()),
+                    Folder = DBGuid.FromDB(reader["parentFolderID"]),
+                    Owner = DBGuid.FromDB(reader["avatarID"]),
+                    Name = reader["inventoryName"].ToString(),
+                    Description = reader["inventoryDescription"].ToString(),
+                    NextPermissions = Convert.ToUInt32(reader["inventoryNextPermissions"]),
+                    CurrentPermissions = Convert.ToUInt32(reader["inventoryCurrentPermissions"]),
+                    InvType = Convert.ToInt32(reader["invType"].ToString()),
+                    CreatorId = reader["creatorID"].ToString(),
+                    BasePermissions = Convert.ToUInt32(reader["inventoryBasePermissions"]),
+                    EveryOnePermissions = Convert.ToUInt32(reader["inventoryEveryOnePermissions"]),
+                    GroupPermissions = Convert.ToUInt32(reader["inventoryGroupPermissions"]),
+                    SalePrice = Convert.ToInt32(reader["salePrice"]),
+                    SaleType = Convert.ToByte(reader["saleType"]),
+                    CreationDate = Convert.ToInt32(reader["creationDate"]),
+                    GroupID = DBGuid.FromDB(reader["groupID"]),
+                    GroupOwned = Convert.ToBoolean(reader["groupOwned"]),
+                    Flags = Convert.ToUInt32(reader["flags"])
+                };
 
                 return item;
             }
@@ -811,14 +793,14 @@ namespace OpenSim.Data.PGSQL
         /// <param name="connection">connection to database</param>
         private void DeleteOneFolder(UUID folderID, NpgsqlConnection connection)
         {
+            string query = "DELETE FROM \"inventoryfolders\" WHERE \"folderID\" = :folderID AND \"type\" = -1";
+
             try
             {
-                using (NpgsqlCommand command = new NpgsqlCommand(@"DELETE FROM inventoryfolders WHERE ""folderID""=:folderID and type=-1", connection))
-                {
-                    command.Parameters.Add(database.CreateParameter("folderID", folderID));
+                using NpgsqlCommand command = new(query, connection);
 
-                    command.ExecuteNonQuery();
-                }
+                command.Parameters.Add(database.CreateParameter("folderID", folderID));
+                command.ExecuteNonQuery();
             }
             catch (NpgsqlException e)
             {

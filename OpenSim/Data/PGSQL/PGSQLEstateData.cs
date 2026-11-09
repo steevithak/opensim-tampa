@@ -107,57 +107,57 @@ namespace OpenSim.Data.PGSQL
         {
             EstateSettings es = new();
 
-            string sql = "select estate_settings.\"" + String.Join("\",estate_settings.\"", FieldList) +
-                         "\" from estate_map left join estate_settings on estate_map.\"EstateID\" = estate_settings.\"EstateID\" " +
-                         " where estate_settings.\"EstateID\" is not null and \"RegionID\" = :RegionID";
+            string query = "SELECT \"estate_settings\".\"" + string.Join("\", \"estate_settings\".\"", FieldList) +
+                         "\" FROM \"estate_map\" LEFT JOIN \"estate_settings\" on \"estate_map\".\"EstateID\" = \"estate_settings\".\"EstateID\" " +
+                         "WHERE \"estate_settings\".\"EstateID\" IS NOT NULL AND \"RegionID\" = :RegionID";
 
             bool insertEstate = false;
-            using (NpgsqlConnection conn = new NpgsqlConnection(m_connectionString))
-            using (NpgsqlCommand cmd = new NpgsqlCommand(sql, conn))
+
+            using NpgsqlConnection conn = new(m_connectionString);
+            using NpgsqlCommand cmd = new(query, conn);
+            
+            cmd.Parameters.Add(_Database.CreateParameter("RegionID", regionID));
+            conn.Open();
+
+            using NpgsqlDataReader reader = cmd.ExecuteReader();
+
+            if (reader.Read())
             {
-                cmd.Parameters.Add(_Database.CreateParameter("RegionID", regionID));
-                conn.Open();
-                using (NpgsqlDataReader reader = cmd.ExecuteReader())
+                foreach (string name in FieldList)
                 {
-                    if (reader.Read())
+                    FieldInfo f = _FieldMap[name];
+                    object v = reader[name];
+                    if (f.FieldType == typeof(bool))
                     {
-                        foreach (string name in FieldList)
-                        {
-                            FieldInfo f = _FieldMap[name];
-                            object v = reader[name];
-                            if (f.FieldType == typeof(bool))
-                            {
-                                f.SetValue(es, v);
-                            }
-                            else if (f.FieldType == typeof(UUID))
-                            {
-                                UUID estUUID = UUID.Zero;
+                        f.SetValue(es, v);
+                    }
+                    else if (f.FieldType == typeof(UUID))
+                    {
+                        UUID estUUID = UUID.Zero;
 
-                                UUID.TryParse(v.ToString(), out estUUID);
+                        UUID.TryParse(v.ToString(), out estUUID);
 
-                                f.SetValue(es, estUUID);
-                            }
-                            else if (f.FieldType == typeof(string))
-                            {
-                                f.SetValue(es, v.ToString());
-                            }
-                            else if (f.FieldType == typeof(UInt32))
-                            {
-                                f.SetValue(es, Convert.ToUInt32(v));
-                            }
-                            else if (f.FieldType == typeof(Single))
-                            {
-                                f.SetValue(es, Convert.ToSingle(v));
-                            }
-                            else
-                                f.SetValue(es, v);
-                        }
+                        f.SetValue(es, estUUID);
+                    }
+                    else if (f.FieldType == typeof(string))
+                    {
+                        f.SetValue(es, v.ToString());
+                    }
+                    else if (f.FieldType == typeof(UInt32))
+                    {
+                        f.SetValue(es, Convert.ToUInt32(v));
+                    }
+                    else if (f.FieldType == typeof(Single))
+                    {
+                        f.SetValue(es, Convert.ToSingle(v));
                     }
                     else
-                    {
-                        insertEstate = true;
-                    }
+                        f.SetValue(es, v);
                 }
+            }
+            else
+            {
+                insertEstate = true;
             }
 
             if (insertEstate && create)
@@ -203,33 +203,32 @@ namespace OpenSim.Data.PGSQL
             if (es.EstateID < 100)
                 names.Remove("EstateID");
 
-            string sql = string.Format("insert into estate_settings (\"{0}\") values ( :{1} )", String.Join("\",\"", names.ToArray()), String.Join(", :", names.ToArray()));
+            string query = "INSERT INTO \"estate_settings\" (\"" + 
+                         string.Join("\",\"", names.ToArray()) +"\") VALUES ( :" +
+                         string.Join(", :", names.ToArray()) + " )";
 
-            using (NpgsqlConnection conn = new NpgsqlConnection(m_connectionString))
-            using (NpgsqlCommand insertCommand = new NpgsqlCommand(sql, conn))
+            using NpgsqlConnection conn = new(m_connectionString);
+            using NpgsqlCommand insertCommand = new(query, conn);
+            
+            foreach (string name in names)
             {
-                insertCommand.CommandText = sql;
+                insertCommand.Parameters.Add(_Database.CreateParameter("" + name, _FieldMap[name].GetValue(es)));
+            }
+            //NpgsqlParameter idParameter = new NpgsqlParameter("ID", SqlDbType.Int);
+            //idParameter.Direction = ParameterDirection.Output;
+            //insertCommand.Parameters.Add(idParameter);
+            conn.Open();
 
-                foreach (string name in names)
+            if (insertCommand.ExecuteNonQuery() > 0 && es.EstateID < 100)
+            {
+                // Only get Auto ID if we actually used it
+                insertCommand.CommandText = "Select cast(lastval() AS int) AS ID ;";
+
+                using (NpgsqlDataReader result = insertCommand.ExecuteReader())
                 {
-                    insertCommand.Parameters.Add(_Database.CreateParameter("" + name, _FieldMap[name].GetValue(es)));
-                }
-                //NpgsqlParameter idParameter = new NpgsqlParameter("ID", SqlDbType.Int);
-                //idParameter.Direction = ParameterDirection.Output;
-                //insertCommand.Parameters.Add(idParameter);
-                conn.Open();
-
-                if (insertCommand.ExecuteNonQuery() > 0 && es.EstateID < 100)
-                {
-                    // Only get Auto ID if we actually used it
-                    insertCommand.CommandText = "Select cast(lastval() as int) as ID ;";
-
-                    using (NpgsqlDataReader result = insertCommand.ExecuteReader())
+                    if (result.Read())
                     {
-                        if (result.Read())
-                        {
-                            es.EstateID = (uint)result.GetInt32(0);
-                        }
+                        es.EstateID = (uint)result.GetInt32(0);
                     }
                 }
             }
@@ -248,26 +247,27 @@ namespace OpenSim.Data.PGSQL
 
             names.Remove("EstateID");
 
-            string sql = string.Format("UPDATE estate_settings SET ");
+            string query = "UPDATE \"estate_settings\" SET ";
+
             foreach (string name in names)
             {
-                sql += "\"" + name + "\" = :" + name + ", ";
+                query += "\"" + name + "\" = :" + name + ", ";
             }
-            sql = sql.Remove(sql.LastIndexOf(","));
-            sql += " WHERE \"EstateID\" = :EstateID";
 
-            using (NpgsqlConnection conn = new NpgsqlConnection(m_connectionString))
-            using (NpgsqlCommand cmd = new NpgsqlCommand(sql, conn))
+            query = query.Remove(query.LastIndexOf(","));
+            query += " WHERE \"EstateID\" = :EstateID";
+
+            using NpgsqlConnection conn = new(m_connectionString);
+            using NpgsqlCommand cmd = new(query, conn);
+            
+            foreach (string name in names)
             {
-                foreach (string name in names)
-                {
-                    cmd.Parameters.Add(_Database.CreateParameter("" + name, _FieldMap[name].GetValue(es)));
-                }
-
-                cmd.Parameters.Add(_Database.CreateParameter("EstateID", es.EstateID));
-                conn.Open();
-                cmd.ExecuteNonQuery();
+                cmd.Parameters.Add(_Database.CreateParameter("" + name, _FieldMap[name].GetValue(es)));
             }
+
+            cmd.Parameters.Add(_Database.CreateParameter("EstateID", es.EstateID));
+            conn.Open();
+            cmd.ExecuteNonQuery();
 
             SaveBanList(es);
             SaveUUIDList(es.EstateID, "estate_managers", es.EstateManagers);
@@ -288,29 +288,30 @@ namespace OpenSim.Data.PGSQL
         {
             es.ClearBans();
 
-            string sql = "select * from estateban where \"EstateID\" = :EstateID";
+            string query = "SELECT \"EstateID\", \"bannedUUID\", \"bannedIp\", \"bannedIpHostMask\", \"bannedNameMask\", \"banningUUID\", " +
+                "\"banTime\" FROM \"estateban\" WHERE \"EstateID\" = :EstateID";
 
-            using (NpgsqlConnection conn = new NpgsqlConnection(m_connectionString))
-            using (NpgsqlCommand cmd = new NpgsqlCommand(sql, conn))
+            using NpgsqlConnection conn = new(m_connectionString);
+            using NpgsqlCommand cmd = new(query, conn);
+            
+            cmd.Parameters.Add(_Database.CreateParameter("EstateID", (int)es.EstateID));
+            
+            conn.Open();
+
+            using NpgsqlDataReader reader = cmd.ExecuteReader();
+
+            while (reader.Read())
             {
-                NpgsqlParameter idParameter = new NpgsqlParameter("EstateID", DbType.Int32);
-                idParameter.Value = (int)es.EstateID;
-                cmd.Parameters.Add(idParameter);
-                conn.Open();
-                using (NpgsqlDataReader reader = cmd.ExecuteReader())
+                EstateBan eb = new()
                 {
-                    while (reader.Read())
-                    {
-                        EstateBan eb = new EstateBan();
-
-                        eb.BannedUserID = new UUID((Guid)reader["bannedUUID"]); //uuid;
-                        eb.BanningUserID = new UUID((Guid)reader["banningUUID"]); //uuid;
-                        eb.BanTime = Convert.ToInt32(reader["banTime"]);
-                        eb.BannedHostAddress = "0.0.0.0";
-                        eb.BannedHostIPMask = "0.0.0.0";
-                        es.AddBan(eb);
-                    }
-                }
+                    EstateID = es.EstateID,
+                    BannedUserID = new UUID((Guid)reader["bannedUUID"]), //uuid;
+                    BanningUserID = new UUID((Guid)reader["banningUUID"]), //uuid;
+                    BanTime = Convert.ToInt32(reader["banTime"]),
+                    BannedHostAddress = "0.0.0.0",
+                    BannedHostIPMask = "0.0.0.0"
+                };
+                es.AddBan(eb);
             }
         }
 
@@ -318,20 +319,20 @@ namespace OpenSim.Data.PGSQL
         {
             List<UUID> uuids = [];
 
-            string sql = string.Format("select uuid from {0} where \"EstateID\" = :EstateID", table);
+            string query = $"SELECT \"uuid\" FROM \"{table}\" WHERE \"EstateID\" = :EstateID";
 
-            using (NpgsqlConnection conn = new NpgsqlConnection(m_connectionString))
-            using (NpgsqlCommand cmd = new NpgsqlCommand(sql, conn))
+            using NpgsqlConnection conn = new(m_connectionString);
+            using NpgsqlCommand cmd = new(query, conn);
+            
+            cmd.Parameters.Add(_Database.CreateParameter("EstateID", (int)estateID));
+
+            conn.Open();
+
+            using NpgsqlDataReader reader = cmd.ExecuteReader();
+
+            while (reader.Read())
             {
-                cmd.Parameters.Add(_Database.CreateParameter("EstateID", (int)estateID));
-                conn.Open();
-                using (NpgsqlDataReader reader = cmd.ExecuteReader())
-                {
-                    while (reader.Read())
-                    {
-                        uuids.Add(new UUID((Guid)reader["uuid"])); //uuid);
-                    }
-                }
+                uuids.Add(new UUID((Guid)reader["uuid"])); //uuid);
             }
 
             return uuids.ToArray();
@@ -339,112 +340,121 @@ namespace OpenSim.Data.PGSQL
 
         private void SaveBanList(EstateSettings es)
         {
-            using (NpgsqlConnection conn = new NpgsqlConnection(m_connectionString))
+            string deleteQuery = "DELETE FROM \"estateban\" WHERE \"EstateID\" = :EstateID";
+        
+            string insertQuery = "INSERT INTO \"estateban\" (\"EstateID\", \"bannedUUID\", \"bannedIp\", \"bannedIpHostMask\", " +
+                               "\"bannedNameMask\", \"banningUUID\", \"banTime\") " +
+                               "VALUES (:EstateID, :bannedUUID, '', '', '', :banningUUID, :banTime)";
+        
+            using NpgsqlConnection conn = new(m_connectionString);
+            conn.Open();
+            using NpgsqlTransaction transaction = conn.BeginTransaction();
+        
+            // Delete first
+            using (NpgsqlCommand delete = new(deleteQuery, conn, transaction))
             {
-                conn.Open();
-                using (NpgsqlTransaction tx = conn.BeginTransaction())
+                delete.Parameters.AddWithValue("EstateID", (int)es.EstateID);
+                delete.ExecuteNonQuery();
+            }
+        
+            // Insert after
+            using (NpgsqlCommand insert = new(insertQuery, conn, transaction))
+            {
+                NpgsqlParameter pEstateId = insert.Parameters.Add("EstateID", NpgsqlDbType.Integer);
+                NpgsqlParameter pBanned = insert.Parameters.Add("bannedUUID", NpgsqlDbType.Uuid);
+                NpgsqlParameter pBanning = insert.Parameters.Add("banningUUID", NpgsqlDbType.Uuid);
+                NpgsqlParameter pBanTime = insert.Parameters.Add("banTime", NpgsqlDbType.Integer);
+        
+                foreach (EstateBan b in es.EstateBans)
                 {
-                    using (NpgsqlCommand cmd = conn.CreateCommand())
-                    {
-                        cmd.Transaction = tx;
-
-                        //Delete first
-                        cmd.CommandText = "delete from estateban where \"EstateID\" = :EstateID";
-                        cmd.Parameters.Add(_Database.CreateParameter("EstateID", (int)es.EstateID));
-                        cmd.ExecuteNonQuery();
-
-                        //Insert after
-                        cmd.CommandText = "insert into estateban (\"EstateID\", \"bannedUUID\",\"bannedIp\", \"bannedIpHostMask\", \"bannedNameMask\", \"banningUUID\",\"banTime\" ) values ( :EstateID, :bannedUUID, '','','', :banningUUID, :banTime )";
-                        foreach (EstateBan b in es.EstateBans)
-                        {
-                            cmd.Parameters.Clear();
-                            cmd.Parameters.Add(_Database.CreateParameter("EstateID", (int)es.EstateID));
-                            cmd.Parameters.Add(_Database.CreateParameter("bannedUUID", b.BannedUserID));
-                            cmd.Parameters.Add(_Database.CreateParameter("banningUUID", b.BanningUserID));
-                            cmd.Parameters.Add(_Database.CreateParameter("banTime", b.BanTime));
-                            cmd.ExecuteNonQuery();
-                        }
-                    }
-                    tx.Commit();
+                    pEstateId.Value = (int)es.EstateID;
+                    pBanned.Value = b.BannedUserID.Guid;
+                    pBanning.Value = b.BanningUserID.Guid;
+                    pBanTime.Value = b.BanTime;
+        
+                    insert.ExecuteNonQuery();
                 }
             }
+        
+            transaction.Commit();
         }
+
         private void SaveUUIDList(uint estateID, string table, UUID[] data)
         {
-            using (NpgsqlConnection conn = new NpgsqlConnection(m_connectionString))
+            string deleteQuery = $"DELETE FROM \"{table}\" WHERE \"EstateID\" = :EstateID";
+
+            string insertQuery = $"INSERT INTO \"{table}\" (\"EstateID\", \"uuid\") VALUES ( :EstateID, :uuid )";
+
+            using NpgsqlConnection conn = new(m_connectionString);
+            conn.Open();
+            using NpgsqlTransaction transaction = conn.BeginTransaction();
+
+            using (NpgsqlCommand delete = new(deleteQuery, conn, transaction))
             {
-                conn.Open();
-                using (NpgsqlTransaction tx = conn.BeginTransaction())
+                delete.Parameters.AddWithValue("EstateID", (int)estateID);
+                delete.ExecuteNonQuery();
+            }
+
+            using (NpgsqlCommand insert = new(insertQuery, conn, transaction))
+            { 
+                foreach (UUID uuid in data)
                 {
-                    using (NpgsqlCommand cmd = conn.CreateCommand())
-                    {
-                        cmd.Transaction = tx;
-
-                        cmd.Parameters.Add(_Database.CreateParameter("EstateID", (int)estateID));
-                        cmd.CommandText = string.Format("delete from {0} where \"EstateID\" = :EstateID", table);
-                        cmd.ExecuteNonQuery();
-
-                        cmd.CommandText = string.Format("insert into {0} (\"EstateID\", uuid) values ( :EstateID, :uuid )", table);
-                        foreach (UUID uuid in data)
-                        {
-                            cmd.Parameters.Clear();
-                            cmd.Parameters.Add(_Database.CreateParameter("EstateID", (int)estateID));
-                            cmd.Parameters.Add(_Database.CreateParameter("uuid", uuid));
-                            cmd.ExecuteNonQuery();
-                        }
-                    }
-                    tx.Commit();
+                    insert.Parameters.Clear();
+                    insert.Parameters.Add(_Database.CreateParameter("EstateID", (int)estateID));
+                    insert.Parameters.Add(_Database.CreateParameter("uuid", uuid));
+                    insert.ExecuteNonQuery();
                 }
             }
-        }
 
+            transaction.Commit();
+        }
 
         public EstateSettings LoadEstateSettings(int estateID)
         {
-            EstateSettings es = new EstateSettings();
-            string sql = "select estate_settings.\"" + String.Join("\",estate_settings.\"", FieldList) + "\" from estate_settings where \"EstateID\" = :EstateID";
-            using (NpgsqlConnection conn = new NpgsqlConnection(m_connectionString))
-            {
-                conn.Open();
-                using (NpgsqlCommand cmd = new NpgsqlCommand(sql, conn))
-                {
-                    cmd.Parameters.AddWithValue("EstateID", estateID);
-                    using (NpgsqlDataReader reader = cmd.ExecuteReader())
-                    {
-                        if (reader.Read())
-                        {
-                            foreach (string name in FieldList)
-                            {
-                                FieldInfo f = _FieldMap[name];
-                                object v = reader[name];
-                                if (f.FieldType == typeof(bool))
-                                {
-                                    f.SetValue(es, Convert.ToInt32(v) != 0);
-                                }
-                                else if (f.FieldType == typeof(UUID))
-                                {
-                                    f.SetValue(es, new UUID((Guid)v)); // uuid);
-                                }
-                                else if (f.FieldType == typeof(string))
-                                {
-                                    f.SetValue(es, v.ToString());
-                                }
-                                else if (f.FieldType == typeof(UInt32))
-                                {
-                                    f.SetValue(es, Convert.ToUInt32(v));
-                                }
-                                else if (f.FieldType == typeof(Single))
-                                {
-                                    f.SetValue(es, Convert.ToSingle(v));
-                                }
-                                else
-                                    f.SetValue(es, v);
-                            }
-                        }
+            EstateSettings es = new();
+            string query = "SELECT \"" + string.Join("\", \"", FieldList) + "\" " +
+                         "FROM \"estate_settings\" WHERE \"EstateID\" = :EstateID";
 
+            using NpgsqlConnection conn = new(m_connectionString);
+            using NpgsqlCommand cmd = new(query, conn);
+            
+            conn.Open();
+
+            cmd.Parameters.AddWithValue("EstateID", estateID);
+
+            using NpgsqlDataReader reader = cmd.ExecuteReader();
+
+            if (reader.Read())
+            {
+                foreach (string name in FieldList)
+                {
+                    FieldInfo f = _FieldMap[name];
+                    object v = reader[name];
+                    if (f.FieldType == typeof(bool))
+                    {
+                        f.SetValue(es, Convert.ToInt32(v) != 0);
                     }
+                    else if (f.FieldType == typeof(UUID))
+                    {
+                        f.SetValue(es, new UUID((Guid)v)); // uuid);
+                    }
+                    else if (f.FieldType == typeof(string))
+                    {
+                        f.SetValue(es, v.ToString());
+                    }
+                    else if (f.FieldType == typeof(UInt32))
+                    {
+                        f.SetValue(es, Convert.ToUInt32(v));
+                    }
+                    else if (f.FieldType == typeof(Single))
+                    {
+                        f.SetValue(es, Convert.ToSingle(v));
+                    }
+                    else
+                        f.SetValue(es, v);
                 }
             }
+            
             LoadBanList(es);
 
             es.EstateManagers = LoadUUIDList(es.EstateID, "estate_managers");
@@ -471,143 +481,132 @@ namespace OpenSim.Data.PGSQL
 
         public List<int> GetEstates(string search)
         {
-            List<int> result = new List<int>();
-            string sql = "select \"EstateID\" from estate_settings where lower(\"EstateName\") = lower(:EstateName)";
-            using (NpgsqlConnection conn = new NpgsqlConnection(m_connectionString))
-            {
-                conn.Open();
-                using (NpgsqlCommand cmd = new NpgsqlCommand(sql, conn))
-                {
-                    cmd.Parameters.AddWithValue("EstateName", search);
+            List<int> result = [];
+            string query = "SELECT \"EstateID\" FROM \"estate_settings\" WHERE LOWER(\"EstateName\") = LOWER(:EstateName)";
 
-                    using (IDataReader reader = cmd.ExecuteReader())
-                    {
-                        while (reader.Read())
-                        {
-                            result.Add(Convert.ToInt32(reader["EstateID"]));
-                        }
-                        reader.Close();
-                    }
-                }
+            using NpgsqlConnection conn = new(m_connectionString);
+            using NpgsqlCommand cmd = new(query, conn);
+            
+            conn.Open();
+            cmd.Parameters.AddWithValue("EstateName", search);
+
+            using NpgsqlDataReader reader = cmd.ExecuteReader();
+            while (reader.Read())
+            {
+                result.Add(Convert.ToInt32(reader["EstateID"]));
             }
+            reader.Close();
 
             return result;
         }
 
         public List<int> GetEstatesAll()
         {
-            List<int> result = new List<int>();
-            string sql = "select \"EstateID\" from estate_settings";
-            using (NpgsqlConnection conn = new NpgsqlConnection(m_connectionString))
+            List<int> result = [];
+            string query = "SELECT \"EstateID\" FROM \"estate_settings\"";
+
+            using NpgsqlConnection conn = new(m_connectionString);
+            using NpgsqlCommand cmd = new(query, conn);
+            
+            conn.Open();
+
+            using NpgsqlDataReader reader = cmd.ExecuteReader();
+
+            while (reader.Read())
             {
-                conn.Open();
-                using (NpgsqlCommand cmd = new NpgsqlCommand(sql, conn))
-                {
-                    using (IDataReader reader = cmd.ExecuteReader())
-                    {
-                        while (reader.Read())
-                        {
-                            result.Add(Convert.ToInt32(reader["EstateID"]));
-                        }
-                        reader.Close();
-                    }
-                }
+                result.Add(Convert.ToInt32(reader["EstateID"]));
             }
+            reader.Close();
 
             return result;
         }
 
         public List<int> GetEstatesByOwner(UUID ownerID)
         {
-            List<int> result = new List<int>();
-            string sql = "select \"EstateID\" from estate_settings where \"EstateOwner\" = :EstateOwner";
-            using (NpgsqlConnection conn = new NpgsqlConnection(m_connectionString))
-            {
-                conn.Open();
-                using (NpgsqlCommand cmd = new NpgsqlCommand(sql, conn))
-                {
-                    cmd.Parameters.AddWithValue("EstateOwner", ownerID);
+            List<int> result = [];
+            string query = "SELECT \"EstateID\" FROM \"estate_settings\" WHERE \"EstateOwner\" = :EstateOwner";
 
-                    using (IDataReader reader = cmd.ExecuteReader())
-                    {
-                        while (reader.Read())
-                        {
-                            result.Add(Convert.ToInt32(reader["EstateID"]));
-                        }
-                        reader.Close();
-                    }
-                }
+            using NpgsqlConnection conn = new(m_connectionString);
+            using NpgsqlCommand cmd = new(query, conn);
+            
+            conn.Open();
+
+            cmd.Parameters.AddWithValue("EstateOwner", ownerID.Guid);
+
+            using NpgsqlDataReader reader = cmd.ExecuteReader();
+
+            while (reader.Read())
+            {
+                result.Add(Convert.ToInt32(reader["EstateID"]));
             }
+            reader.Close();
 
             return result;
         }
 
         public bool LinkRegion(UUID regionID, int estateID)
         {
-            string deleteSQL = "delete from estate_map where \"RegionID\" = :RegionID";
-            string insertSQL = "insert into estate_map values (:RegionID, :EstateID)";
-            using (NpgsqlConnection conn = new NpgsqlConnection(m_connectionString))
+            string deleteQuery = "DELETE FROM \"estate_map\" WHERE \"RegionID\" = :RegionID";
+            string insertQuery = "INSERT INTO \"estate_map\" VALUES (:RegionID, :EstateID)";
+
+            using NpgsqlConnection conn = new(m_connectionString);
+            conn.Open();
+
+            NpgsqlTransaction transaction = conn.BeginTransaction();
+
+            try
             {
-                conn.Open();
-
-                NpgsqlTransaction transaction = conn.BeginTransaction();
-
-                try
+                using (NpgsqlCommand cmd = new(deleteQuery, conn))
                 {
-                    using (NpgsqlCommand cmd = new NpgsqlCommand(deleteSQL, conn))
-                    {
-                        cmd.Transaction = transaction;
-                        cmd.Parameters.AddWithValue("RegionID", regionID.Guid);
+                    cmd.Transaction = transaction;
+                    cmd.Parameters.AddWithValue("RegionID", regionID.Guid);
 
-                        cmd.ExecuteNonQuery();
-                    }
-
-                    using (NpgsqlCommand cmd = new NpgsqlCommand(insertSQL, conn))
-                    {
-                        cmd.Transaction = transaction;
-                        cmd.Parameters.AddWithValue("RegionID", regionID.Guid);
-                        cmd.Parameters.AddWithValue("EstateID", estateID);
-
-                        int ret = cmd.ExecuteNonQuery();
-
-                        if (ret != 0)
-                            transaction.Commit();
-                        else
-                            transaction.Rollback();
-
-                        return (ret != 0);
-                    }
+                    cmd.ExecuteNonQuery();
                 }
-                catch (Exception ex)
+
+                using (NpgsqlCommand cmd = new(insertQuery, conn))
                 {
-                    m_log.Error("[REGION DB]: LinkRegion failed: " + ex.Message);
-                    transaction.Rollback();
+                    cmd.Transaction = transaction;
+                    cmd.Parameters.AddWithValue("RegionID", regionID.Guid);
+                    cmd.Parameters.AddWithValue("EstateID", estateID);
+
+                    int ret = cmd.ExecuteNonQuery();
+
+                    if (ret != 0)
+                        transaction.Commit();
+                    else
+                        transaction.Rollback();
+
+                    return (ret != 0);
                 }
+            }
+            catch (Exception ex)
+            {
+                m_log.ErrorFormat("[REGION DB]: LinkRegion failed: {0}", ex.Message);
+                transaction.Rollback();
             }
             return false;
         }
 
         public List<UUID> GetRegions(int estateID)
         {
-            List<UUID> result = new List<UUID>();
-            string sql = "select \"RegionID\" from estate_map where \"EstateID\" = :EstateID";
-            using (NpgsqlConnection conn = new NpgsqlConnection(m_connectionString))
-            {
-                conn.Open();
-                using (NpgsqlCommand cmd = new NpgsqlCommand(sql, conn))
-                {
-                    cmd.Parameters.AddWithValue("EstateID", estateID);
+            List<UUID> result = [];
+            string query = "SELECT \"RegionID\" FROM \"estate_map\" WHERE \"EstateID\" = :EstateID";
 
-                    using (IDataReader reader = cmd.ExecuteReader())
-                    {
-                        while (reader.Read())
-                        {
-                            result.Add(DBGuid.FromDB(reader["RegionID"]));
-                        }
-                        reader.Close();
-                    }
-                }
+            using NpgsqlConnection conn = new(m_connectionString);
+            using NpgsqlCommand cmd = new(query, conn);
+            
+            conn.Open();
+            
+            cmd.Parameters.AddWithValue("EstateID", estateID);
+
+            using NpgsqlDataReader reader = cmd.ExecuteReader();
+
+            while (reader.Read())
+            {
+                result.Add(DBGuid.FromDB(reader["RegionID"]));
             }
+            reader.Close();
 
             return result;
         }
