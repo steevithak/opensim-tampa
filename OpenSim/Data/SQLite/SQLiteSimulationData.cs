@@ -152,7 +152,7 @@ namespace OpenSim.Data.SQLite
                 regionSpawnPointsDa = new SQLiteDataAdapter(regionSpawnPointsSelectCmd);
 
                 // This actually does the roll forward assembly stuff
-                Migration m = new Migration(m_conn, Assembly, "RegionStore");
+                Migration m = new(m_conn, Assembly, "RegionStore");
                 m.Update();
 
                 lock (ds)
@@ -197,7 +197,7 @@ namespace OpenSim.Data.SQLite
                     }
                     catch (Exception e)
                     {
-                        m_log.ErrorFormat("[SQLITE REGION DB]: Caught fill error on prims table :{0}", e.Message);
+                        m_log.ErrorFormat("[SQLITE REGION DB]: Caught fill error on prims table: {0}", e.Message);
                     }
 
                     try
@@ -206,7 +206,7 @@ namespace OpenSim.Data.SQLite
                     }
                     catch (Exception e)
                     {
-                        m_log.ErrorFormat("[SQLITE REGION DB]: Caught fill error on primshapes table :{0}", e.Message);
+                        m_log.ErrorFormat("[SQLITE REGION DB]: Caught fill error on primshapes table: {0}", e.Message);
                     }
 
                     try
@@ -215,7 +215,7 @@ namespace OpenSim.Data.SQLite
                     }
                     catch (Exception e)
                     {
-                        m_log.ErrorFormat("[SQLITE REGION DB]: Caught fill error on primitems table :{0}", e.Message);
+                        m_log.ErrorFormat("[SQLITE REGION DB]: Caught fill error on primitems table: {0}", e.Message);
                     }
 
                     try
@@ -224,7 +224,7 @@ namespace OpenSim.Data.SQLite
                     }
                     catch (Exception e)
                     {
-                        m_log.ErrorFormat("[SQLITE REGION DB]: Caught fill error on terrain table :{0}", e.Message);
+                        m_log.ErrorFormat("[SQLITE REGION DB]: Caught fill error on terrain table: {0}", e.Message);
                     }
 
                     try
@@ -233,7 +233,7 @@ namespace OpenSim.Data.SQLite
                     }
                     catch (Exception e)
                     {
-                        m_log.ErrorFormat("[SQLITE REGION DB]: Caught fill error on land table :{0}", e.Message);
+                        m_log.ErrorFormat("[SQLITE REGION DB]: Caught fill error on land table: {0}", e.Message);
                     }
 
                     try
@@ -242,7 +242,7 @@ namespace OpenSim.Data.SQLite
                     }
                     catch (Exception e)
                     {
-                        m_log.ErrorFormat("[SQLITE REGION DB]: Caught fill error on landaccesslist table :{0}", e.Message);
+                        m_log.ErrorFormat("[SQLITE REGION DB]: Caught fill error on landaccesslist table: {0}", e.Message);
                     }
 
                     try
@@ -251,7 +251,7 @@ namespace OpenSim.Data.SQLite
                     }
                     catch (Exception e)
                     {
-                        m_log.ErrorFormat("[SQLITE REGION DB]: Caught fill error on regionsettings table :{0}", e.Message);
+                        m_log.ErrorFormat("[SQLITE REGION DB]: Caught fill error on regionsettings table: {0}", e.Message);
                     }
 
                     try
@@ -260,7 +260,7 @@ namespace OpenSim.Data.SQLite
                     }
                     catch (Exception e)
                     {
-                        m_log.ErrorFormat("[SQLITE REGION DB]: Caught fill error on regionwindlight table :{0}", e.Message);
+                        m_log.ErrorFormat("[SQLITE REGION DB]: Caught fill error on regionwindlight table: {0}", e.Message);
                     }
 
                     try
@@ -269,7 +269,7 @@ namespace OpenSim.Data.SQLite
                     }
                     catch (Exception e)
                     {
-                        m_log.ErrorFormat("[SQLITE REGION DB]: Caught fill error on regionenvironment table :{0}", e.Message);
+                        m_log.ErrorFormat("[SQLITE REGION DB]: Caught fill error on regionenvironment table: {0}", e.Message);
                     }
 
                     try
@@ -278,7 +278,7 @@ namespace OpenSim.Data.SQLite
                     }
                     catch (Exception e)
                     {
-                        m_log.ErrorFormat("[SQLITE REGION DB]: Caught fill error on spawn_points table :{0}", e.Message);
+                        m_log.ErrorFormat("[SQLITE REGION DB]: Caught fill error on spawn_points table: {0}", e.Message);
                     }
 
                     // We have to create a data set mapping for every table, otherwise the IDataAdaptor.Update() will not populate rows with values!
@@ -434,7 +434,7 @@ namespace OpenSim.Data.SQLite
                 DataRow row = environmentTable.Rows.Find(regionUUID.ToString());
                 if (row == null)
                 {
-                    return String.Empty;
+                    return string.Empty;
                 }
 
                 return (String)row["llsd_settings"];
@@ -572,7 +572,7 @@ namespace OpenSim.Data.SQLite
                 foreach (DataRow row in primRows)
                 {
                     // Remove shape rows
-                    UUID uuid = new UUID((string)row["UUID"]);
+                    UUID uuid = new((string)row["UUID"]);
                     DataRow shapeRow = shapes.Rows.Find(uuid.ToString());
                     if (shapeRow != null)
                     {
@@ -613,9 +613,9 @@ namespace OpenSim.Data.SQLite
         /// <returns>List of loaded groups</returns>
         public List<SceneObjectGroup> LoadObjects(UUID regionUUID)
         {
-            Dictionary<UUID, SceneObjectGroup> createdObjects = new Dictionary<UUID, SceneObjectGroup>();
+            Dictionary<UUID, SceneObjectGroup> createdObjects = [];
 
-            List<SceneObjectGroup> retvals = new List<SceneObjectGroup>();
+            List<SceneObjectGroup> retvals = [];
 
             DataTable prims = ds.Tables["prims"];
             DataTable shapes = ds.Tables["primshapes"];
@@ -647,12 +647,11 @@ namespace OpenSim.Data.SQLite
                             }
                             else
                             {
-                                m_log.Warn(
-                                    "[SQLITE REGION DB]: No shape found for prim in storage, so setting default box shape");
+                                m_log.Warn("[SQLITE REGION DB]: No shape found for prim in storage, so setting default box shape");
                                 prim.Shape = PrimitiveBaseShape.Default;
                             }
 
-                            SceneObjectGroup group = new SceneObjectGroup(prim);
+                            SceneObjectGroup group = new(prim);
 
                             if (primRow["lnkstBinData"] is not DBNull)
                             {
@@ -698,8 +697,7 @@ namespace OpenSim.Data.SQLite
                             }
                             else
                             {
-                                m_log.Warn(
-                                    "[SQLITE REGION DB]: No shape found for prim in storage, so setting default box shape");
+                                m_log.Warn("[SQLITE REGION DB]: No shape found for prim in storage, so setting default box shape");
                                 prim.Shape = PrimitiveBaseShape.Default;
                             }
 
@@ -930,7 +928,7 @@ namespace OpenSim.Data.SQLite
                 {
                     landRow.Delete();
                 }
-                List<DataRow> rowsToDelete = new List<DataRow>();
+                List<DataRow> rowsToDelete = [];
                 foreach (DataRow rowToCheck in landaccesslist.Rows)
                 {
                     if (rowToCheck["LandUUID"].ToString() == globalID.ToString())
@@ -978,7 +976,7 @@ namespace OpenSim.Data.SQLite
                 // This is the slower..  but more appropriate thing to do
 
                 // We can't modify the table with direct queries before calling Commit() and re-filling them.
-                List<DataRow> rowsToDelete = new List<DataRow>();
+                List<DataRow> rowsToDelete = [];
                 foreach (DataRow rowToCheck in landaccesslist.Rows)
                 {
                     if (rowToCheck["LandUUID"].ToString() == parcel.LandData.GlobalID.ToString())
@@ -1004,7 +1002,7 @@ namespace OpenSim.Data.SQLite
         /// <returns></returns>
         public List<LandData> LoadLandObjects(UUID regionUUID)
         {
-            List<LandData> landDataForRegion = new List<LandData>();
+            List<LandData> landDataForRegion = [];
             lock (ds)
             {
                 DataTable land = ds.Tables["land"];
@@ -1050,8 +1048,10 @@ namespace OpenSim.Data.SQLite
                 }
                 catch (SQLiteException SqlEx)
                 {
-                    throw new Exception(
-                        "There was a SQL error or connection string configuration error when saving the region settings.  This could be a bug, it could also happen if ConnectionString is defined in the [DatabaseService] section of StandaloneCommon.ini in the config_include folder.  This could also happen if the config_include folder doesn't exist or if the OpenSim.ini [Architecture] section isn't set.  If this is your first time running OpenSimulator, please restart the simulator and bug a developer to fix this!",
+                    throw new Exception("There was a SQL error or connection string configuration error when saving the region settings. " +
+                        "This could be a bug, it could also happen if ConnectionString is defined in the [DatabaseService] section of StandaloneCommon.ini " +
+                        "in the config_include folder. This could also happen if the config_include folder doesn't exist or if the OpenSim.ini [Architecture] " +
+                        "section isn't set. If this is your first time running OpenSimulator, please restart the simulator and bug a developer to fix this!",
                         SqlEx);
                 }
                 ds.AcceptChanges();
@@ -1102,7 +1102,7 @@ namespace OpenSim.Data.SQLite
         /// <returns>terrain table DataTable</returns>
         private static DataTable createTerrainTable()
         {
-            DataTable terrain = new DataTable("terrain");
+            DataTable terrain = new("terrain");
 
             createCol(terrain, "RegionUUID", typeof(String));
             createCol(terrain, "Revision", typeof(Int32));
@@ -1117,7 +1117,7 @@ namespace OpenSim.Data.SQLite
         /// <returns>prim table DataTable</returns>
         private static DataTable createPrimTable()
         {
-            DataTable prims = new DataTable("prims");
+            DataTable prims = new("prims");
 
             createCol(prims, "UUID", typeof(String));
             createCol(prims, "RegionUUID", typeof(String));
@@ -1263,7 +1263,7 @@ namespace OpenSim.Data.SQLite
         /// <returns>shape table DataTable</returns>
         private static DataTable createShapeTable()
         {
-            DataTable shapes = new DataTable("primshapes");
+            DataTable shapes = new("primshapes");
             createCol(shapes, "UUID", typeof(String));
             // shape is an enum
             createCol(shapes, "Shape", typeof(Int32));
@@ -1311,7 +1311,7 @@ namespace OpenSim.Data.SQLite
         /// <returns>item table DataTable</returns>
         private static DataTable createItemsTable()
         {
-            DataTable items = new DataTable("primitems");
+            DataTable items = new("primitems");
 
             createCol(items, "itemID", typeof(String));
             createCol(items, "primID", typeof(String));
@@ -1348,7 +1348,7 @@ namespace OpenSim.Data.SQLite
         /// <returns>land table DataTable</returns>
         private static DataTable createLandTable()
         {
-            DataTable land = new DataTable("land");
+            DataTable land = new("land");
             createCol(land, "UUID", typeof(String));
             createCol(land, "RegionUUID", typeof(String));
             createCol(land, "LocalLandID", typeof(UInt32));
@@ -1408,7 +1408,7 @@ namespace OpenSim.Data.SQLite
         /// <returns>Landacceslist DataTable</returns>
         private static DataTable createLandAccessListTable()
         {
-            DataTable landaccess = new DataTable("landaccesslist");
+            DataTable landaccess = new("landaccesslist");
             createCol(landaccess, "LandUUID", typeof(String));
             createCol(landaccess, "AccessUUID", typeof(String));
             createCol(landaccess, "Flags", typeof(UInt32));
@@ -1418,7 +1418,7 @@ namespace OpenSim.Data.SQLite
 
         private static DataTable createRegionSettingsTable()
         {
-            DataTable regionsettings = new DataTable("regionsettings");
+            DataTable regionsettings = new("regionsettings");
             createCol(regionsettings, "regionUUID", typeof(String));
             createCol(regionsettings, "block_terraform", typeof(Int32));
             createCol(regionsettings, "block_fly", typeof(Int32));
@@ -1477,7 +1477,7 @@ namespace OpenSim.Data.SQLite
         /// <returns>RegionWindlight DataTable</returns>
         private static DataTable createRegionWindlightTable()
         {
-            DataTable regionwindlight = new DataTable("regionwindlight");
+            DataTable regionwindlight = new("regionwindlight");
             createCol(regionwindlight, "region_id", typeof(String));
             createCol(regionwindlight, "water_color_r", typeof(Double));
             createCol(regionwindlight, "water_color_g", typeof(Double));
@@ -1549,7 +1549,7 @@ namespace OpenSim.Data.SQLite
 
         private static DataTable createRegionEnvironmentTable()
         {
-            DataTable regionEnvironment = new DataTable("regionenvironment");
+            DataTable regionEnvironment = new("regionenvironment");
             createCol(regionEnvironment, "region_id", typeof(String));
             createCol(regionEnvironment, "llsd_settings", typeof(String));
 
@@ -1560,7 +1560,7 @@ namespace OpenSim.Data.SQLite
 
         private static DataTable createRegionSpawnPointsTable()
         {
-            DataTable spawn_points = new DataTable("spawn_points");
+            DataTable spawn_points = new("spawn_points");
             createCol(spawn_points, "regionID", typeof(String));
             createCol(spawn_points, "Yaw", typeof(float));
             createCol(spawn_points, "Pitch", typeof(float));
@@ -1785,7 +1785,7 @@ namespace OpenSim.Data.SQLite
             prim.RotationAxisLocks = Convert.ToByte(row["RotationAxisLocks"]);
 
             SOPVehicle vehicle = null;
-            if (!(row["Vehicle"] is DBNull) && row["Vehicle"].ToString() != String.Empty)
+            if (!(row["Vehicle"] is DBNull) && row["Vehicle"].ToString() != string.Empty)
             {
                 vehicle = SOPVehicle.FromXml2(row["Vehicle"].ToString());
                 if (vehicle != null)
@@ -1793,7 +1793,7 @@ namespace OpenSim.Data.SQLite
             }
 
             PhysicsInertiaData pdata = null;
-            if (!(row["PhysInertia"] is DBNull) && row["PhysInertia"].ToString() != String.Empty)
+            if (!(row["PhysInertia"] is DBNull) && row["PhysInertia"].ToString() != string.Empty)
                 pdata = PhysicsInertiaData.FromXml2(row["PhysInertia"].ToString());
             prim.PhysicsInertia = pdata;
 
@@ -2028,10 +2028,12 @@ namespace OpenSim.Data.SQLite
         /// <returns></returns>
         private static LandAccessEntry buildLandAccessData(DataRow row)
         {
-            LandAccessEntry entry = new LandAccessEntry();
-            entry.AgentID = new UUID((string)row["AccessUUID"]);
-            entry.Flags = (AccessList)row["Flags"];
-            entry.Expires = 0;
+            LandAccessEntry entry = new()
+            {
+                AgentID = new UUID((string)row["AccessUUID"]),
+                Flags = (AccessList)row["Flags"],
+                Expires = 0
+            };
             return entry;
         }
 
@@ -2202,12 +2204,12 @@ namespace OpenSim.Data.SQLite
             if (prim.VehicleParams != null)
                 row["Vehicle"] = prim.VehicleParams.ToXml2();
             else
-                row["Vehicle"] = String.Empty;
+                row["Vehicle"] = string.Empty;
 
             if (prim.PhysicsInertia != null)
                 row["PhysInertia"] = prim.PhysicsInertia.ToXml2();
             else
-                row["PhysInertia"] = String.Empty;
+                row["PhysInertia"] = string.Empty;
 
             row["pseudocrc"] = prim.PseudoCRC;
             row["sopanims"] = prim.SerializeAnimations();
@@ -2300,7 +2302,7 @@ namespace OpenSim.Data.SQLite
             row["Dwell"] = land.Dwell;
             row["MediaType"] = land.MediaType;
             row["MediaDescription"] = land.MediaDescription;
-            row["MediaSize"] = String.Format("{0},{1}", land.MediaWidth, land.MediaHeight);
+            row["MediaSize"] = string.Format("{0},{1}", land.MediaWidth, land.MediaHeight);
             row["MediaLoop"] = land.MediaLoop;
             row["ObscureMusic"] = land.ObscureMusic;
             row["ObscureMedia"] = land.ObscureMedia;
@@ -2689,7 +2691,7 @@ namespace OpenSim.Data.SQLite
         // private static string defineTable(DataTable dt)
         // {
         //     string sql = "create table " + dt.TableName + "(";
-        //     string subsql = String.Empty;
+        //     string subsql = string.Empty;
         //     foreach (DataColumn col in dt.Columns)
         //     {
         //         if (subsql.Length > 0)
@@ -2730,11 +2732,13 @@ namespace OpenSim.Data.SQLite
         ///<returns>a built sqlite parameter</returns>
         private static SQLiteParameter createSQLiteParameter(string name, Type type)
         {
-            SQLiteParameter param = new SQLiteParameter();
-            param.ParameterName = ":" + name;
-            param.DbType = dbtypeFromType(type);
-            param.SourceColumn = name;
-            param.SourceVersion = DataRowVersion.Current;
+            SQLiteParameter param = new SQLiteParameter
+            {
+                ParameterName = ":" + name,
+                DbType = dbtypeFromType(type),
+                SourceColumn = name,
+                SourceVersion = DataRowVersion.Current
+            };
             return param;
         }
 
@@ -2975,7 +2979,7 @@ namespace OpenSim.Data.SQLite
 
         public Dictionary<string, string> GetExtra(UUID regionID)
         {
-            return null;
+            return [];
         }
     }
 }

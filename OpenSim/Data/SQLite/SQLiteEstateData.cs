@@ -47,8 +47,7 @@ namespace OpenSim.Data.SQLite
         private string m_connectionString;
 
         private FieldInfo[] m_Fields;
-        private Dictionary<string, FieldInfo> m_FieldMap =
-                new Dictionary<string, FieldInfo>();
+        private Dictionary<string, FieldInfo> m_FieldMap = [];
 
         protected virtual Assembly Assembly
         {
@@ -75,7 +74,7 @@ namespace OpenSim.Data.SQLite
             m_connection = new SQLiteConnection(m_connectionString);
             m_connection.Open();
 
-            Migration m = new Migration(m_connection, Assembly, "EstateStore");
+            Migration m = new(m_connection, Assembly, "EstateStore");
             m.Update();
 
             //m_connection.Close();
@@ -111,7 +110,7 @@ namespace OpenSim.Data.SQLite
 
         private EstateSettings DoLoad(SQLiteCommand cmd, UUID regionID, bool create)
         {
-            EstateSettings es = new EstateSettings();
+            EstateSettings es = new();
             es.OnSave += StoreEstateSettings;
             IDataReader r = null;
             try
@@ -120,7 +119,9 @@ namespace OpenSim.Data.SQLite
             }
             catch (SQLiteException)
             {
-                m_log.Error("[SQLITE]: There was an issue loading the estate settings.  This can happen the first time running OpenSimulator with CSharpSqlite the first time.  OpenSimulator will probably crash, restart it and it should be good to go.");
+                m_log.Error("[SQLITE]: There was an issue loading the estate settings. " + 
+                    " This can happen the first time running OpenSimulator with CSharpSqlite the first time. " + 
+                    " OpenSimulator will probably crash, restart it and it should be good to go.");
             }
 
             if (r != null && r.Read())
@@ -165,7 +166,7 @@ namespace OpenSim.Data.SQLite
 
         public EstateSettings CreateNewEstate(int estateID)
         {
-            EstateSettings es = new EstateSettings();
+            EstateSettings es = new();
             
             es.OnSave += StoreEstateSettings;
             es.EstateID = Convert.ToUInt32(estateID);
@@ -183,7 +184,7 @@ namespace OpenSim.Data.SQLite
 
         private void DoCreate(EstateSettings es)
         {
-            List<string> names = new List<string>(FieldList);
+            List<string> names = new(FieldList);
 
             using (SQLiteCommand cmd = m_connection.CreateCommand())
             {
@@ -227,10 +228,10 @@ namespace OpenSim.Data.SQLite
 
         public void StoreEstateSettings(EstateSettings es)
         {
-            List<string> fields = new List<string>(FieldList);
+            List<string> fields = new(FieldList);
             fields.Remove("EstateID");
 
-            List<string> terms = new List<string>();
+            List<string> terms = [];
 
             foreach (string f in fields)
                 terms.Add(f+" = :"+f);
@@ -280,13 +281,15 @@ namespace OpenSim.Data.SQLite
 
             while (r.Read())
             {
-                EstateBan eb = new EstateBan();
-
-                eb.BannedUserID = DBGuid.FromDB(r["bannedUUID"]);
-                eb.BannedHostAddress = "0.0.0.0";
-                eb.BannedHostIPMask = "0.0.0.0";
-                eb.BanningUserID = DBGuid.FromDB(r["banningUUID"]);
-                eb.BanTime = Convert.ToInt32(r["banTime"]);
+                EstateBan eb = new()
+                {
+                    EstateID = es.EstateID,
+                    BannedUserID = DBGuid.FromDB(r["bannedUUID"]),
+                    BannedHostAddress = "0.0.0.0",
+                    BannedHostIPMask = "0.0.0.0",
+                    BanningUserID = DBGuid.FromDB(r["banningUUID"]),
+                    BanTime = Convert.ToInt32(r["banTime"])
+                };
                 es.AddBan(eb);
             }
             r.Close();
@@ -359,8 +362,7 @@ namespace OpenSim.Data.SQLite
             {
                 // EstateBan eb = new EstateBan();
 
-                UUID uuid = new UUID();
-                UUID.TryParse(r["uuid"].ToString(), out uuid);
+                UUID.TryParse(r["uuid"].ToString(), out UUID uuid);
 
                 uuids.Add(uuid);
             }
@@ -395,7 +397,7 @@ namespace OpenSim.Data.SQLite
 
         public List<int> GetEstates(string search)
         {
-            List<int> result = new List<int>();
+            List<int> result = [];
 
             string sql = "select EstateID from estate_settings where estate_settings.EstateName = :EstateName";
             IDataReader r;
@@ -419,7 +421,7 @@ namespace OpenSim.Data.SQLite
 
         public List<int> GetEstatesAll()
         {
-            List<int> result = new List<int>();
+            List<int> result = [];
 
             string sql = "select EstateID from estate_settings";
             IDataReader r;
@@ -442,7 +444,7 @@ namespace OpenSim.Data.SQLite
 
         public List<int> GetEstatesByOwner(UUID ownerID)
         {
-            List<int> result = new List<int>();
+            List<int> result = [];
 
             string sql = "select EstateID from estate_settings where estate_settings.EstateOwner = :EstateOwner";
             IDataReader r;

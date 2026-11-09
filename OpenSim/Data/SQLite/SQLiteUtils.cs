@@ -52,7 +52,7 @@ namespace OpenSim.Data.SQLite
         /// <param name="type"></param>
         public static void createCol(DataTable dt, string name, Type type)
         {
-            DataColumn col = new DataColumn(name, type);
+            DataColumn col = new(name, type);
             dt.Columns.Add(col);
         }
 
@@ -200,11 +200,13 @@ namespace OpenSim.Data.SQLite
         ///<returns>a built sqlite parameter</returns>
         public static SQLiteParameter createSQLiteParameter(string name, Type type)
         {
-            SQLiteParameter param = new SQLiteParameter();
-            param.ParameterName = ":" + name;
-            param.DbType = dbtypeFromType(type);
-            param.SourceColumn = name;
-            param.SourceVersion = DataRowVersion.Current;
+            SQLiteParameter param = new()
+            {
+                ParameterName = ":" + name,
+                DbType = dbtypeFromType(type),
+                SourceColumn = name,
+                SourceVersion = DataRowVersion.Current
+            };
             return param;
         }
 

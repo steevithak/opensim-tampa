@@ -86,7 +86,7 @@ namespace OpenSim.Data.SQLite
             m_conn = new SQLiteConnection(dbconnect);
             m_conn.Open();
 
-            Migration m = new Migration(m_conn, Assembly, "AssetStore");
+            Migration m = new(m_conn, Assembly, "AssetStore");
             m.Update();
 
             return;
@@ -101,7 +101,7 @@ namespace OpenSim.Data.SQLite
         {
             lock (this)
             {
-                using (SQLiteCommand cmd = new SQLiteCommand(SelectAssetSQL, m_conn))
+                using (SQLiteCommand cmd = new(SelectAssetSQL, m_conn))
                 {
                     cmd.Parameters.Add(new SQLiteParameter(":UUID", uuid.ToString()));
                     using (IDataReader reader = cmd.ExecuteReader())
@@ -132,8 +132,7 @@ namespace OpenSim.Data.SQLite
             if (asset.Name.Length > AssetBase.MAX_ASSET_NAME)
             {
                 assetName = asset.Name.Substring(0, AssetBase.MAX_ASSET_NAME);
-                m_log.WarnFormat(
-                    "[ASSET DB]: Name '{0}' for asset {1} truncated from {2} to {3} characters on add",
+                m_log.WarnFormat("[ASSET DB]: Name '{0}' for asset {1} truncated from {2} to {3} characters on add",
                     asset.Name, asset.ID, asset.Name.Length, assetName.Length);
             }
 
@@ -141,8 +140,7 @@ namespace OpenSim.Data.SQLite
             if (asset.Description.Length > AssetBase.MAX_ASSET_DESC)
             {
                 assetDescription = asset.Description.Substring(0, AssetBase.MAX_ASSET_DESC);
-                m_log.WarnFormat(
-                    "[ASSET DB]: Description '{0}' for asset {1} truncated from {2} to {3} characters on add",
+                m_log.WarnFormat("[ASSET DB]: Description '{0}' for asset {1} truncated from {2} to {3} characters on add",
                     asset.Description, asset.ID, asset.Description.Length, assetDescription.Length);
             }
 
@@ -154,7 +152,7 @@ namespace OpenSim.Data.SQLite
 
                 lock (this)
                 {
-                    using (SQLiteCommand cmd = new SQLiteCommand(UpdateAssetSQL, m_conn))
+                    using (SQLiteCommand cmd = new(UpdateAssetSQL, m_conn))
                     {
                         cmd.Parameters.Add(new SQLiteParameter(":UUID", asset.FullID.ToString()));
                         cmd.Parameters.Add(new SQLiteParameter(":Name", assetName));
@@ -175,7 +173,7 @@ namespace OpenSim.Data.SQLite
             {
                 lock (this)
                 {
-                    using (SQLiteCommand cmd = new SQLiteCommand(InsertAssetSQL, m_conn))
+                    using (SQLiteCommand cmd = new(InsertAssetSQL, m_conn))
                     {
                         cmd.Parameters.Add(new SQLiteParameter(":UUID", asset.FullID.ToString()));
                         cmd.Parameters.Add(new SQLiteParameter(":Name", assetName));
@@ -221,7 +219,7 @@ namespace OpenSim.Data.SQLite
             if (uuids.Length == 0)
                 return [];
 
-            HashSet<UUID> exist = new HashSet<UUID>();
+            HashSet<UUID> exist = [];
 
             string ids = "'" + string.Join("','", uuids) + "'";
             string sql = string.Format("select UUID from assets where UUID in ({0})", ids);
@@ -234,7 +232,7 @@ namespace OpenSim.Data.SQLite
                     {
                         while (reader.Read())
                         {
-                            UUID id = new UUID((string)reader["UUID"]);
+                            UUID id = new((string)reader["UUID"]);
                             exist.Add(id);
                         }
                     }
@@ -300,11 +298,11 @@ namespace OpenSim.Data.SQLite
         /// <returns>A list of AssetMetadata objects.</returns>
         public override List<AssetMetadata> FetchAssetMetadataSet(int start, int count)
         {
-            List<AssetMetadata> retList = new List<AssetMetadata>(count);
+            List<AssetMetadata> retList = new(count);
 
             lock (this)
             {
-                using (SQLiteCommand cmd = new SQLiteCommand(SelectAssetMetadataSQL, m_conn))
+                using (SQLiteCommand cmd = new(SelectAssetMetadataSQL, m_conn))
                 {
                     cmd.Parameters.Add(new SQLiteParameter(":start", start));
                     cmd.Parameters.Add(new SQLiteParameter(":count", count));
@@ -377,7 +375,7 @@ namespace OpenSim.Data.SQLite
         {
             lock (this)
             {
-                using (SQLiteCommand cmd = new SQLiteCommand(DeleteAssetSQL, m_conn))
+                using (SQLiteCommand cmd = new(DeleteAssetSQL, m_conn))
                 {
                     cmd.Parameters.Add(new SQLiteParameter(":UUID", uuid.ToString()));
                     cmd.ExecuteNonQuery();

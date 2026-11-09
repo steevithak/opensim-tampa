@@ -25,16 +25,16 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
+using log4net;
+using OpenMetaverse;
+using OpenSim.Framework;
 using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Data;
-using System.Reflection;
-using log4net;
-using OpenMetaverse;
-using OpenSim.Framework;
-
 using System.Data.SQLite;
+using System.Reflection;
+using System.Text.RegularExpressions;
 
 namespace OpenSim.Data.SQLite
 {
@@ -66,7 +66,7 @@ namespace OpenSim.Data.SQLite
                 m_Connection = new SQLiteConnection(connectionString);
                 m_Connection.Open();
 
-                Migration m = new Migration(m_Connection, Assembly, "AuthStore");
+                Migration m = new(m_Connection, Assembly, "AuthStore");
                 m.Update();
 
                 m_initialized = true;
@@ -94,7 +94,7 @@ namespace OpenSim.Data.SQLite
 
                     if (m_ColumnNames == null)
                     {
-                        m_ColumnNames = new List<string>();
+                        m_ColumnNames = [];
 
                         DataTable schemaTable = result.GetSchemaTable();
                         foreach (DataRow row in schemaTable.Rows)
@@ -133,7 +133,7 @@ namespace OpenSim.Data.SQLite
             foreach (object o in data.Data.Values)
                 values[i++] = o.ToString();
 
-            using (SQLiteCommand cmd = new SQLiteCommand())
+            using (SQLiteCommand cmd = new())
             {
                 if (Get(data.PrincipalID) != null)
                 {
