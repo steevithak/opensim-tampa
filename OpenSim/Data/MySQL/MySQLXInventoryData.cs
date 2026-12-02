@@ -120,6 +120,12 @@ namespace OpenSim.Data.MySQL
         {
             return m_Items.GetAssetPermissions(principalID, assetID);
         }
+
+        public string GetTrashFolder(UUID principalID)
+        {
+            return m_Folders.GetTrashFolder(principalID);
+
+        }
     }
 
     public class MySqlItemHandler(string c, string t, string m) : MySqlInventoryHandler<XInventoryItem>(c, t, m)
@@ -237,6 +243,41 @@ namespace OpenSim.Data.MySQL
     public class MySqlFolderHandler(string c, string t, string m) : MySqlInventoryHandler<XInventoryFolder>(c, t, m)
     {
         //private static readonly ILog m_log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
+
+        public string GetTrashFolder(UUID principalID)
+        {
+            UUID folderID = UUID.Zero;
+
+            using MySqlConnection dbcon = new(m_connectionString);
+            dbcon.Open();
+
+            using (MySqlCommand cmd = new())
+            {
+                cmd.Connection = dbcon;
+
+                cmd.CommandText = "SELECT folderID FROM `inventoryfolders` WHERE `agentID` = ?agentID AND `type` = ?trashType AND " +
+                    "parentFolderID = (SELECT folderID FROM `inventoryfolders` WHERE agentID = ?agentID AND parentFolderID = ?zero)";
+                cmd.Parameters.AddWithValue("?agentID", principalID.ToString());
+                cmd.Parameters.AddWithValue("?trashType", FolderType.Trash.ToString());
+                cmd.Parameters.AddWithValue("?zero", UUID.ZeroString);
+
+                try
+                {
+                    using MySqlDataReader reader = cmd.ExecuteReader();
+
+                    if (reader.Read())
+                        folderID = UUID.Parse(Convert.ToString(reader["folderID"]));
+                }
+                catch (Exception)
+                {
+                    return string.Empty;
+                }
+            }
+
+            dbcon.Close();
+
+            return folderID.ToString();
+        }
 
         internal bool DeleteFolder(string field, string val)
         {

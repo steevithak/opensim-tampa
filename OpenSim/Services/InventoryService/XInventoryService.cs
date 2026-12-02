@@ -379,6 +379,9 @@ namespace OpenSim.Services.InventoryService
             {
                 InventoryFolderBase rootFolder = GetRootFolder(folder.Owner);
 
+                if (folder.ID == folder.ParentID)
+                    return false;
+
                 if (rootFolder == null)
                 {
                     m_log.WarnFormat(
@@ -427,6 +430,9 @@ namespace OpenSim.Services.InventoryService
                     return false;
                 }
 
+                if (xFolder.folderID == xFolder.parentFolderID)
+                    return false;
+
                 check.Version = (ushort)xFolder.version;
                 xFolder = ConvertFromOpenSim(check);
 
@@ -462,19 +468,43 @@ namespace OpenSim.Services.InventoryService
             if (!m_AllowDelete)
                 return false;
 
-            // Ignore principal ID, it's bogus at connector level
-            //
+            m_log.DebugFormat("[XINVENTORY]: Got a folder delete request for {0} to {1}", principalID.ToString(), string.Join(", ", folderIDs));
+
+            string trashfolder = string.Empty;
+            UUID owner = UUID.Zero;
+
             foreach (UUID id in folderIDs)
             {
-                //if (onlyIfTrash && !ParentIsTrash(id))
-                if (onlyIfTrash && !ParentIsTrashOrLost(id))
-                    continue;
-                //m_log.InfoFormat("[XINVENTORY SERVICE]: Delete folder {0}", id);
-                InventoryFolderBase f = new() { ID = id };
-                PurgeFolder(f, onlyIfTrash);
-                m_Database.DeleteFolder("folderID", id.ToString());
-            }
+                XInventoryFolder[] folder = m_Database.GetFolders(["folderID"], [id.ToString()]);
 
+                if (folder is null)
+                    continue;
+
+                if (string.IsNullOrEmpty(trashfolder))
+                    trashfolder = m_Database.GetTrashFolder(folder[0].agentID);
+
+                // We are not validating the request, this is bad
+                // This should never fire more than once per request, if it does, something malicious might be going on
+                if (owner.NotEqual(folder[0].agentID))
+                {
+                    owner = folder[0].agentID;
+                    trashfolder = m_Database.GetTrashFolder(owner);
+                }
+
+                // folderID is primary key, there cannot be more than one
+                if (folder is null || folder.Length > 1)
+                    continue;
+
+                // Is principalID really unreliable?
+                //if (folder.agentID.NotEqual(principalID))
+                //    continue;
+
+                if (!ParentIsTrashOrLost(folder[0].folderID))
+                    m_Database.MoveFolder(folder[0].folderID.ToString(), trashfolder);
+                else
+                    m_Database.DeleteFolders(["folderID", "agentID"], [id.ToString(), owner.ToString()]);
+            }
+            
             return true;
         }
 
@@ -485,18 +515,20 @@ namespace OpenSim.Services.InventoryService
 
         public virtual bool PurgeFolder(InventoryFolderBase folder, bool onlyIfTrash)
         {
+            m_log.DebugFormat("[XINVENTORY]: Got a folder purge request for {0} to {1}", folder.Owner.ToString(), folder.ID.ToString());
+
             if (!m_AllowDelete)
                 return false;
 
             //if (onlyIfTrash && !ParentIsTrash(folder.ID))
-            if (onlyIfTrash && !ParentIsTrashOrLost(folder.ID))
+            if (!ParentIsTrashOrLost(folder.ID))
                 return false;
 
             XInventoryFolder[] subFolders = m_Database.GetFolders(["parentFolderID"], [folder.ID.ToString()]);
 
             foreach (XInventoryFolder x in subFolders)
             {
-                PurgeFolder(ConvertToOpenSim(x), onlyIfTrash);
+                PurgeFolder(ConvertToOpenSim(x), true);
                 m_Database.DeleteFolder("folderID", x.folderID.ToString());
             }
 
@@ -579,6 +611,8 @@ namespace OpenSim.Services.InventoryService
 
         public virtual bool DeleteItems(UUID principalID, List<UUID> itemIDs)
         {
+            m_log.DebugFormat("[XINVENTORY]: Got a item delete request for {0} to {1}", principalID.ToString(), string.Join(", ", itemIDs));
+
             if (!m_AllowDelete)
             {
                 // We must still allow links and links to folders to be deleted, otherwise they will build up
@@ -587,22 +621,30 @@ namespace OpenSim.Services.InventoryService
                 // touched.
                 foreach (UUID id in itemIDs)
                 {
-                    if (!m_Database.DeleteItems(
-                        ["inventoryID", "assetType"],
-                        [id.ToString(), ((sbyte)AssetType.Link).ToString()]))
+                    if (!m_Database.DeleteItems(["inventoryID", "assetType"], [id.ToString(), ((sbyte)AssetType.Link).ToString()]))
                     {
-                        m_Database.DeleteItems(
-                            ["inventoryID", "assetType"],
-                            [id.ToString(), ((sbyte)AssetType.LinkFolder).ToString()]);
+                        m_Database.DeleteItems(["inventoryID", "assetType"], [id.ToString(), ((sbyte)AssetType.LinkFolder).ToString()]);
                     }
                 }
             }
             else
             {
+                string trashFolder = m_Database.GetTrashFolder(principalID);
                 // Just use the ID... *facepalms*
                 //
                 foreach (UUID id in itemIDs)
-                    m_Database.DeleteItem("inventoryID", id.ToString());
+                {
+                    // Do not delete, move to trash
+                    InventoryItemBase item = GetItem(principalID, id);
+                    if (item is null)
+                        continue;
+
+                    if (ParentIsTrashOrLost(item.Folder))
+                        m_Database.DeleteItem("inventoryID", id.ToString());
+                    else
+                        m_Database.MoveItem(id.ToString(), trashFolder);
+                    //m_Database.DeleteItem("inventoryID", id.ToString());
+                }
             }
 
             return true;

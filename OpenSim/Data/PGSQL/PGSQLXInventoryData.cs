@@ -117,6 +117,11 @@ namespace OpenSim.Data.PGSQL
         {
             return m_Items.GetAssetPermissions(principalID, assetID);
         }
+
+        public string GetTrashFolder(UUID principalID)
+        {
+            return m_Folders.GetTrashFolder(principalID);
+        }
     }
 
     public class PGSQLItemHandler(string c, string t, string m) : PGSQLInventoryHandler<XInventoryItem>(c, t, m)
@@ -229,6 +234,41 @@ namespace OpenSim.Data.PGSQL
 
     public class PGSQLFolderHandler(string c, string t, string m) : PGSQLInventoryHandler<XInventoryFolder>(c, t, m)
     {
+        public string GetTrashFolder(UUID principalID)
+        {
+            UUID folderID = UUID.Zero;
+
+            using NpgsqlConnection dbcon = new(m_connectionString);
+            dbcon.Open();
+
+            using (NpgsqlCommand cmd = new())
+            {
+                cmd.Connection = dbcon;
+
+                cmd.CommandText = "SELECT \"folderID\" FROM \"inventoryfolders\" WHERE \"agentID\" = :agentID AND \"type\" = :trashType AND " +
+                    "\"parentFolderID\" = (SELECT \"folderID\" FROM \"inventoryfolders\" WHERE \"agentID\" = :agentID AND \"parentFolderID\" = :zero)";
+                cmd.Parameters.AddWithValue(m_database.CreateParameter("agentID", principalID));
+                cmd.Parameters.AddWithValue(m_database.CreateParameter("trashType", (int)FolderType.Trash));
+                cmd.Parameters.AddWithValue(m_database.CreateParameter("zero", UUID.ZeroString));
+
+                try
+                {
+                    using NpgsqlDataReader reader = cmd.ExecuteReader();
+
+                    if (reader.Read())
+                        folderID = UUID.Parse(Convert.ToString(reader["folderID"]));
+                }
+                catch (Exception)
+                {
+                    return string.Empty;
+                }
+            }
+
+            dbcon.Close();
+
+            return folderID.ToString();
+        }
+
         internal bool DeleteFolder(string field, string val)
         {
             XInventoryFolder[] retrievedFolders = Get([field], [val]);

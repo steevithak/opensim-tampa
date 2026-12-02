@@ -135,5 +135,12 @@ namespace OpenSim.Data
 
         XInventoryItem[] GetActiveGestures(UUID principalID);
         int GetAssetPermissions(UUID principalID, UUID assetID);
+
+        /// <summary>
+        /// Get the trash folder for a given user
+        /// </summary>
+        /// <param name="principalID">UUID of the user</param>
+        /// <returns>string folderID</returns>
+        string GetTrashFolder(UUID principalID);
     }
 }

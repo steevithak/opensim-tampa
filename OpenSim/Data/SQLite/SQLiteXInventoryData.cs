@@ -126,6 +126,11 @@ namespace OpenSim.Data.SQLite
         {
             return m_Items.GetAssetPermissions(principalID, assetID);
         }
+
+        public string GetTrashFolder(UUID principalID)
+        {
+            return m_Folders.GetTrashFolder(principalID);
+        }
     }
 
     public class SqliteItemHandler(string c, string t, string m) : SqliteInventoryHandler<XInventoryItem>(c, t, m)
@@ -240,6 +245,40 @@ namespace OpenSim.Data.SQLite
 
     public class SqliteFolderHandler(string c, string t, string m) : SqliteInventoryHandler<XInventoryFolder>(c, t, m)
     {
+        public string GetTrashFolder(UUID principalID)
+        {
+            UUID folderID = UUID.Zero;
+
+            SQLiteDataReader reader;
+
+            using (SQLiteCommand cmd = new())
+            {
+                cmd.CommandText = "SELECT folderID FROM `inventoryfolders` WHERE `agentID` = :agentID AND `type` = :trashType AND " +
+                    "`parentFolderID` = (SELECT folderID FROM `inventoryfolders` WHERE `agentID` = :agentID AND `parentFolderID` = :zero);";
+                cmd.Parameters.Add(new SQLiteParameter(":agentID", principalID.ToString()));
+                cmd.Parameters.Add(new SQLiteParameter(":trashType", FolderType.Trash.ToString()));
+                cmd.Parameters.Add(new SQLiteParameter(":zero", UUID.ZeroString));
+
+                try
+                {
+                    reader = ExecuteReader(cmd, m_Connection);
+
+                    while (reader.Read())
+                    {
+                        folderID = UUID.Parse(Convert.ToString(reader["folderID"]));
+                    }
+
+                    reader.Close();
+                }
+                catch (Exception)
+                {
+                    return string.Empty;
+                }
+            }
+
+            return folderID.ToString();
+        }
+
         internal bool DeleteFolder(string field, string val)
         {
             XInventoryFolder[] retrievedFolders = Get([field], [val]);
