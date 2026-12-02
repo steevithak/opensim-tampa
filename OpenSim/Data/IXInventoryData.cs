@@ -91,7 +91,7 @@ namespace OpenSim.Data
         /// <param name="field"></param>
         /// <param name="val"></param>
         /// <returns>true if the delete was successful, false if it was not</returns>
-        bool DeleteFolders(string field, string val);
+        bool DeleteFolder(string field, string val);
 
         /// <summary>
         /// Delete folders where field1 == val1, field2 == val2...
@@ -107,7 +107,7 @@ namespace OpenSim.Data
         /// <param name="field"></param>
         /// <param name="val"></param>
         /// <returns>true if the delete was successful, false if it was not</returns>
-        bool DeleteItems(string field, string val);
+        bool DeleteItem(string field, string val);
 
         /// <summary>
         /// Delete items where field1 == val1, field2 == val2...

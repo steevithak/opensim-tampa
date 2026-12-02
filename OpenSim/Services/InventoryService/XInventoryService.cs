@@ -472,7 +472,7 @@ namespace OpenSim.Services.InventoryService
                 //m_log.InfoFormat("[XINVENTORY SERVICE]: Delete folder {0}", id);
                 InventoryFolderBase f = new() { ID = id };
                 PurgeFolder(f, onlyIfTrash);
-                m_Database.DeleteFolders("folderID", id.ToString());
+                m_Database.DeleteFolder("folderID", id.ToString());
             }
 
             return true;
@@ -497,10 +497,10 @@ namespace OpenSim.Services.InventoryService
             foreach (XInventoryFolder x in subFolders)
             {
                 PurgeFolder(ConvertToOpenSim(x), onlyIfTrash);
-                m_Database.DeleteFolders("folderID", x.folderID.ToString());
+                m_Database.DeleteFolder("folderID", x.folderID.ToString());
             }
 
-            m_Database.DeleteItems("parentFolderID", folder.ID.ToString());
+            m_Database.DeleteItem("parentFolderID", folder.ID.ToString());
 
             return true;
         }
@@ -602,7 +602,7 @@ namespace OpenSim.Services.InventoryService
                 // Just use the ID... *facepalms*
                 //
                 foreach (UUID id in itemIDs)
-                    m_Database.DeleteItems("inventoryID", id.ToString());
+                    m_Database.DeleteItem("inventoryID", id.ToString());
             }
 
             return true;

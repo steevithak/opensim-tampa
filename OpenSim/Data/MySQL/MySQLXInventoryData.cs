@@ -68,7 +68,7 @@ namespace OpenSim.Data.MySQL
             if (folder.folderName.Length > 64)
                 folder.folderName = folder.folderName.Substring(0, 64);
 
-            return m_Folders.Store(folder);
+            return m_Folders.StoreFolder(folder);
         }
 
         public bool StoreItem(XInventoryItem item)
@@ -78,27 +78,27 @@ namespace OpenSim.Data.MySQL
             if (item.inventoryDescription.Length > 128)
                 item.inventoryDescription = item.inventoryDescription[..128];
 
-            return m_Items.Store(item);
+            return m_Items.StoreItem(item);
         }
 
-        public bool DeleteFolders(string field, string val)
+        public bool DeleteFolder(string field, string val)
         {
-            return m_Folders.Delete(field, val);
+            return m_Folders.DeleteFolder(field, val);
         }
 
         public bool DeleteFolders(string[] fields, string[] vals)
         {
-            return m_Folders.Delete(fields, vals);
+            return m_Folders.DeleteFolders(fields, vals);
         }
 
-        public bool DeleteItems(string field, string val)
+        public bool DeleteItem(string field, string val)
         {
-            return m_Items.Delete(field, val);
+            return m_Items.DeleteItem(field, val);
         }
 
         public bool DeleteItems(string[] fields, string[] vals)
         {
-            return m_Items.Delete(fields, vals);
+            return m_Items.DeleteItems(fields, vals);
         }
 
         public bool MoveItem(string id, string newParent)
@@ -122,15 +122,12 @@ namespace OpenSim.Data.MySQL
         }
     }
 
-    public class MySqlItemHandler : MySqlInventoryHandler<XInventoryItem>
+    public class MySqlItemHandler(string c, string t, string m) : MySqlInventoryHandler<XInventoryItem>(c, t, m)
     {
         //private static readonly ILog m_log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
 
-        public MySqlItemHandler(string c, string t, string m) : base(c, t, m)
-        {
-        }
 
-        public override bool Delete(string field, string val)
+        internal bool DeleteItem(string field, string val)
         {
             XInventoryItem[] retrievedItems = Get([field], [val]);
             if (retrievedItems.Length == 0)
@@ -145,7 +142,7 @@ namespace OpenSim.Data.MySQL
             return true;
         }
 
-        public override bool Delete(string[] fields, string[] vals)
+        internal bool DeleteItems(string[] fields, string[] vals)
         {
             XInventoryItem[] retrievedItems = Get(fields, vals);
             if (retrievedItems.Length == 0)
@@ -164,7 +161,7 @@ namespace OpenSim.Data.MySQL
             return true;
         }
 
-        public bool MoveItem(string id, string newParent)
+        internal bool MoveItem(string id, string newParent)
         {
             XInventoryItem[] retrievedItems = Get(["inventoryID"], [id]);
             if (retrievedItems.Length == 0)
@@ -188,7 +185,7 @@ namespace OpenSim.Data.MySQL
             return true;
         }
 
-        public XInventoryItem[] GetActiveGestures(UUID principalID)
+        internal XInventoryItem[] GetActiveGestures(UUID principalID)
         {
             using MySqlCommand cmd = new();
 
@@ -200,7 +197,7 @@ namespace OpenSim.Data.MySQL
             return DoQuery(cmd);
         }
 
-        public int GetAssetPermissions(UUID principalID, UUID assetID)
+        internal int GetAssetPermissions(UUID principalID, UUID assetID)
         {
             using MySqlConnection dbcon = new(m_connectionString);
             dbcon.Open();
@@ -226,7 +223,7 @@ namespace OpenSim.Data.MySQL
             return perms;
         }
 
-        public override bool Store(XInventoryItem item)
+        internal bool StoreItem(XInventoryItem item)
         {
             if (!base.Store(item))
                 return false;
@@ -237,15 +234,45 @@ namespace OpenSim.Data.MySQL
         }
     }
 
-    public class MySqlFolderHandler : MySqlInventoryHandler<XInventoryFolder>
+    public class MySqlFolderHandler(string c, string t, string m) : MySqlInventoryHandler<XInventoryFolder>(c, t, m)
     {
         //private static readonly ILog m_log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
 
-        public MySqlFolderHandler(string c, string t, string m) : base(c, t, m)
+        internal bool DeleteFolder(string field, string val)
         {
+            XInventoryFolder[] retrievedFolders = Get([field], [val]);
+            if (retrievedFolders.Length == 0)
+                return false;
+
+            if (!base.Delete(field, val))
+                return false;
+
+            // Don't increment folder version here since Delete(string, string) calls Delete(string[], string[])
+            //IncrementFolderVersion(retrievedItems[0].parentFolderID);
+
+            return true;
         }
 
-        public bool MoveFolder(string id, string newParentFolderID)
+        internal bool DeleteFolders(string[] fields, string[] vals)
+        {
+            XInventoryFolder[] retrievedItems = Get(fields, vals);
+            if (retrievedItems.Length == 0)
+                return false;
+
+            if (!base.Delete(fields, vals))
+                return false;
+
+            HashSet<UUID> deletedItemFolderUUIDs = [];
+
+            Array.ForEach<XInventoryFolder>(retrievedItems, i => deletedItemFolderUUIDs.Add(i.parentFolderID));
+
+            foreach (UUID deletedItemFolderUUID in deletedItemFolderUUIDs)
+                IncrementFolderVersion(deletedItemFolderUUID);
+
+            return true;
+        }
+
+        internal bool MoveFolder(string id, string newParentFolderID)
         {
             XInventoryFolder[] folders = Get(["folderID"], [id]);
 
@@ -271,7 +298,7 @@ namespace OpenSim.Data.MySQL
             return true;
         }
 
-        public override bool Store(XInventoryFolder folder)
+        internal bool StoreFolder(XInventoryFolder folder)
         {
             if (!base.Store(folder))
                 return false;
@@ -282,10 +309,8 @@ namespace OpenSim.Data.MySQL
         }
     }
 
-    public class MySqlInventoryHandler<T> : MySQLGenericTableHandler<T> where T: class, new()
+    public class MySqlInventoryHandler<T>(string c, string t, string m) : MySQLGenericTableHandler<T>(c, t, m) where T: class, new()
     {
-        public MySqlInventoryHandler(string c, string t, string m) : base(c, t, m) {}
-
         protected bool IncrementFolderVersion(UUID folderID)
         {
             return IncrementFolderVersion(folderID.ToString());

@@ -25,9 +25,10 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-using System;
-using OpenMetaverse;
 using Npgsql;
+using OpenMetaverse;
+using System;
+using System.Collections.Generic;
 
 namespace OpenSim.Data.PGSQL
 {
@@ -64,7 +65,7 @@ namespace OpenSim.Data.PGSQL
         {
             if (folder.folderName.Length > 64)
                 folder.folderName = folder.folderName.Substring(0, 64);
-            return m_Folders.Store(folder);
+            return m_Folders.StoreFolder(folder);
         }
 
         public bool StoreItem(XInventoryItem item)
@@ -74,27 +75,27 @@ namespace OpenSim.Data.PGSQL
             if (item.inventoryDescription.Length > 128)
                 item.inventoryDescription = item.inventoryDescription.Substring(0, 128);
 
-            return m_Items.Store(item);
+            return m_Items.StoreItem(item);
         }
 
-        public bool DeleteFolders(string field, string val)
+        public bool DeleteFolder(string field, string val)
         {
-            return m_Folders.Delete(field, val);
+            return m_Folders.DeleteFolder(field, val);
         }
 
         public bool DeleteFolders(string[] fields, string[] vals)
         {
-            return m_Folders.Delete(fields, vals);
+            return m_Folders.DeleteFolders(fields, vals);
         }
 
-        public bool DeleteItems(string field, string val)
+        public bool DeleteItem(string field, string val)
         {
-            return m_Items.Delete(field, val);
+            return m_Items.DeleteItem(field, val);
         }
 
         public bool DeleteItems(string[] fields, string[] vals)
         {
-            return m_Items.Delete(fields, vals);
+            return m_Items.DeleteItems(fields, vals);
         }
 
         public bool MoveItem(string id, string newParent)
@@ -118,14 +119,19 @@ namespace OpenSim.Data.PGSQL
         }
     }
 
-    public class PGSQLItemHandler : PGSQLInventoryHandler<XInventoryItem>
+    public class PGSQLItemHandler(string c, string t, string m) : PGSQLInventoryHandler<XInventoryItem>(c, t, m)
     {
-        public PGSQLItemHandler(string c, string t, string m) :
-            base(c, t, m)
+        internal bool DeleteItem(string field, string val)
         {
+            return base.Delete(field, val);
         }
 
-        public bool MoveItem(string idstr, string newParentstr)
+        internal bool DeleteItems(string[] fields, string[] vals)
+        {
+            return base.Delete(fields, vals);
+        }
+
+        internal bool MoveItem(string idstr, string newParentstr)
         {
             if(!UUID.TryParse(idstr, out UUID id))
                 return false;
@@ -157,12 +163,12 @@ namespace OpenSim.Data.PGSQL
 
             return true;
         }
-        public XInventoryItem[] GetActiveGestures(string principalID)
+        internal XInventoryItem[] GetActiveGestures(string principalID)
         {
             return UUID.TryParse(principalID, out UUID princID) ? GetActiveGestures(princID) : [];
         }
 
-        public XInventoryItem[] GetActiveGestures(UUID principalID)
+        internal XInventoryItem[] GetActiveGestures(UUID principalID)
         {
             string query = "SELECT \"inventoryID\", \"assetID\", \"assetType\", \"parentFolderID\", \"avatarID\", \"inventoryName\", " +
                            "\"inventoryDescription\", \"inventoryNextPermissions\", \"inventoryCurrentPermissions\", \"invType\", " +
@@ -180,7 +186,7 @@ namespace OpenSim.Data.PGSQL
             return DoQuery(cmd);
         }
 
-        public int GetAssetPermissions(UUID principalID, UUID assetID)
+        internal int GetAssetPermissions(UUID principalID, UUID assetID)
         {
             string query = $"SELECT bit_or(\"inventoryCurrentPermissions\") AS inventoryCurrentPermissions FROM \"inventoryitems\" " +
                         "WHERE \"avatarID\" = :PrincipalID AND \"assetID\" = :AssetID GROUP BY \"assetID\"";
@@ -210,7 +216,7 @@ namespace OpenSim.Data.PGSQL
             }
         }
 
-        public override bool Store(XInventoryItem item)
+        internal bool StoreItem(XInventoryItem item)
         {
             if (!base.Store(item))
                 return false;
@@ -221,14 +227,43 @@ namespace OpenSim.Data.PGSQL
         }
     }
 
-    public class PGSQLFolderHandler : PGSQLInventoryHandler<XInventoryFolder>
+    public class PGSQLFolderHandler(string c, string t, string m) : PGSQLInventoryHandler<XInventoryFolder>(c, t, m)
     {
-        public PGSQLFolderHandler(string c, string t, string m) :
-            base(c, t, m)
+        internal bool DeleteFolder(string field, string val)
         {
+            XInventoryFolder[] retrievedFolders = Get([field], [val]);
+            if (retrievedFolders.Length == 0)
+                return false;
+
+            if (!base.Delete(field, val))
+                return false;
+
+            // Don't increment folder version here since Delete(string, string) calls Delete(string[], string[])
+            //IncrementFolderVersion(retrievedItems[0].parentFolderID);
+
+            return true;
         }
 
-        public bool MoveFolder(string id, string newParentFolderID)
+        internal bool DeleteFolders(string[] fields, string[] vals)
+        {
+            XInventoryFolder[] retrievedItems = Get(fields, vals);
+            if (retrievedItems.Length == 0)
+                return false;
+
+            if (!base.Delete(fields, vals))
+                return false;
+
+            HashSet<UUID> deletedItemFolderUUIDs = [];
+
+            Array.ForEach<XInventoryFolder>(retrievedItems, i => deletedItemFolderUUIDs.Add(i.parentFolderID));
+
+            foreach (UUID deletedItemFolderUUID in deletedItemFolderUUIDs)
+                IncrementFolderVersion(deletedItemFolderUUID);
+
+            return true;
+        }
+
+        internal bool MoveFolder(string id, string newParentFolderID)
         {
             if(!UUID.TryParse(id, out UUID foldID))
                 return false;
@@ -269,7 +304,7 @@ namespace OpenSim.Data.PGSQL
             return true;
         }
 
-        public override bool Store(XInventoryFolder folder)
+        internal bool StoreFolder(XInventoryFolder folder)
         {
             if (!base.Store(folder))
                 return false;
@@ -280,10 +315,8 @@ namespace OpenSim.Data.PGSQL
         }
     }
 
-    public class PGSQLInventoryHandler<T> : PGSQLGenericTableHandler<T> where T: class, new()
+    public class PGSQLInventoryHandler<T>(string c, string t, string m) : PGSQLGenericTableHandler<T>(c, t, m) where T: class, new()
     {
-        public PGSQLInventoryHandler(string c, string t, string m) : base(c, t, m) {}
-
         protected bool IncrementFolderVersion(UUID folderID)
         {
             return IncrementFolderVersion(folderID.ToString());
