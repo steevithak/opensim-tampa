@@ -2209,7 +2209,7 @@ namespace OpenSim.Region.ClientStack.Linden
             {
                 try
                 {
-                    if(Util.GetTimeStampMS() - CreateTaskInventoryItemLastTime < 500.0)
+                    if(Util.GetTimeStampMS() - CreateTaskInventoryItemLastTime < 250.0)
                     {
                         httpResponse.StatusCode = (int)HttpStatusCode.TooManyRequests;
                         return;
@@ -2262,8 +2262,17 @@ namespace OpenSim.Region.ClientStack.Linden
                     if (!req.TryGetString("name", out string reqname))
                         return;
 
-                    if(req.ContainsKey("params"))
-                        m_log.Warn("[CreateTaskInventoryItem] request contains unsupported params");
+                    bool scriptrunning = true;
+                    if(req.TryGetOSDMap("params", out OSDMap dparams))
+                    {
+                        if(type == (int)AssetType.LSLText)
+                        {
+                            if(!dparams.TryGetBool("enabled", out scriptrunning))
+                                scriptrunning = true;
+                        }
+                        else
+                            m_log.Warn("[CreateTaskInventoryItem] request contains unsupported params");
+                    }
 
                     SceneObjectPart sop = m_Scene.GetSceneObjectPart(sopuuid);
                     if (sop is null || sop.ParentGroup.IsDeleted)
@@ -2312,7 +2321,8 @@ namespace OpenSim.Region.ClientStack.Linden
                         GroupID = sop.GroupID,
                         PermsGranter = UUID.Zero,
                         PermsMask = 0,
-                        AssetID = UUID.Random() // must be fix later
+                        AssetID = UUID.Random(), // must be fix by called functions below
+                        ScriptRunning = scriptrunning
                     };
 
                     SceneObjectPart rsop = type switch
@@ -2377,18 +2387,18 @@ namespace OpenSim.Region.ClientStack.Linden
                 return;
             }
 
-            int inv_serial = 0;
-            if(httpRequest.Query["inventory_serial"] is not string inv_serialstr || 
-                    !int.TryParse(inv_serialstr, out inv_serial))
-                inv_serial = int.MinValue;
-
             SceneObjectPart sop = m_Scene.GetSceneObjectPart(sopuuid);
             if(sop is null || sop.ParentGroup.IsDeleted)
             {
                 httpResponse.StatusCode = (int)HttpStatusCode.NotFound;
                 return;
             }
-            if(inv_serial > int.MinValue && (sop.Inventory.Serial & 0xffff) == inv_serial)
+
+            if (httpRequest.Query["inventory_serial"] is not string inv_serialstr ||
+                    !int.TryParse(inv_serialstr, out int inv_serial))
+                inv_serial = int.MinValue;
+
+            if(inv_serial != int.MinValue && (short)(sop.Inventory.Serial) == (short)inv_serial)
             {
                 httpResponse.StatusCode = (int)HttpStatusCode.NotModified;
                 return;
@@ -2396,7 +2406,7 @@ namespace OpenSim.Region.ClientStack.Linden
             byte[] data = sop.Inventory.CapsRequestInventoryFile(sp);
             if(data is null || data.Length < 10)
             {
-                httpResponse.StatusCode = (int)HttpStatusCode.NotModified;
+                httpResponse.StatusCode = (int)HttpStatusCode.InternalServerError;
                 return;
             }
 
