@@ -1,0 +1,18 @@
+#STRUCT,column_name,data_type,character_maximum_length,numeric_precision,numeric_scale,is_nullable,column_default,column_key,character_set_name,collation_name
+classifieduuid,uuid,,,,NO,,PRIMARY KEY,,
+creatoruuid,uuid,,,,NO,,NONE,,
+creationdate,integer,,32,0,NO,,NONE,,
+expirationdate,integer,,32,0,NO,,NONE,,
+category,character varying,20,,,NO,,NONE,,
+name,character varying,255,,,NO,,NONE,,
+description,text,,,,NO,,NONE,,
+parceluuid,uuid,,,,NO,,NONE,,
+parentestate,integer,,32,0,NO,,NONE,,
+snapshotuuid,uuid,,,,NO,,NONE,,
+simname,character varying,255,,,NO,,NONE,,
+posglobal,character varying,255,,,NO,,NONE,,
+parcelname,character varying,255,,,NO,,NONE,,
+classifiedflags,integer,,32,0,NO,,NONE,,
+priceforlisting,integer,,32,0,NO,,NONE,,
+INDEX,0,classifiedspk,PRIMARY,classifieduuid
+CHARSET,utf8

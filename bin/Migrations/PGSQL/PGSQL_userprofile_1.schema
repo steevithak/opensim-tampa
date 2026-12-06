@@ -1,0 +1,17 @@
+#STRUCT,column_name,data_type,character_maximum_length,numeric_precision,numeric_scale,is_nullable,column_default,column_key,character_set_name,collation_name
+useruuid,character varying,36,,,NO,,PRIMARY KEY,,
+profilePartner,character varying,36,,,NO,,NONE,,
+profileAllowPublish,bytea,,,,NO,,NONE,,
+profileMaturePublish,bytea,,,,NO,,NONE,,
+profileURL,character varying,255,,,NO,,NONE,,
+profileWantToMask,integer,,32,0,NO,,NONE,,
+profileWantToText,text,,,,NO,,NONE,,
+profileSkillsMask,integer,,32,0,NO,,NONE,,
+profileSkillsText,text,,,,NO,,NONE,,
+profileLanguages,text,,,,NO,,NONE,,
+profileImage,character varying,36,,,NO,,NONE,,
+profileAboutText,text,,,,NO,,NONE,,
+profileFirstImage,character varying,36,,,NO,,NONE,,
+profileFirstText,text,,,,NO,,NONE,,
+INDEX,0,userprofile_pkey,PRIMARY,useruuid
+CHARSET,utf8

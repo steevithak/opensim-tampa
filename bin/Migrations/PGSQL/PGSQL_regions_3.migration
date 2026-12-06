@@ -1,0 +1,18 @@
+CREATE INDEX IX_regions_name ON regions
+	(
+	"regionName"
+	);
+
+CREATE INDEX IX_regions_handle ON regions
+	(
+	"regionHandle"
+	);
+
+
+CREATE INDEX IX_regions_override ON regions
+	(
+	"eastOverrideHandle",
+	"westOverrideHandle",
+	"southOverrideHandle",
+	"northOverrideHandle"
+	);

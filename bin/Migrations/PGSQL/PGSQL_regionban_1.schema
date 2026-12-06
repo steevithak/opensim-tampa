@@ -1,0 +1,6 @@
+#STRUCT,column_name,data_type,character_maximum_length,numeric_precision,numeric_scale,is_nullable,column_default,column_key,character_set_name,collation_name
+regionUUID,character varying,36,,,NO,,NONE,,
+bannedUUID,character varying,36,,,NO,,NONE,,
+bannedIp,character varying,16,,,NO,,NONE,,
+bannedIpHostMask,character varying,16,,,NO,,NONE,,
+CHARSET,utf8

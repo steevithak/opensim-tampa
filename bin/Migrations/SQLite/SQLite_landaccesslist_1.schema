@@ -1,0 +1,4 @@
+#STRUCT,column_name,data_type,character_maximum_length,is_nullable,column_default,column_key
+LandUUID,varchar,255,YES,,
+AccessUUID,varchar,255,YES,,
+Flags,string,,YES,,

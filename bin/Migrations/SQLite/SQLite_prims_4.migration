@@ -1,0 +1,1 @@
+ALTER TABLE `prims` ADD COLUMN `RezzerID` char(36) DEFAULT NULL;

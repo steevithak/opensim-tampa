@@ -1,0 +1,1 @@
+ALTER TABLE `bakedterrain` MODIFY `RegionUUID` varchar(36) NOT NULL;

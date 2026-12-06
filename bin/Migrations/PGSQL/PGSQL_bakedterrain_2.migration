@@ -1,0 +1,1 @@
+ALTER TABLE "bakedterrain" ALTER COLUMN "RegionUUID" SET NOT NULL, ADD PRIMARY KEY ("RegionUUID");

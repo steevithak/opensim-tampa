@@ -1,0 +1,17 @@
+#STRUCT,column_name,data_type,character_maximum_length,column_type,is_nullable,column_default,column_key,character_set_name,collation_name
+useruuid,varchar,36,varchar(36),NO,,PRI,latin1,latin1_swedish_ci
+profilePartner,varchar,36,varchar(36),NO,,,latin1,latin1_swedish_ci
+profileAllowPublish,binary,1,binary(1),NO,,,,
+profileMaturePublish,binary,1,binary(1),NO,,,,
+profileURL,varchar,255,varchar(255),NO,,,latin1,latin1_swedish_ci
+profileWantToMask,int,,int(3),NO,,,,
+profileWantToText,text,65535,text,NO,,,latin1,latin1_swedish_ci
+profileSkillsMask,int,,int(3),NO,,,,
+profileSkillsText,text,65535,text,NO,,,latin1,latin1_swedish_ci
+profileLanguages,text,65535,text,NO,,,latin1,latin1_swedish_ci
+profileImage,varchar,36,varchar(36),NO,,,latin1,latin1_swedish_ci
+profileAboutText,text,65535,text,NO,,,latin1,latin1_swedish_ci
+profileFirstImage,varchar,36,varchar(36),NO,,,latin1,latin1_swedish_ci
+profileFirstText,text,65535,text,NO,,,latin1,latin1_swedish_ci
+INDEX,0,PRIMARY,useruuid
+CHARSET,latin1

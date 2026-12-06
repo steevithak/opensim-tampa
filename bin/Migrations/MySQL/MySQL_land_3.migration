@@ -1,0 +1,8 @@
+ALTER TABLE `land` MODIFY `UUID` varchar(36) NOT NULL;
+ALTER TABLE `land` MODIFY `RegionUUID` varchar(36) NOT NULL;
+ALTER TABLE `land` MODIFY `OwnerUUID` varchar(36) NOT NULL;
+ALTER TABLE `land` MODIFY `GroupUUID` varchar(36) NOT NULL;
+ALTER TABLE `land` MODIFY `MediaTextureUUID` varchar(36) NOT NULL;
+ALTER TABLE `land` MODIFY `SnapshotUUID` varchar(36) NOT NULL;
+ALTER TABLE `land` MODIFY `AuthbuyerID` varchar(36) NOT NULL;
+ALTER TABLE `land` ADD COLUMN `environment` MEDIUMTEXT default NULL;

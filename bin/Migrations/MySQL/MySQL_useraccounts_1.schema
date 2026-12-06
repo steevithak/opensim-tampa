@@ -1,0 +1,17 @@
+#STRUCT,column_name,data_type,character_maximum_length,column_type,is_nullable,column_default,column_key,character_set_name,collation_name
+PrincipalID,char,36,char(36),NO,,PRI,latin1,latin1_swedish_ci
+ScopeID,char,36,char(36),NO,,,latin1,latin1_swedish_ci
+FirstName,varchar,64,varchar(64),NO,,MUL,latin1,latin1_swedish_ci
+LastName,varchar,64,varchar(64),NO,,MUL,latin1,latin1_swedish_ci
+Email,varchar,64,varchar(64),YES,NULL,MUL,latin1,latin1_swedish_ci
+ServiceURLs,text,65535,text,YES,NULL,,latin1,latin1_swedish_ci
+Created,int,,int(11),YES,NULL,,,
+UserLevel,int,,int(11),NO,0,,,
+UserFlags,int,,int(11),NO,0,,,
+UserTitle,varchar,64,varchar(64),NO,'',,utf8mb3,utf8mb3_general_ci
+INDEX,0,PrincipalID,PrincipalID
+INDEX,1,Email,Email
+INDEX,1,FirstName,FirstName
+INDEX,1,LastName,LastName
+INDEX,1,Name,FirstName|LastName
+CHARSET,latin1

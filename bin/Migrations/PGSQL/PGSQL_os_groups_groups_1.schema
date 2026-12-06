@@ -1,0 +1,15 @@
+#STRUCT,column_name,data_type,character_maximum_length,numeric_precision,numeric_scale,is_nullable,column_default,column_key,character_set_name,collation_name
+GroupID,uuid,,,,NO,,PRIMARY KEY,,
+Location,character varying,255,,,NO,''::character varying,NONE,,
+Name,character varying,255,,,NO,''::character varying,NONE,,
+Charter,text,,,,NO,,NONE,,
+InsigniaID,uuid,,,,NO,,NONE,,
+FounderID,uuid,,,,NO,,NONE,,
+MembershipFee,integer,,32,0,NO,0,NONE,,
+OpenEnrollment,character varying,255,,,NO,''::character varying,NONE,,
+ShowInList,integer,,32,0,NO,0,NONE,,
+AllowPublish,integer,,32,0,NO,0,NONE,,
+MaturePublish,integer,,32,0,NO,0,NONE,,
+OwnerRoleID,uuid,,,,NO,,NONE,,
+INDEX,0,os_groups_groups_pkey,PRIMARY,GroupID
+CHARSET,utf8

@@ -1,0 +1,9 @@
+#STRUCT,column_name,data_type,character_maximum_length,is_nullable,column_default,column_key
+AgentID,char,36,YES,,PRI
+MuteID,char,36,YES,'00000000-0000-0000-0000-000000000000',
+MuteName,varchar,64,YES,'',
+MuteType,int,11,YES,'1',
+MuteFlags,int,11,YES,'0',
+Stamp,int,11,YES,,
+INDEX,0,PRIMARY,AgentID
+INDEX,0,sqlite_autoindex_MuteList_1,AgentID|MuteID|MuteName

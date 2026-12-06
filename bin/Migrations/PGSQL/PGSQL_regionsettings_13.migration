@@ -1,0 +1,4 @@
+ALTER TABLE regionsettings ALTER COLUMN "block_search" DROP DEFAULT;
+ALTER TABLE regionsettings ALTER COLUMN "casino" DROP DEFAULT;
+ALTER TABLE regionsettings ALTER COLUMN "block_search" TYPE BOOLEAN USING CASE WHEN "block_search" = 0 THEN FALSE WHEN "block_search" = 1 THEN TRUE ELSE NULL END;
+ALTER TABLE regionsettings ALTER COLUMN "casino" TYPE BOOLEAN USING CASE WHEN "casino" = 0 THEN FALSE WHEN "casino" = 1 THEN TRUE ELSE NULL END;

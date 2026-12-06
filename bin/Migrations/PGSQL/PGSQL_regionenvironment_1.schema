@@ -1,0 +1,5 @@
+#STRUCT,column_name,data_type,character_maximum_length,numeric_precision,numeric_scale,is_nullable,column_default,column_key,character_set_name,collation_name
+region_id,uuid,,,,NO,,PRIMARY KEY,,
+llsd_settings,character varying,,,,NO,,NONE,,
+INDEX,0,regionenvironment_pkey,PRIMARY,region_id
+CHARSET,utf8

@@ -1,0 +1,2 @@
+ALTER TABLE `xassetsmeta` MODIFY `Name` varchar(255);
+ALTER TABLE `xassetsmeta` MODIFY `Description` varchar(255);

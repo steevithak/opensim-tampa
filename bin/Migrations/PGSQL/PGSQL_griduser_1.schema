@@ -1,0 +1,13 @@
+#STRUCT,column_name,data_type,character_maximum_length,numeric_precision,numeric_scale,is_nullable,column_default,column_key,character_set_name,collation_name
+UserID,character varying,255,,,NO,,PRIMARY KEY,,
+HomeRegionID,character,36,,,NO,'00000000-0000-0000-0000-000000000000'::bpchar,NONE,,
+HomePosition,character,64,,,NO,'<0,0,0>'::bpchar,NONE,,
+HomeLookAt,character,64,,,NO,'<0,0,0>'::bpchar,NONE,,
+LastRegionID,character,36,,,NO,'00000000-0000-0000-0000-000000000000'::bpchar,NONE,,
+LastPosition,character,64,,,NO,'<0,0,0>'::bpchar,NONE,,
+LastLookAt,character,64,,,NO,'<0,0,0>'::bpchar,NONE,,
+Online,character,5,,,NO,'false'::bpchar,NONE,,
+Login,character,16,,,NO,'0'::bpchar,NONE,,
+Logout,character,16,,,NO,'0'::bpchar,NONE,,
+INDEX,0,griduser_pkey,PRIMARY,UserID
+CHARSET,utf8

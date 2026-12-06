@@ -1,0 +1,14 @@
+#STRUCT,column_name,data_type,character_maximum_length,column_type,is_nullable,column_default,column_key,character_set_name,collation_name
+name,varchar,64,varchar(64),NO,,,utf8mb3,utf8mb3_general_ci
+description,varchar,64,varchar(64),NO,,,utf8mb3,utf8mb3_general_ci
+assetType,tinyint,,tinyint(4),NO,,,,
+local,tinyint,,tinyint(1),NO,,,,
+temporary,tinyint,,tinyint(1),NO,,,,
+data,longblob,4294967295,longblob,NO,,,,
+id,char,36,char(36),NO,'00000000-0000-0000-0000-000000000000',PRI,utf8mb3,utf8mb3_general_ci
+create_time,int,,int(11),YES,0,,,
+access_time,int,,int(11),YES,0,,,
+asset_flags,int,,int(11),NO,0,,,
+CreatorID,varchar,128,varchar(128),NO,'',,utf8mb3,utf8mb3_general_ci
+INDEX,0,PRIMARY,id
+CHARSET,utf8mb3

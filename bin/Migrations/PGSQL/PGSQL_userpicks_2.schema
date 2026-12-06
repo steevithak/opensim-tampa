@@ -1,0 +1,16 @@
+#STRUCT,column_name,data_type,character_maximum_length,numeric_precision,numeric_scale,is_nullable,column_default,column_key,character_set_name,collation_name
+pickuuid,uuid,,,,NO,,PRIMARY KEY,,
+creatoruuid,uuid,,,,NO,,NONE,,
+toppick,boolean,,,,NO,,NONE,,
+parceluuid,uuid,,,,NO,,NONE,,
+name,character varying,255,,,NO,,NONE,,
+description,text,,,,NO,,NONE,,
+snapshotuuid,character varying,36,,,NO,,NONE,,
+user,character varying,255,,,NO,,NONE,,
+originalname,character varying,255,,,NO,,NONE,,
+simname,character varying,255,,,NO,,NONE,,
+posglobal,character varying,255,,,NO,,NONE,,
+sortorder,integer,,32,0,NO,,NONE,,
+enabled,boolean,,,,NO,,NONE,,
+INDEX,0,userpicks_pkey,PRIMARY,pickuuid
+CHARSET,utf8

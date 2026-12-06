@@ -1,0 +1,4 @@
+ALTER TABLE `prims` ADD COLUMN `standtargetx` float DEFAULT '0.0';
+ALTER TABLE `prims` ADD COLUMN `standtargety` float DEFAULT '0.0';
+ALTER TABLE `prims` ADD COLUMN `standtargetz` float DEFAULT '0.0';
+ALTER TABLE `prims` ADD COLUMN `sitactrange` float DEFAULT '0.0';

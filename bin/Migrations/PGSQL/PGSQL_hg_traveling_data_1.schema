@@ -1,0 +1,10 @@
+#STRUCT,column_name,data_type,character_maximum_length,numeric_precision,numeric_scale,is_nullable,column_default,column_key,character_set_name,collation_name
+SessionID,character varying,36,,,NO,,PRIMARY KEY,,
+UserID,character varying,36,,,NO,,NONE,,
+GridExternalName,character varying,255,,,NO,''::character varying,NONE,,
+ServiceToken,character varying,255,,,NO,''::character varying,NONE,,
+ClientIPAddress,character varying,16,,,NO,''::character varying,NONE,,
+MyIPAddress,character varying,16,,,NO,''::character varying,NONE,,
+TMStamp,timestamp without time zone,,,,NO,now(),NONE,,
+INDEX,0,hg_traveling_data_pkey,PRIMARY,SessionID
+CHARSET,utf8

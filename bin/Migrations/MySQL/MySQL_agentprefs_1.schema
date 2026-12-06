@@ -1,0 +1,12 @@
+#STRUCT,column_name,data_type,character_maximum_length,column_type,is_nullable,column_default,column_key,character_set_name,collation_name
+PrincipalID,char,36,char(36),NO,,PRI,utf8mb3,utf8mb3_general_ci
+AccessPrefs,char,2,char(2),NO,'M',,utf8mb3,utf8mb3_general_ci
+HoverHeight,double,,double(30,27),NO,0.000000000000000000000000000,,,
+Language,char,5,char(5),NO,'en-us',,utf8mb3,utf8mb3_general_ci
+LanguageIsPublic,tinyint,,tinyint(1),NO,1,,,
+PermEveryone,int,,int(6),NO,0,,,
+PermGroup,int,,int(6),NO,0,,,
+PermNextOwner,int,,int(6),NO,532480,,,
+INDEX,0,PRIMARY,PrincipalID
+INDEX,0,PrincipalID,PrincipalID
+CHARSET,utf8mb3

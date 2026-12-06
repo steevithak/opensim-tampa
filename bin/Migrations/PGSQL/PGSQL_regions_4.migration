@@ -1,0 +1,64 @@
+CREATE TABLE Tmp_regions
+	(
+	uuid uuid NOT NULL,
+	"regionHandle" bigint NULL,
+	"regionName" varchar(20) NULL,
+	"regionRecvKey" varchar(128) NULL,
+	"regionSendKey" varchar(128) NULL,
+	"regionSecret" varchar(128) NULL,
+	"regionDataURI" varchar(128) NULL,
+	"serverIP" varchar(64) NULL,
+	"serverPort" int NULL,
+	"serverURI" varchar(255) NULL,
+	"locX" int NULL,
+	"locY" int NULL,
+	"locZ" int NULL,
+	"eastOverrideHandle" bigint NULL,
+	"westOverrideHandle" bigint NULL,
+	"southOverrideHandle" bigint NULL,
+	"northOverrideHandle" bigint NULL,
+	"regionAssetURI" varchar(255) NULL,
+	"regionAssetRecvKey" varchar(128) NULL,
+	"regionAssetSendKey" varchar(128) NULL,
+	"regionUserURI" varchar(255) NULL,
+	"regionUserRecvKey" varchar(128) NULL,
+	"regionUserSendKey" varchar(128) NULL,
+	"regionMapTexture" uuid NULL,
+	"serverHttpPort" int NULL,
+	"serverRemotingPort" int NULL,
+	"owner_uuid" uuid NOT NULL,
+	"originUUID" uuid NOT NULL DEFAULT ('00000000-0000-0000-0000-000000000000')
+	);
+	
+
+INSERT INTO Tmp_regions (uuid, "regionHandle", "regionName", "regionRecvKey", "regionSendKey", "regionSecret", "regionDataURI", "serverIP", "serverPort", "serverURI", "locX", "locY", "locZ", "eastOverrideHandle", "westOverrideHandle", "southOverrideHandle", "northOverrideHandle", "regionAssetURI", "regionAssetRecvKey", "regionAssetSendKey", "regionUserURI", "regionUserRecvKey", "regionUserSendKey", "regionMapTexture", "serverHttpPort", "serverRemotingPort", "owner_uuid", "originUUID")
+  SELECT cast(uuid as uuid), "regionHandle", "regionName", "regionRecvKey", "regionSendKey", "regionSecret", "regionDataURI", "serverIP", "serverPort", "serverURI", "locX", "locY", "locZ", "eastOverrideHandle", "westOverrideHandle", "southOverrideHandle", "northOverrideHandle", "regionAssetURI", "regionAssetRecvKey", "regionAssetSendKey", "regionUserURI", "regionUserRecvKey", "regionUserSendKey", cast("regionMapTexture" as uuid), "serverHttpPort", "serverRemotingPort", cast( "owner_uuid" as uuid), cast("originUUID" as uuid) FROM regions ;
+  
+
+DROP TABLE regions;
+
+alter table Tmp_regions rename to regions;
+
+ALTER TABLE regions ADD CONSTRAINT
+	PK__regions__uuid PRIMARY KEY 
+	(
+	uuid
+	);
+
+CREATE INDEX IX_regions_name ON regions
+	(
+	"regionName"
+	);
+
+CREATE INDEX IX_regions_handle ON regions
+	(
+	"regionHandle"
+	);
+
+CREATE INDEX IX_regions_override ON regions
+	(
+	"eastOverrideHandle",
+	"westOverrideHandle",
+	"southOverrideHandle",
+	"northOverrideHandle"
+	);

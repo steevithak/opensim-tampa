@@ -1,0 +1,1 @@
+ALTER TABLE `os_groups_invites` MODIFY `TMStamp` timestamp NOT NULL default CURRENT_TIMESTAMP;

@@ -1,0 +1,8 @@
+#STRUCT,column_name,data_type,character_maximum_length,numeric_precision,numeric_scale,is_nullable,column_default,column_key,character_set_name,collation_name
+uuid,uuid,,,,NO,'00000000-0000-0000-0000-000000000000'::uuid,NONE,,
+passwordHash,character varying,32,,,NO,,NONE,,
+passwordSalt,character varying,32,,,NO,,NONE,,
+webLoginKey,character varying,255,,,NO,,NONE,,
+accountType,character varying,32,,,NO,'UserAccount'::character varying,NONE,,
+INDEX,0,auth_pkey,PRIMARY,uuid
+CHARSET,utf8

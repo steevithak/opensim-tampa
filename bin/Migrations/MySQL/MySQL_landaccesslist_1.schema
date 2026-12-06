@@ -1,0 +1,6 @@
+#STRUCT,column_name,data_type,character_maximum_length,column_type,is_nullable,column_default,column_key,character_set_name,collation_name
+LandUUID,varchar,255,varchar(255),YES,NULL,,latin1,latin1_swedish_ci
+AccessUUID,varchar,255,varchar(255),YES,NULL,,latin1,latin1_swedish_ci
+Flags,int,,int(11),YES,NULL,,,
+Expires,int,,int(11),NO,0,,,
+CHARSET,latin1

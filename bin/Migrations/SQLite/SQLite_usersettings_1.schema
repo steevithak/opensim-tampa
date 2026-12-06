@@ -1,0 +1,6 @@
+#STRUCT,column_name,data_type,character_maximum_length,is_nullable,column_default,column_key
+useruuid,char,36,YES,,PRI
+imviaemail,binary,1,YES,,
+visible,binary,1,YES,,
+email,varchar,254,YES,,
+INDEX,0,PRIMARY,useruuid

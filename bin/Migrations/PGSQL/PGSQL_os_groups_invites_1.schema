@@ -1,0 +1,8 @@
+#STRUCT,column_name,data_type,character_maximum_length,numeric_precision,numeric_scale,is_nullable,column_default,column_key,character_set_name,collation_name
+InviteID,uuid,,,,NO,,PRIMARY KEY,,
+GroupID,uuid,,,,NO,,NONE,,
+RoleID,uuid,,,,NO,,NONE,,
+PrincipalID,character varying,255,,,NO,''::character varying,NONE,,
+TMStamp,timestamp without time zone,,,,NO,now(),NONE,,
+INDEX,0,os_groupinvitespk,PRIMARY,InviteID
+CHARSET,utf8

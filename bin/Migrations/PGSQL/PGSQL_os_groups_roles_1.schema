@@ -1,0 +1,9 @@
+#STRUCT,column_name,data_type,character_maximum_length,numeric_precision,numeric_scale,is_nullable,column_default,column_key,character_set_name,collation_name
+GroupID,uuid,,,,NO,,PRIMARY KEY,,
+RoleID,uuid,,,,NO,,PRIMARY KEY,,
+Name,character varying,255,,,NO,''::character varying,NONE,,
+Description,character varying,255,,,NO,''::character varying,NONE,,
+Title,character varying,255,,,NO,''::character varying,NONE,,
+Powers,character varying,36,,,NO,''::character varying,NONE,,
+INDEX,0,os_grouprolepk,PRIMARY,GroupID|RoleID
+CHARSET,utf8

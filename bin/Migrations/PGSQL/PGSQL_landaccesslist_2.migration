@@ -1,0 +1,14 @@
+CREATE TABLE Tmp_landaccesslist
+	(
+	"LandUUID" uuid NULL,
+	"AccessUUID" uuid NULL,
+	"Flags" int NULL
+	);
+
+INSERT INTO Tmp_landaccesslist ("LandUUID", "AccessUUID", "Flags")
+	SELECT cast("LandUUID" as uuid), cast("AccessUUID" as uuid), "Flags" 
+	FROM landaccesslist ;
+
+DROP TABLE landaccesslist;
+
+ALTER TABLE Tmp_landaccesslist rename to landaccesslist;

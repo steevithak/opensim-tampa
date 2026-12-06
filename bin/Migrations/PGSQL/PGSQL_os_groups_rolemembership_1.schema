@@ -1,0 +1,6 @@
+#STRUCT,column_name,data_type,character_maximum_length,numeric_precision,numeric_scale,is_nullable,column_default,column_key,character_set_name,collation_name
+GroupID,uuid,,,,NO,,PRIMARY KEY,,
+RoleID,uuid,,,,NO,,PRIMARY KEY,,
+PrincipalID,character varying,255,,,NO,''::character varying,PRIMARY KEY,,
+INDEX,0,os_grouprolememberpk,PRIMARY,GroupID|RoleID|PrincipalID
+CHARSET,utf8

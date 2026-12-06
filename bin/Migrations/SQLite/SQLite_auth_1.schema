@@ -1,0 +1,7 @@
+#STRUCT,column_name,data_type,character_maximum_length,is_nullable,column_default,column_key
+UUID,char,36,YES,,PRI
+passwordHash,char,32,YES,'',
+passwordSalt,char,32,YES,'',
+webLoginKey,varchar,255,YES,'',
+accountType,VARCHAR,32,YES,'UserAccount',
+INDEX,0,PRIMARY,UUID

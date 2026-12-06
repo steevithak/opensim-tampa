@@ -1,0 +1,1 @@
+ALTER TABLE xassetsdata ALTER COLUMN "Hash" SET DATA TYPE char(66);

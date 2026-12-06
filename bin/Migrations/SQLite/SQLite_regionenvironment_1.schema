@@ -1,0 +1,4 @@
+#STRUCT,column_name,data_type,character_maximum_length,is_nullable,column_default,column_key
+region_id,varchar,36,YES,'000000-0000-0000-0000-000000000000',PRI
+llsd_settings,TEXT,,YES,,
+INDEX,0,PRIMARY,region_id

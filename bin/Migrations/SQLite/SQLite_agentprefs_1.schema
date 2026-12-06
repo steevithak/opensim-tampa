@@ -1,0 +1,10 @@
+#STRUCT,column_name,data_type,character_maximum_length,is_nullable,column_default,column_key
+PrincipalID,CHAR,36,YES,,PRI
+AccessPrefs,CHAR,2,YES,'M',
+HoverHeight,DOUBLE,30,YES,0,
+Language,CHAR,5,YES,'en-us',
+LanguageIsPublic,BOOLEAN,,YES,1,
+PermEveryone,INT,6,YES,0,
+PermGroup,INT,6,YES,0,
+PermNextOwner,INT,6,YES,532480,
+INDEX,0,PRIMARY,PrincipalID

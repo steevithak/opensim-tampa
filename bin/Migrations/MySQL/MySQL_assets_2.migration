@@ -1,0 +1,2 @@
+ALTER TABLE `assets` MODIFY `name` varchar(255);
+ALTER TABLE `assets` MODIFY `description` varchar(255);

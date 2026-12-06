@@ -1,0 +1,11 @@
+#STRUCT,column_name,data_type,character_maximum_length,column_type,is_nullable,column_default,column_key,character_set_name,collation_name
+SessionID,varchar,36,varchar(36),NO,,PRI,latin1,latin1_swedish_ci
+UserID,varchar,36,varchar(36),NO,,MUL,latin1,latin1_swedish_ci
+GridExternalName,varchar,255,varchar(255),NO,'',,latin1,latin1_swedish_ci
+ServiceToken,varchar,255,varchar(255),NO,'',,latin1,latin1_swedish_ci
+ClientIPAddress,varchar,16,varchar(16),NO,'',,latin1,latin1_swedish_ci
+MyIPAddress,varchar,16,varchar(16),NO,'',,latin1,latin1_swedish_ci
+TMStamp,timestamp,,timestamp,NO,current_timestamp(),,,
+INDEX,0,PRIMARY,SessionID
+INDEX,1,UserID,UserID
+CHARSET,latin1

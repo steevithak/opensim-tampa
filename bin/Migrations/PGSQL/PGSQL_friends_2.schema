@@ -1,0 +1,7 @@
+#STRUCT,column_name,data_type,character_maximum_length,numeric_precision,numeric_scale,is_nullable,column_default,column_key,character_set_name,collation_name
+PrincipalID,character varying,255,,,NO,'00000000-0000-0000-0000-000000000000'::character varying,PRIMARY KEY,,
+Friend,character varying,255,,,NO,,PRIMARY KEY,,
+Flags,character,16,,,NO,'0'::bpchar,NONE,,
+Offered,character varying,32,,,NO,0,NONE,,
+INDEX,0,friends_pkey,PRIMARY,PrincipalID|Friend
+CHARSET,utf8

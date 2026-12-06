@@ -1,0 +1,16 @@
+#STRUCT,column_name,data_type,character_maximum_length,column_type,is_nullable,column_default,column_key,character_set_name,collation_name
+GroupID,char,36,char(36),NO,'',MUL,latin1,latin1_swedish_ci
+NoticeID,char,36,char(36),NO,'',PRI,latin1,latin1_swedish_ci
+TMStamp,int,,int(10) unsigned,NO,0,MUL,,
+FromName,varchar,255,varchar(255),NO,'',,latin1,latin1_swedish_ci
+Subject,varchar,255,varchar(255),NO,'',,utf8mb3,utf8mb3_general_ci
+Message,text,65535,text,NO,,,utf8mb3,utf8mb3_general_ci
+HasAttachment,int,,int(4),NO,0,,,
+AttachmentType,int,,int(4),NO,0,,,
+AttachmentName,varchar,128,varchar(128),NO,'',,latin1,latin1_swedish_ci
+AttachmentItemID,char,36,char(36),NO,'',,latin1,latin1_swedish_ci
+AttachmentOwnerID,varchar,255,varchar(255),NO,'',,latin1,latin1_swedish_ci
+INDEX,0,PRIMARY,NoticeID
+INDEX,1,GroupID,GroupID
+INDEX,1,TMStamp,TMStamp
+CHARSET,latin1

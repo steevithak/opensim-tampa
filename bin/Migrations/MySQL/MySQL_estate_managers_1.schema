@@ -1,0 +1,5 @@
+#STRUCT,column_name,data_type,character_maximum_length,column_type,is_nullable,column_default,column_key,character_set_name,collation_name
+EstateID,int,,int(10) unsigned,NO,,MUL,,
+uuid,char,36,char(36),NO,,,utf8mb3,utf8mb3_general_ci
+INDEX,1,EstateID,EstateID
+CHARSET,utf8mb3

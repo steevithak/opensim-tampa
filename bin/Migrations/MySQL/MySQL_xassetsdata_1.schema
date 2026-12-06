@@ -1,0 +1,5 @@
+#STRUCT,column_name,data_type,character_maximum_length,column_type,is_nullable,column_default,column_key,character_set_name,collation_name
+Hash,binary,32,binary(32),NO,,PRI,,
+Data,longblob,4294967295,longblob,NO,,,,
+INDEX,0,PRIMARY,Hash
+CHARSET,utf8mb3

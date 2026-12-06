@@ -1,0 +1,17 @@
+#STRUCT,column_name,data_type,character_maximum_length,column_type,is_nullable,column_default,column_key,character_set_name,collation_name
+pickuuid,varchar,36,varchar(36),NO,,PRI,latin1,latin1_swedish_ci
+creatoruuid,varchar,36,varchar(36),NO,,,latin1,latin1_swedish_ci
+toppick,enum,5,enum('true','false'),NO,,,latin1,latin1_swedish_ci
+parceluuid,varchar,36,varchar(36),NO,,,latin1,latin1_swedish_ci
+name,varchar,255,varchar(255),NO,,,latin1,latin1_swedish_ci
+description,text,65535,text,NO,,,latin1,latin1_swedish_ci
+snapshotuuid,varchar,36,varchar(36),NO,,,latin1,latin1_swedish_ci
+user,varchar,255,varchar(255),NO,,,latin1,latin1_swedish_ci
+originalname,varchar,255,varchar(255),NO,,,latin1,latin1_swedish_ci
+simname,varchar,255,varchar(255),NO,,,latin1,latin1_swedish_ci
+posglobal,varchar,255,varchar(255),NO,,,latin1,latin1_swedish_ci
+sortorder,int,,int(2),NO,,,,
+enabled,enum,5,enum('true','false'),NO,,,latin1,latin1_swedish_ci
+gatekeeper,varchar,255,varchar(255),YES,NULL,,latin1,latin1_swedish_ci
+INDEX,0,PRIMARY,pickuuid
+CHARSET,latin1

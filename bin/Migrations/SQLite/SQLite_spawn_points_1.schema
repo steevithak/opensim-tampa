@@ -1,0 +1,5 @@
+#STRUCT,column_name,data_type,character_maximum_length,is_nullable,column_default,column_key
+RegionID,varchar,36,YES,'000000-0000-0000-0000-000000000000',
+Yaw,float,,YES,,
+Pitch,float,,YES,,
+Distance,float,,YES,,

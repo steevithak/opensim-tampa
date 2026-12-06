@@ -1,0 +1,7 @@
+#STRUCT,column_name,data_type,character_maximum_length,is_nullable,column_default,column_key
+EstateID,int,10,YES,,
+bannedUUID,varchar,36,YES,,
+bannedIp,varchar,16,YES,,
+bannedIpHostMask,varchar,16,YES,,
+bannedNameMask,varchar,64,YES,NULL,
+INDEX,1,estate_ban_estate_id,EstateID

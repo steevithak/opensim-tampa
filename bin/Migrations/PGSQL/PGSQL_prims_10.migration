@@ -1,0 +1,1 @@
+ALTER TABLE prims ADD  "MediaURL" varchar(255);

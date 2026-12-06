@@ -1,0 +1,2 @@
+ALTER TABLE primitems add "flags" integer not null default 0;
+CREATE index primitems_primid on primitems("primID");

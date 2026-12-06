@@ -1,0 +1,64 @@
+CREATE TABLE Tmp_prims
+	(
+	"UUID" varchar(36) NOT NULL ,
+	"RegionUUID" varchar(36) NULL,
+	"ParentID" int NULL,
+	"CreationDate" int NULL,
+	"Name" varchar(255) NULL,
+	"SceneGroupID" varchar(36) NULL,
+	"Text" varchar(255) NULL,
+	"Description" varchar(255) NULL,
+	"SitName" varchar(255) NULL,
+	"TouchName" varchar(255) NULL,
+	"ObjectFlags" int NULL,
+	"CreatorID" varchar(36) NULL,
+	"OwnerID" varchar(36) NULL,
+	"GroupID" varchar(36) NULL,
+	"LastOwnerID" varchar(36) NULL,
+	"OwnerMask" int NULL,
+	"NextOwnerMask" int NULL,
+	"GroupMask" int NULL,
+	"EveryoneMask" int NULL,
+	"BaseMask" int NULL,
+	"PositionX" double precision NULL,
+	"PositionY" double precision NULL,
+	"PositionZ" double precision NULL,
+	"GroupPositionX" double precision NULL,
+	"GroupPositionY" double precision NULL,
+	"GroupPositionZ" double precision NULL,
+	"VelocityX" double precision NULL,
+	"VelocityY" double precision NULL,
+	"VelocityZ" double precision NULL,
+	"AngularVelocityX" double precision NULL,
+	"AngularVelocityY" double precision NULL,
+	"AngularVelocityZ" double precision NULL,
+	"AccelerationX" double precision NULL,
+	"AccelerationY" double precision NULL,
+	"AccelerationZ" double precision NULL,
+	"RotationX" double precision NULL,
+	"RotationY" double precision NULL,
+	"RotationZ" double precision NULL,
+	"RotationW" double precision NULL,
+	"SitTargetOffsetX" double precision NULL,
+	"SitTargetOffsetY" double precision NULL,
+	"SitTargetOffsetZ" double precision NULL,
+	"SitTargetOrientW" double precision NULL,
+	"SitTargetOrientX" double precision NULL,
+	"SitTargetOrientY" double precision NULL,
+	"SitTargetOrientZ" double precision NULL
+	);
+
+INSERT INTO Tmp_prims ("UUID", "RegionUUID", "ParentID", "CreationDate", "Name", "SceneGroupID", "Text", "Description", "SitName", "TouchName", "ObjectFlags", "CreatorID", "OwnerID", "GroupID", "LastOwnerID", "OwnerMask", "NextOwnerMask", "GroupMask", "EveryoneMask", "BaseMask", "PositionX", "PositionY", "PositionZ", "GroupPositionX", "GroupPositionY", "GroupPositionZ", "VelocityX", "VelocityY", "VelocityZ", "AngularVelocityX", "AngularVelocityY", "AngularVelocityZ", "AccelerationX", "AccelerationY", "AccelerationZ", "RotationX", "RotationY", "RotationZ", "RotationW", "SitTargetOffsetX", "SitTargetOffsetY", "SitTargetOffsetZ", "SitTargetOrientW", "SitTargetOrientX", "SitTargetOrientY", "SitTargetOrientZ")
+	SELECT cast("UUID" as varchar(36)), cast("RegionUUID" as varchar(36)), "ParentID", "CreationDate", "Name", cast("SceneGroupID" as varchar(36)), "Text", "Description", "SitName", "TouchName", "ObjectFlags", cast("CreatorID" as varchar(36)), cast("OwnerID" as varchar(36)), cast( "GroupID" as varchar(36)), cast("LastOwnerID" as varchar(36)), "OwnerMask", "NextOwnerMask", "GroupMask", "EveryoneMask", "BaseMask", "PositionX", "PositionY", "PositionZ", "GroupPositionX", "GroupPositionY", "GroupPositionZ", "VelocityX", "VelocityY", "VelocityZ", "AngularVelocityX", "AngularVelocityY", "AngularVelocityZ", "AccelerationX", "AccelerationY", "AccelerationZ", "RotationX", "RotationY", "RotationZ", "RotationW", "SitTargetOffsetX", "SitTargetOffsetY", "SitTargetOffsetZ", "SitTargetOrientW", "SitTargetOrientX", "SitTargetOrientY", "SitTargetOrientZ" 
+	FROM prims ;
+
+DROP TABLE prims;
+
+alter table Tmp_prims rename to prims;
+
+
+ALTER TABLE prims ADD CONSTRAINT
+	PK__prims__10566F31 PRIMARY KEY 
+	(
+	"UUID"
+	);

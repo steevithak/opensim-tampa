@@ -1,0 +1,43 @@
+#STRUCT,column_name,data_type,character_maximum_length,numeric_precision,numeric_scale,is_nullable,column_default,column_key,character_set_name,collation_name
+uuid,uuid,,,,NO,,PRIMARY KEY,,
+regionHandle,bigint,,64,0,YES,,NONE,,
+regionName,character varying,20,,,YES,,NONE,,
+regionRecvKey,character varying,128,,,YES,,NONE,,
+regionSendKey,character varying,128,,,YES,,NONE,,
+regionSecret,character varying,128,,,YES,,NONE,,
+regionDataURI,character varying,128,,,YES,,NONE,,
+serverIP,character varying,64,,,YES,,NONE,,
+serverPort,integer,,32,0,YES,,NONE,,
+serverURI,character varying,255,,,YES,,NONE,,
+locX,integer,,32,0,YES,,NONE,,
+locY,integer,,32,0,YES,,NONE,,
+locZ,integer,,32,0,YES,,NONE,,
+eastOverrideHandle,bigint,,64,0,YES,,NONE,,
+westOverrideHandle,bigint,,64,0,YES,,NONE,,
+southOverrideHandle,bigint,,64,0,YES,,NONE,,
+northOverrideHandle,bigint,,64,0,YES,,NONE,,
+regionAssetURI,character varying,255,,,YES,,NONE,,
+regionAssetRecvKey,character varying,128,,,YES,,NONE,,
+regionAssetSendKey,character varying,128,,,YES,,NONE,,
+regionUserURI,character varying,255,,,YES,,NONE,,
+regionUserRecvKey,character varying,128,,,YES,,NONE,,
+regionUserSendKey,character varying,128,,,YES,,NONE,,
+regionMapTexture,uuid,,,,YES,,NONE,,
+serverHttpPort,integer,,32,0,YES,,NONE,,
+serverRemotingPort,integer,,32,0,YES,,NONE,,
+owner_uuid,uuid,,,,NO,'00000000-0000-0000-0000-000000000000'::uuid,NONE,,
+originUUID,uuid,,,,NO,'00000000-0000-0000-0000-000000000000'::uuid,NONE,,
+access,integer,,32,0,YES,0,NONE,,
+ScopeID,uuid,,,,YES,'00000000-0000-0000-0000-000000000000'::uuid,NONE,,
+sizeX,integer,,32,0,NO,0,NONE,,
+sizeY,integer,,32,0,NO,0,NONE,,
+flags,integer,,32,0,NO,0,NONE,,
+last_seen,integer,,32,0,NO,0,NONE,,
+PrincipalID,uuid,,,,NO,'00000000-0000-0000-0000-000000000000'::uuid,NONE,,
+Token,character varying,255,,,NO,0,NONE,,
+INDEX,1,flags,,flags
+INDEX,0,pk__regions__uuid,PRIMARY,uuid
+INDEX,1,ix_regions_handle,,regionHandle
+INDEX,1,ix_regions_name,,regionName
+INDEX,1,ix_regions_override,,eastOverrideHandle|westOverrideHandle|southOverrideHandle|northOverrideHandle
+CHARSET,utf8

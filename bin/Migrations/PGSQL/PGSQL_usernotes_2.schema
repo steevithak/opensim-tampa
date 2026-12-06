@@ -1,0 +1,6 @@
+#STRUCT,column_name,data_type,character_maximum_length,numeric_precision,numeric_scale,is_nullable,column_default,column_key,character_set_name,collation_name
+useruuid,uuid,,,,NO,,UNIQUE,,
+targetuuid,uuid,,,,NO,,UNIQUE,,
+notes,text,,,,NO,,NONE,,
+INDEX,0,usernoteuk,,useruuid|targetuuid
+CHARSET,utf8

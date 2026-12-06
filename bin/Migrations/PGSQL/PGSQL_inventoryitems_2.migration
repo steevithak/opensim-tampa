@@ -1,0 +1,1 @@
+Alter table inventoryitems Rename Column "SaleType" to "saleType";

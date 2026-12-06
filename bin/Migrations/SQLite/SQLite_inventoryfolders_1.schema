@@ -1,0 +1,10 @@
+#STRUCT,column_name,data_type,character_maximum_length,is_nullable,column_default,column_key
+folderName,varchar,64,YES,,
+type,integer,,YES,,
+version,integer,,YES,,
+folderID,varchar,36,YES,,PRI
+agentID,varchar,36,NO,'00000000-0000-0000-0000-000000000000',
+parentFolderID,varchar,36,NO,'00000000-0000-0000-0000-000000000000',
+INDEX,0,PRIMARY,folderID
+INDEX,1,inventoryfolders_agentid,agentID
+INDEX,1,inventoryfolders_parentid,parentFolderID

@@ -1,0 +1,35 @@
+CREATE TABLE Tmp_primitems
+	(
+	"itemID" varchar(36) NOT NULL,
+	"primID" varchar(36) NULL,
+	"assetID" varchar(36) NULL,
+	"parentFolderID" varchar(36) NULL,
+	"invType" int NULL,
+	"assetType" int NULL,
+	"name" varchar(255) NULL,
+	"description" varchar(255) NULL,
+	"creationDate" varchar(255) NULL,
+	"creatorID" varchar(36) NULL,
+	"ownerID" varchar(36) NULL,
+	"lastOwnerID" varchar(36) NULL,
+	"groupID" varchar(36) NULL,
+	"nextPermissions" int NULL,
+	"currentPermissions" int NULL,
+	"basePermissions" int NULL,
+	"everyonePermissions" int NULL,
+	"groupPermissions" int NULL
+	);
+
+INSERT INTO Tmp_primitems ("itemID", "primID", "assetID", "parentFolderID", "invType", "assetType", "name", "description", "creationDate", "creatorID", "ownerID", "lastOwnerID", "groupID", "nextPermissions", "currentPermissions", "basePermissions", "everyonePermissions", "groupPermissions")
+	SELECT cast("itemID" as varchar(36)), cast("primID" as varchar(36)), cast("assetID" as varchar(36)), cast( "parentFolderID" as varchar(36)), "invType", "assetType", "name", "description", "creationDate", cast( "creatorID" as varchar(36)), cast("ownerID" as varchar(36)), cast("lastOwnerID" as varchar(36)), cast("groupID" as varchar(36)), "nextPermissions", "currentPermissions", "basePermissions", "everyonePermissions", "groupPermissions"
+	  from primitems;
+
+DROP TABLE primitems;
+
+alter table Tmp_primitems rename to primitems;
+
+ALTER TABLE primitems ADD CONSTRAINT
+	PK__primitems__0A688BB1 PRIMARY KEY 
+	(
+	"itemID"
+	);

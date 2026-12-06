@@ -1,0 +1,18 @@
+#STRUCT,column_name,data_type,character_maximum_length,numeric_precision,numeric_scale,is_nullable,column_default,column_key,character_set_name,collation_name
+PrincipalID,uuid,,,,NO,,PRIMARY KEY,,
+ScopeID,uuid,,,,NO,,NONE,,
+FirstName,character varying,64,,,NO,,NONE,,
+LastName,character varying,64,,,NO,,NONE,,
+Email,character varying,64,,,YES,,NONE,,
+ServiceURLs,text,,,,YES,,NONE,,
+Created,integer,,32,0,YES,,NONE,,
+UserLevel,integer,,32,0,NO,0,NONE,,
+UserFlags,integer,,32,0,NO,0,NONE,,
+UserTitle,character varying,64,,,NO,''::character varying,NONE,,
+INDEX,0,useraccounts_pkey,PRIMARY,PrincipalID
+INDEX,1,Email,,Email
+INDEX,1,FirstName,,FirstName
+INDEX,1,LastName,,LastName
+INDEX,0,PrincipalID,,PrincipalID
+INDEX,1,name,,FirstName|LastName
+CHARSET,utf8

@@ -1,0 +1,2 @@
+ALTER TABLE regionsettings ADD "block_search" smallint NOT NULL DEFAULT (0);
+ALTER TABLE regionsettings ADD	"casino" smallint NOT NULL DEFAULT (0);

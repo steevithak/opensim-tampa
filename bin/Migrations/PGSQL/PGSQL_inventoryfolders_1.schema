@@ -1,0 +1,11 @@
+#STRUCT,column_name,data_type,character_maximum_length,numeric_precision,numeric_scale,is_nullable,column_default,column_key,character_set_name,collation_name
+folderID,character varying,36,,,NO,''::character varying,PRIMARY KEY,,
+agentID,character varying,36,,,YES,NULL::character varying,NONE,,
+parentFolderID,character varying,36,,,YES,NULL::character varying,NONE,,
+folderName,character varying,64,,,YES,NULL::character varying,NONE,,
+type,smallint,,16,0,NO,0,NONE,,
+version,integer,,32,0,NO,0,NONE,,
+INDEX,0,inventoryfolders_pkey,PRIMARY,folderID
+INDEX,1,owner,,agentID
+INDEX,1,parent,,parentFolderID
+CHARSET,utf8

@@ -1,0 +1,6 @@
+#STRUCT,column_name,data_type,character_maximum_length,numeric_precision,numeric_scale,is_nullable,column_default,column_key,character_set_name,collation_name
+LandUUID,uuid,,,,YES,,NONE,,
+AccessUUID,uuid,,,,YES,,NONE,,
+Flags,integer,,32,0,YES,,NONE,,
+Expires,integer,,32,0,NO,0,NONE,,
+CHARSET,utf8

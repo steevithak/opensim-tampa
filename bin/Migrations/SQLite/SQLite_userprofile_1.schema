@@ -1,0 +1,16 @@
+#STRUCT,column_name,data_type,character_maximum_length,is_nullable,column_default,column_key
+useruuid,varchar,36,YES,,PRI
+profilePartner,varchar,36,YES,,
+profileAllowPublish,binary,1,YES,,
+profileMaturePublish,binary,1,YES,,
+profileURL,varchar,255,YES,,
+profileWantToMask,int,3,YES,,
+profileWantToText,text,,YES,,
+profileSkillsMask,int,3,YES,,
+profileSkillsText,text,,YES,,
+profileLanguages,text,,YES,,
+profileImage,varchar,36,YES,,
+profileAboutText,text,,YES,,
+profileFirstImage,varchar,36,YES,,
+profileFirstText,text,,YES,,
+INDEX,0,PRIMARY,useruuid

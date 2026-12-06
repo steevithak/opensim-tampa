@@ -1,0 +1,10 @@
+#STRUCT,column_name,data_type,character_maximum_length,numeric_precision,numeric_scale,is_nullable,column_default,column_key,character_set_name,collation_name
+UserID,character varying,255,,,NO,,NONE,,
+RegionID,uuid,,,,NO,,NONE,,
+SessionID,uuid,,,,NO,'00000000-0000-0000-0000-000000000000'::uuid,NONE,,
+SecureSessionID,uuid,,,,NO,'00000000-0000-0000-0000-000000000000'::uuid,NONE,,
+LastSeen,timestamp without time zone,,,,YES,,NONE,,
+INDEX,0,sessionid,,SessionID
+INDEX,1,userid,,UserID
+INDEX,1,regionid,,RegionID
+CHARSET,utf8

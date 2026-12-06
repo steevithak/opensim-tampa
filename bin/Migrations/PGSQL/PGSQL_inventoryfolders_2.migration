@@ -1,0 +1,33 @@
+CREATE TABLE Tmp_inventoryfolders
+	(
+	"folderID" uuid NOT NULL DEFAULT ('00000000-0000-0000-0000-000000000000'),
+	"agentID" uuid NULL DEFAULT (NULL),
+	"parentFolderID" uuid NULL DEFAULT (NULL),
+	"folderName" varchar(64) NULL DEFAULT (NULL),
+	"type" smallint NOT NULL DEFAULT ((0)),
+	"version" int NOT NULL DEFAULT ((0))
+	);
+
+ INSERT INTO Tmp_inventoryfolders ("folderID", "agentID", "parentFolderID", "folderName", type, version)
+   SELECT cast("folderID" as uuid), cast("agentID" as uuid), cast("parentFolderID" as uuid), "folderName", "type", "version"
+   FROM inventoryfolders;
+
+DROP TABLE inventoryfolders;
+
+alter table Tmp_inventoryfolders rename to inventoryfolders;
+
+ALTER TABLE inventoryfolders ADD CONSTRAINT
+	PK__inventor__C2FABFB3173876EA PRIMARY KEY 
+	(
+	"folderID"
+	);
+
+CREATE INDEX owner ON inventoryfolders
+	(
+	"agentID"
+	);
+
+CREATE INDEX parent ON inventoryfolders
+	(
+	"parentFolderID"
+	);

@@ -1,0 +1,1 @@
+ALTER TABLE `estate_settings` ADD COLUMN `AllowEnviromentOverride` tinyint(4) NOT NULL DEFAULT '0';

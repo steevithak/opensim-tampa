@@ -1,0 +1,5 @@
+#STRUCT,column_name,data_type,character_maximum_length,numeric_precision,numeric_scale,is_nullable,column_default,column_key,character_set_name,collation_name
+RegionUUID,character varying,255,,,YES,,NONE,,
+Revision,integer,,32,0,YES,,NONE,,
+Heightfield,bytea,,,,YES,,NONE,,
+CHARSET,utf8

@@ -1,0 +1,6 @@
+#STRUCT,column_name,data_type,character_maximum_length,numeric_precision,numeric_scale,is_nullable,column_default,column_key,character_set_name,collation_name
+PrincipalID,uuid,,,,NO,,PRIMARY KEY,,
+Name,character varying,32,,,NO,,PRIMARY KEY,,
+Value,text,,,,NO,''::text,NONE,,
+INDEX,0,avatars_pkey,PRIMARY,PrincipalID|Name
+CHARSET,utf8

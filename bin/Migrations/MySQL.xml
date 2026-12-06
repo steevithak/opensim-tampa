@@ -1,0 +1,87 @@
+<Root>
+	<Debug value="true"/>
+	<Store key="AgentPrefs">
+		<Table>AgentPrefs</Table>
+	</Store>
+	<Store key="AssetStore">
+		<Table>assets</Table>
+	</Store>
+	<Store key="AuthStore">
+		<Table>auth</Table>
+		<Table>tokens</Table>
+	</Store>
+	<Store key="Avatar">
+		<Table>Avatars</Table>
+	</Store>
+	<Store key="EstateStore">
+		<Table>estate_groups</Table>
+		<Table>estate_settings</Table>
+		<Table>estate_managers</Table>
+		<Table>estate_map</Table>
+		<Table>estate_users</Table>
+		<Table>estateban</Table>
+	</Store>
+	<Store key="FriendsStore">
+		<Table>Friends</Table>
+	</Store>
+	<Store key="FSAssetStore">
+		<Table>fsassets</Table>
+	</Store>
+	<Store key="GridStore">
+		<Table>regions</Table>
+	</Store>
+	<Store key="GridUserStore">
+		<Table>GridUser</Table>
+	</Store>
+	<Store key="HGTravelStore">
+		<Table>hg_traveling_data</Table>
+	</Store>
+	<Store key="IM_Store">
+		<Table>im_offline</Table>
+	</Store>
+	<Store key="InventoryStore">
+		<Table>inventoryitems</Table>
+		<Table>inventoryfolders</Table>
+	</Store>
+	<Store key="MuteListStore">
+		<Table>MuteList</Table>
+	</Store>
+	<Store key="os_groups_Store">
+		<Table>os_groups_groups</Table>
+		<Table>os_groups_membership</Table>
+		<Table>os_groups_roles</Table>
+		<Table>os_groups_rolemembership</Table>
+		<Table>os_groups_invites</Table>
+		<Table>os_groups_notices</Table>
+		<Table>os_groups_principals</Table>
+	</Store>
+	<Store key="Presence">
+		<Table>Presence</Table>
+	</Store>
+	<Store key="RegionStore">
+		<Table>prims</Table>
+		<Table>primshapes</Table>
+		<Table>primitems</Table>
+		<Table>terrain</Table>
+		<Table>land</Table>
+		<Table>landaccesslist</Table>
+		<Table>regionban</Table>
+		<Table>regionsettings</Table>
+		<Table>regionwindlight</Table>
+		<Table>spawn_points</Table>
+		<Table>regionenvironment</Table>
+		<Table>regionextra</Table>
+		<Table>bakedterrain</Table>
+	</Store>
+	<Store key="UserAccount">
+		<Table>UserAccounts</Table>
+	</Store>
+	<Store key="UserProfiles">
+		<Table>classifieds</Table>
+		<Table>userpicks</Table>
+		<Table>userprofile</Table>
+		<Table>usernotes</Table>
+		<Table>userdata</Table>
+		<Table>usersettings</Table>
+	</Store>
+</Root>

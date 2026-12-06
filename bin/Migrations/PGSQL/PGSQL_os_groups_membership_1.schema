@@ -1,0 +1,10 @@
+#STRUCT,column_name,data_type,character_maximum_length,numeric_precision,numeric_scale,is_nullable,column_default,column_key,character_set_name,collation_name
+GroupID,uuid,,,,NO,,PRIMARY KEY,,
+PrincipalID,character varying,255,,,NO,''::character varying,PRIMARY KEY,,
+SelectedRoleID,uuid,,,,NO,,NONE,,
+Contribution,integer,,32,0,NO,0,NONE,,
+ListInProfile,integer,,32,0,NO,1,NONE,,
+AcceptNotices,integer,,32,0,NO,1,NONE,,
+AccessToken,uuid,,,,NO,,NONE,,
+INDEX,0,os_groupmemberpk,PRIMARY,GroupID|PrincipalID
+CHARSET,utf8

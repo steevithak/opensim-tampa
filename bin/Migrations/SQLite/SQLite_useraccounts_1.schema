@@ -1,0 +1,12 @@
+#STRUCT,column_name,data_type,character_maximum_length,is_nullable,column_default,column_key
+PrincipalID,CHAR,36,YES,,PRI
+ScopeID,CHAR,36,YES,,
+FirstName,VARCHAR,64,YES,,
+LastName,VARCHAR,64,YES,,
+Email,VARCHAR,64,YES,,
+ServiceURLs,TEXT,,YES,,
+Created,INT,11,YES,,
+UserLevel,integer,,YES,0,
+UserFlags,integer,,YES,0,
+UserTitle,varchar,64,YES,'',
+INDEX,0,PRIMARY,PrincipalID

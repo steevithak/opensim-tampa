@@ -1,0 +1,9 @@
+#STRUCT,column_name,data_type,character_maximum_length,column_type,is_nullable,column_default,column_key,character_set_name,collation_name
+UUID,char,36,char(36),NO,,PRI,utf8mb3,utf8mb3_general_ci
+token,varchar,255,varchar(255),NO,,PRI,utf8mb3,utf8mb3_general_ci
+validity,datetime,,datetime,NO,,MUL,,
+INDEX,0,uuid_token,UUID|token
+INDEX,1,UUID,UUID
+INDEX,1,token,token
+INDEX,1,validity,validity
+CHARSET,utf8mb3

@@ -1,0 +1,6 @@
+ALTER TABLE prims ADD "ColorR" int not null default 0;
+ALTER TABLE prims ADD "ColorG" int not null default 0;
+ALTER TABLE prims ADD "ColorB" int not null default 0;
+ALTER TABLE prims ADD "ColorA" int not null default 0;
+ALTER TABLE prims ADD "ParticleSystem" bytea;
+ALTER TABLE prims ADD "ClickAction" smallint NOT NULL default 0;

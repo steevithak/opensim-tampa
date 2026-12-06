@@ -1,0 +1,6 @@
+ALTER TABLE land ADD "MediaType" VARCHAR(32) NOT NULL DEFAULT 'none/none' ;
+ALTER TABLE land ADD "MediaDescription" VARCHAR(255) NOT NULL DEFAULT '';
+ALTER TABLE land ADD "MediaSize" VARCHAR(16) NOT NULL DEFAULT '0,0';
+ALTER TABLE land ADD "MediaLoop" boolean NOT NULL DEFAULT false;
+ALTER TABLE land ADD "ObscureMusic" boolean NOT NULL DEFAULT false;
+ALTER TABLE land ADD "ObscureMedia" boolean NOT NULL DEFAULT false;

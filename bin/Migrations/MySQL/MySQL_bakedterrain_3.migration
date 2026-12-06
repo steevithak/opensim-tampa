@@ -1,0 +1,1 @@
+ALTER TABLE `bakedterrain` ADD PRIMARY KEY (`RegionUUID`);

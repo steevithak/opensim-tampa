@@ -1,0 +1,14 @@
+#STRUCT,column_name,data_type,character_maximum_length,column_type,is_nullable,column_default,column_key,character_set_name,collation_name
+ID,char,36,char(36),NO,,PRI,utf8mb3,utf8mb3_general_ci
+Hash,binary,32,binary(32),NO,,,,
+Name,varchar,64,varchar(64),NO,,,utf8mb3,utf8mb3_general_ci
+Description,varchar,64,varchar(64),NO,,,utf8mb3,utf8mb3_general_ci
+AssetType,tinyint,,tinyint(4),NO,,,,
+Local,tinyint,,tinyint(1),NO,,,,
+Temporary,tinyint,,tinyint(1),NO,,,,
+CreateTime,int,,int(11),NO,,,,
+AccessTime,int,,int(11),NO,,,,
+AssetFlags,int,,int(11),NO,,,,
+CreatorID,varchar,128,varchar(128),NO,,,utf8mb3,utf8mb3_general_ci
+INDEX,0,PRIMARY,ID
+CHARSET,utf8mb3

@@ -1,0 +1,10 @@
+#STRUCT,column_name,data_type,character_maximum_length,column_type,is_nullable,column_default,column_key,character_set_name,collation_name
+GroupID,char,36,char(36),NO,'',PRI,latin1,latin1_swedish_ci
+RoleID,char,36,char(36),NO,'',PRI,latin1,latin1_swedish_ci
+Name,varchar,255,varchar(255),NO,'',,utf8mb3,utf8mb3_general_ci
+Description,varchar,255,varchar(255),NO,'',,utf8mb3,utf8mb3_general_ci
+Title,varchar,255,varchar(255),NO,'',,utf8mb3,utf8mb3_general_ci
+Powers,bigint,,bigint(20) unsigned,NO,0,,,
+INDEX,0,PRIMARY,GroupID|RoleID
+INDEX,1,GroupID,GroupID
+CHARSET,latin1

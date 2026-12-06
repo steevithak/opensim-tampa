@@ -1,0 +1,14 @@
+CREATE TABLE Tmp_terrain
+	(
+	"RegionUUID" uuid NULL,
+	"Revision" int NULL,
+	"Heightfield" bytea NULL
+	);
+
+INSERT INTO Tmp_terrain ("RegionUUID", "Revision", "Heightfield")
+	SELECT cast("RegionUUID" as uuid), "Revision", "Heightfield" 
+	FROM terrain ;
+
+DROP TABLE terrain;
+
+ALTER TABLE Tmp_terrain rename to terrain;

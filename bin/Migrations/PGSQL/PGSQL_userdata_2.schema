@@ -1,0 +1,7 @@
+#STRUCT,column_name,data_type,character_maximum_length,numeric_precision,numeric_scale,is_nullable,column_default,column_key,character_set_name,collation_name
+UserId,uuid,,,,NO,,PRIMARY KEY,,
+TagId,character varying,64,,,NO,,PRIMARY KEY,,
+DataKey,character varying,255,,,YES,,NONE,,
+DataVal,character varying,255,,,YES,,NONE,,
+INDEX,0,userdata_pkey,PRIMARY,UserId|TagId
+CHARSET,utf8

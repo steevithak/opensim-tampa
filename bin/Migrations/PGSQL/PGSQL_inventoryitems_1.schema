@@ -1,0 +1,25 @@
+#STRUCT,column_name,data_type,character_maximum_length,numeric_precision,numeric_scale,is_nullable,column_default,column_key,character_set_name,collation_name
+inventoryID,character varying,36,,,NO,''::character varying,PRIMARY KEY,,
+assetID,character varying,36,,,YES,NULL::character varying,NONE,,
+assetType,integer,,32,0,YES,,NONE,,
+parentFolderID,character varying,36,,,YES,NULL::character varying,NONE,,
+avatarID,character varying,36,,,YES,NULL::character varying,NONE,,
+inventoryName,character varying,64,,,YES,NULL::character varying,NONE,,
+inventoryDescription,character varying,128,,,YES,NULL::character varying,NONE,,
+inventoryNextPermissions,integer,,32,0,YES,,NONE,,
+inventoryCurrentPermissions,integer,,32,0,YES,,NONE,,
+invType,integer,,32,0,YES,,NONE,,
+creatorID,character varying,255,,,YES,'00000000-0000-0000-0000-000000000000'::character varying,NONE,,
+inventoryBasePermissions,integer,,32,0,NO,0,NONE,,
+inventoryEveryOnePermissions,integer,,32,0,NO,0,NONE,,
+salePrice,integer,,32,0,YES,,NONE,,
+SaleType,smallint,,16,0,YES,,NONE,,
+creationDate,integer,,32,0,YES,,NONE,,
+groupID,character varying,36,,,YES,NULL::character varying,NONE,,
+groupOwned,boolean,,,,YES,,NONE,,
+flags,integer,,32,0,YES,,NONE,,
+inventoryGroupPermissions,integer,,32,0,NO,0,NONE,,
+INDEX,0,inventoryitems_pkey,PRIMARY,inventoryID
+INDEX,1,ii_owner,,avatarID
+INDEX,1,ii_folder,,parentFolderID
+CHARSET,utf8

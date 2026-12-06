@@ -1,0 +1,21 @@
+CREATE TABLE Tmp_assets
+	(
+	"id" varchar(36) NOT NULL,
+	"name" varchar(64) NOT NULL,
+	"description" varchar(64) NOT NULL,
+	"assetType" smallint NOT NULL,
+	"local" boolean NOT NULL,
+	"temporary" boolean NOT NULL,
+	"data" bytea NOT NULL
+	) ; 
+
+INSERT INTO Tmp_assets ("id", "name", "description", "assetType", "local", "temporary", "data")
+ SELECT "id", "name", "description", "assetType", case when "local" = 1 then true else false end, case when "temporary" = 1 then true else false end, "data" 
+   FROM assets ;
+
+DROP TABLE assets;
+
+Alter table Tmp_assets
+  rename to assets;
+
+ALTER TABLE assets ADD PRIMARY KEY ("id");

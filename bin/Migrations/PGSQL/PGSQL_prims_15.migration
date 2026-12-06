@@ -1,0 +1,5 @@
+ALTER TABLE prims ADD "PhysicsShapeType" smallint NOT NULL default '0';
+ALTER TABLE prims ADD "Density" double precision NOT NULL default '1000';
+ALTER TABLE prims ADD "GravityModifier" double precision NOT NULL default '1';
+ALTER TABLE prims ADD "Friction" double precision NOT NULL default '0.6';
+ALTER TABLE prims ADD "Restitution" double precision NOT NULL default '0.5';

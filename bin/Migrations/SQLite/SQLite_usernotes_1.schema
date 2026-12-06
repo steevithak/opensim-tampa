@@ -1,0 +1,5 @@
+#STRUCT,column_name,data_type,character_maximum_length,is_nullable,column_default,column_key
+useruuid,varchar,36,NO,,
+targetuuid,varchar,36,NO,,
+notes,text,,NO,,
+INDEX,0,sqlite_autoindex_usernotes_1,useruuid|targetuuid,REPLACE

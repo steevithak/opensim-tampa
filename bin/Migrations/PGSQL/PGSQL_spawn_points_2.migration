@@ -1,0 +1,2 @@
+ALTER TABLE spawn_points DROP CONSTRAINT spawn_points_pkey;
+ALTER TABLE spawn_points ADD CONSTRAINT spawn_points_pkey PRIMARY KEY ("RegionUUID", "Yaw", "Pitch", "Distance");

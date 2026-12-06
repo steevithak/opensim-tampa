@@ -1,0 +1,10 @@
+#STRUCT,column_name,data_type,character_maximum_length,column_type,is_nullable,column_default,column_key,character_set_name,collation_name
+UserID,varchar,255,varchar(255),NO,,MUL,latin1,latin1_swedish_ci
+RegionID,char,36,char(36),NO,'00000000-0000-0000-0000-000000000000',MUL,latin1,latin1_swedish_ci
+SessionID,char,36,char(36),NO,'00000000-0000-0000-0000-000000000000',PRI,latin1,latin1_swedish_ci
+SecureSessionID,char,36,char(36),NO,'00000000-0000-0000-0000-000000000000',,latin1,latin1_swedish_ci
+LastSeen,timestamp,,timestamp,NO,current_timestamp(),,,
+INDEX,0,SessionID,SessionID
+INDEX,1,UserID,UserID
+INDEX,1,RegionID,RegionID
+CHARSET,latin1

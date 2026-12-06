@@ -1,0 +1,17 @@
+#STRUCT,column_name,data_type,character_maximum_length,is_nullable,column_default,column_key
+classifieduuid,char,36,YES,,PRI
+creatoruuid,char,36,YES,,
+creationdate,int,20,YES,,
+expirationdate,int,20,YES,,
+category,varchar,20,YES,,
+name,varchar,255,YES,,
+description,text,,YES,,
+parceluuid,char,36,YES,,
+parentestate,int,11,YES,,
+snapshotuuid,char,36,YES,,
+simname,varchar,255,YES,,
+posglobal,varchar,255,YES,,
+parcelname,varchar,255,YES,,
+classifiedflags,int,8,YES,,
+priceforlisting,int,5,YES,,
+INDEX,0,PRIMARY,classifieduuid

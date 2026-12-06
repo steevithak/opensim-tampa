@@ -1,0 +1,26 @@
+ALTER TABLE prims ADD "PayPrice" int not null default 0;
+ALTER TABLE prims ADD "PayButton1" int not null default 0;
+ALTER TABLE prims ADD "PayButton2" int not null default 0;
+ALTER TABLE prims ADD "PayButton3" int not null default 0;
+ALTER TABLE prims ADD "PayButton4" int not null default 0;
+ALTER TABLE prims ADD "LoopedSound" varchar(36) not null default '00000000-0000-0000-0000-000000000000';
+ALTER TABLE prims ADD "LoopedSoundGain" double precision not null default 0.0;
+ALTER TABLE prims ADD "TextureAnimation" bytea;
+ALTER TABLE prims ADD "OmegaX" double precision not null default 0.0;
+ALTER TABLE prims ADD "OmegaY" double precision not null default 0.0;
+ALTER TABLE prims ADD "OmegaZ" double precision not null default 0.0;
+ALTER TABLE prims ADD "CameraEyeOffsetX" double precision not null default 0.0;
+ALTER TABLE prims ADD "CameraEyeOffsetY" double precision not null default 0.0;
+ALTER TABLE prims ADD "CameraEyeOffsetZ" double precision not null default 0.0;
+ALTER TABLE prims ADD "CameraAtOffsetX" double precision not null default 0.0;
+ALTER TABLE prims ADD "CameraAtOffsetY" double precision not null default 0.0;
+ALTER TABLE prims ADD "CameraAtOffsetZ" double precision not null default 0.0;
+ALTER TABLE prims ADD "ForceMouselook" smallint not null default 0;
+ALTER TABLE prims ADD "ScriptAccessPin" int not null default 0;
+ALTER TABLE prims ADD "AllowedDrop" smallint not null default 0;
+ALTER TABLE prims ADD "DieAtEdge" smallint not null default 0;
+ALTER TABLE prims ADD "SalePrice" int not null default 10;
+ALTER TABLE prims ADD "SaleType" smallint not null default 0;
+
+CREATE index prims_regionuuid on prims("RegionUUID");
+CREATE index prims_parentid on prims("ParentID");

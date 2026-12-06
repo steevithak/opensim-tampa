@@ -1,0 +1,54 @@
+CREATE TABLE Tmp_regionsettings
+	(
+	"regionUUID" uuid NOT NULL,
+	"block_terraform" boolean NOT NULL,
+	"block_fly" boolean NOT NULL,
+	"allow_damage" boolean NOT NULL,
+	"restrict_pushing" boolean NOT NULL,
+	"allow_land_resell" boolean NOT NULL,
+	"allow_land_join_divide" boolean NOT NULL,
+	"block_show_in_search" boolean NOT NULL,
+	"agent_limit" int NOT NULL,
+	"object_bonus" double precision NOT NULL,
+	"maturity" int NOT NULL,
+	"disable_scripts" boolean NOT NULL,
+	"disable_collisions" boolean NOT NULL,
+	"disable_physics" boolean NOT NULL,
+	"terrain_texture_1" uuid NOT NULL,
+	"terrain_texture_2" uuid NOT NULL,
+	"terrain_texture_3" uuid NOT NULL,
+	"terrain_texture_4" uuid NOT NULL,
+	"elevation_1_nw" double precision NOT NULL,
+	"elevation_2_nw" double precision NOT NULL,
+	"elevation_1_ne" double precision NOT NULL,
+	"elevation_2_ne" double precision NOT NULL,
+	"elevation_1_se" double precision NOT NULL,
+	"elevation_2_se" double precision NOT NULL,
+	"elevation_1_sw" double precision NOT NULL,
+	"elevation_2_sw" double precision NOT NULL,
+	"water_height" double precision NOT NULL,
+	"terrain_raise_limit" double precision NOT NULL,
+	"terrain_lower_limit" double precision NOT NULL,
+	"use_estate_sun" boolean NOT NULL,
+	"fixed_sun" boolean NOT NULL,
+	"sun_position" double precision NOT NULL,
+	"covenant" uuid NULL DEFAULT (NULL),
+	"Sandbox" boolean NOT NULL,
+	"sunvectorx" double precision NOT NULL DEFAULT ((0)),
+	"sunvectory" double precision NOT NULL DEFAULT ((0)),
+	"sunvectorz" double precision NOT NULL DEFAULT ((0))
+	);
+
+INSERT INTO Tmp_regionsettings ("regionUUID", "block_terraform", "block_fly", "allow_damage", "restrict_pushing", "allow_land_resell", "allow_land_join_divide", "block_show_in_search", "agent_limit", "object_bonus", "maturity", "disable_scripts", "disable_collisions", "disable_physics", "terrain_texture_1", "terrain_texture_2", "terrain_texture_3", "terrain_texture_4", "elevation_1_nw", "elevation_2_nw", "elevation_1_ne", "elevation_2_ne", "elevation_1_se", "elevation_2_se", "elevation_1_sw", "elevation_2_sw", "water_height", "terrain_raise_limit", "terrain_lower_limit", "use_estate_sun", "fixed_sun", "sun_position", "covenant", "Sandbox", "sunvectorx", "sunvectory", "sunvectorz")
+	SELECT cast("regionUUID" as uuid), "block_terraform", "block_fly", "allow_damage", "restrict_pushing", "allow_land_resell", "allow_land_join_divide", "block_show_in_search", "agent_limit", "object_bonus", "maturity", "disable_scripts", "disable_collisions", "disable_physics", cast("terrain_texture_1" as uuid), cast("terrain_texture_2" as uuid), cast("terrain_texture_3" as uuid), cast("terrain_texture_4" as uuid), "elevation_1_nw", "elevation_2_nw", "elevation_1_ne", "elevation_2_ne", "elevation_1_se", "elevation_2_se", "elevation_1_sw", "elevation_2_sw", "water_height", "terrain_raise_limit", "terrain_lower_limit", "use_estate_sun", "fixed_sun", "sun_position", cast("covenant" as uuid), "Sandbox", "sunvectorx", "sunvectory", "sunvectorz" 
+	FROM regionsettings ;
+
+DROP TABLE regionsettings;
+
+alter table Tmp_regionsettings rename to regionsettings;
+
+ALTER TABLE regionsettings ADD CONSTRAINT
+	PK__regionse__5B35159D21B6055D PRIMARY KEY 
+	(
+	"regionUUID"
+	);

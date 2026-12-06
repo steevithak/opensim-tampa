@@ -1,0 +1,24 @@
+#STRUCT,column_name,data_type,character_maximum_length,numeric_precision,numeric_scale,is_nullable,column_default,column_key,character_set_name,collation_name
+itemID,uuid,,,,NO,,PRIMARY KEY,,
+primID,uuid,,,,YES,,NONE,,
+assetID,uuid,,,,YES,,NONE,,
+parentFolderID,uuid,,,,YES,,NONE,,
+invType,integer,,32,0,YES,,NONE,,
+assetType,integer,,32,0,YES,,NONE,,
+name,character varying,255,,,YES,,NONE,,
+description,character varying,255,,,YES,,NONE,,
+creationDate,character varying,255,,,YES,,NONE,,
+creatorIDOld,uuid,,,,NO,'00000000-0000-0000-0000-000000000000'::uuid,NONE,,
+ownerID,uuid,,,,YES,,NONE,,
+lastOwnerID,uuid,,,,YES,,NONE,,
+groupID,uuid,,,,YES,,NONE,,
+nextPermissions,integer,,32,0,YES,,NONE,,
+currentPermissions,integer,,32,0,YES,,NONE,,
+basePermissions,integer,,32,0,YES,,NONE,,
+everyonePermissions,integer,,32,0,YES,,NONE,,
+groupPermissions,integer,,32,0,YES,,NONE,,
+flags,integer,,32,0,NO,0,NONE,,
+creatorID,character varying,255,,,NO,'00000000-0000-0000-0000-000000000000'::character varying,NONE,,
+INDEX,0,pk__primitems__0a688bb1,PRIMARY,itemID
+INDEX,1,primitems_primid,,primID
+CHARSET,utf8

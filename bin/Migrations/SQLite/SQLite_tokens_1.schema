@@ -1,0 +1,4 @@
+#STRUCT,column_name,data_type,character_maximum_length,is_nullable,column_default,column_key
+UUID,char,36,YES,,
+token,varchar,255,YES,,
+validity,datetime,,YES,,

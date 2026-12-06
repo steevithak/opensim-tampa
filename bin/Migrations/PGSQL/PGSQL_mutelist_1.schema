@@ -1,0 +1,11 @@
+#STRUCT,column_name,data_type,character_maximum_length,numeric_precision,numeric_scale,is_nullable,column_default,column_key,character_set_name,collation_name
+AgentID,character varying,36,,,NO,,PRIMARY KEY,,
+AgentID,character varying,36,,,NO,,UNIQUE,,
+MuteId,character varying,36,,,NO,'00000000-0000-0000-0000-000000000000'::character varying,UNIQUE,,
+MuteName,character varying,64,,,NO,''::character varying,UNIQUE,,
+MuteType,integer,,32,0,NO,1,NONE,,
+MuteFlags,integer,,32,0,NO,0,NONE,,
+Stamp,integer,,32,0,NO,,NONE,,
+INDEX,0,pk_agent_id,PRIMARY,AgentID
+INDEX,0,unique_agent_2,,AgentID|MuteId|MuteName
+CHARSET,utf8

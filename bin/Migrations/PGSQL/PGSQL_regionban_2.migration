@@ -1,0 +1,15 @@
+CREATE TABLE Tmp_regionban
+	(
+	"regionUUID" uuid NOT NULL,
+	"bannedUUID" uuid NOT NULL,
+	"bannedIp" varchar(16) NOT NULL,
+	"bannedIpHostMask" varchar(16) NOT NULL
+	);
+
+INSERT INTO Tmp_regionban ("regionUUID", "bannedUUID", "bannedIp", "bannedIpHostMask")
+	SELECT cast("regionUUID" as uuid), cast("bannedUUID" as uuid), "bannedIp", "bannedIpHostMask" 
+	FROM regionban ;
+
+DROP TABLE regionban;
+
+ALTER TABLE Tmp_regionban rename to regionban;

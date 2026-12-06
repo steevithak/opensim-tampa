@@ -1,0 +1,8 @@
+#STRUCT,column_name,data_type,character_maximum_length,column_type,is_nullable,column_default,column_key,character_set_name,collation_name
+PrincipalID,varchar,255,varchar(255),NO,'00000000-0000-0000-0000-000000000000',PRI,latin1,latin1_swedish_ci
+Friend,varchar,255,varchar(255),NO,,PRI,latin1,latin1_swedish_ci
+Flags,varchar,16,varchar(16),NO,'0',,latin1,latin1_swedish_ci
+Offered,varchar,32,varchar(32),NO,'0',,latin1,latin1_swedish_ci
+INDEX,0,PRIMARY,PrincipalID|Friend
+INDEX,1,PrincipalID,PrincipalID
+CHARSET,latin1

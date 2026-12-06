@@ -1,0 +1,1 @@
+ALTER TABLE primshapes ADD "Media" TEXT NULL;

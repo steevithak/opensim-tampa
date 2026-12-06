@@ -1,0 +1,44 @@
+CREATE TABLE Tmp_primshapes
+	(
+	"UUID" varchar(36) NOT NULL,
+	"Shape" int NULL,
+	"ScaleX" double precision NULL,
+	"ScaleY" double precision NULL,
+	"ScaleZ" double precision NULL,
+	"PCode" int NULL,
+	"PathBegin" int NULL,
+	"PathEnd" int NULL,
+	"PathScaleX" int NULL,
+	"PathScaleY" int NULL,
+	"PathShearX" int NULL,
+	"PathShearY" int NULL,
+	"PathSkew" int NULL,
+	"PathCurve" int NULL,
+	"PathRadiusOffset" int NULL,
+	"PathRevolutions" int NULL,
+	"PathTaperX" int NULL,
+	"PathTaperY" int NULL,
+	"PathTwist" int NULL,
+	"PathTwistBegin" int NULL,
+	"ProfileBegin" int NULL,
+	"ProfileEnd" int NULL,
+	"ProfileCurve" int NULL,
+	"ProfileHollow" int NULL,
+	"State" int NULL,
+	"Texture" bytea NULL,
+	"ExtraParams" bytea NULL
+	) ;
+
+INSERT INTO Tmp_primshapes ("UUID", "Shape", "ScaleX", "ScaleY", "ScaleZ", "PCode", "PathBegin", "PathEnd", "PathScaleX", "PathScaleY", "PathShearX", "PathShearY", "PathSkew", "PathCurve", "PathRadiusOffset", "PathRevolutions", "PathTaperX", "PathTaperY", "PathTwist", "PathTwistBegin", "ProfileBegin", "ProfileEnd", "ProfileCurve", "ProfileHollow", "State", "Texture", "ExtraParams")
+	SELECT cast("UUID" as varchar(36)), "Shape", "ScaleX", "ScaleY", "ScaleZ", "PCode", "PathBegin", "PathEnd", "PathScaleX", "PathScaleY", "PathShearX", "PathShearY", "PathSkew", "PathCurve", "PathRadiusOffset", "PathRevolutions", "PathTaperX", "PathTaperY", "PathTwist", "PathTwistBegin", "ProfileBegin", "ProfileEnd", "ProfileCurve", "ProfileHollow", "State", "Texture", "ExtraParams" 
+	FROM primshapes;
+
+DROP TABLE primshapes;
+
+alter table Tmp_primshapes rename to primshapes;
+
+ALTER TABLE primshapes ADD CONSTRAINT
+	PK__primshapes__0880433F PRIMARY KEY 
+	(
+	"UUID"
+	) ;

@@ -1,0 +1,10 @@
+#STRUCT,column_name,data_type,character_maximum_length,numeric_precision,numeric_scale,is_nullable,column_default,column_key,character_set_name,collation_name
+id,character varying,36,,,NO,,PRIMARY KEY,,
+name,character varying,64,,,NO,,NONE,,
+description,character varying,64,,,NO,,NONE,,
+assetType,smallint,,16,0,NO,,NONE,,
+local,smallint,,16,0,NO,,NONE,,
+temporary,smallint,,16,0,NO,,NONE,,
+data,bytea,,,,NO,,NONE,,
+INDEX,0,assets_pkey,PRIMARY,id
+CHARSET,utf8

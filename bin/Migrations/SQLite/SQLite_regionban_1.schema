@@ -1,0 +1,5 @@
+#STRUCT,column_name,data_type,character_maximum_length,is_nullable,column_default,column_key
+regionUUID,varchar ,255,YES,,
+bannedUUID,varchar ,255,YES,,
+bannedIp,varchar ,255,YES,,
+bannedIpHostMask,varchar ,255,YES,,

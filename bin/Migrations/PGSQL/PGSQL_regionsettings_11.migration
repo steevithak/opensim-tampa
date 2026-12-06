@@ -1,0 +1,1 @@
+ALTER TABLE "regionsettings" ADD COLUMN "cacheID" uuid DEFAULT NULL;

@@ -1,0 +1,6 @@
+#STRUCT,column_name,data_type,character_maximum_length,column_type,is_nullable,column_default,column_key,character_set_name,collation_name
+regionUUID,varchar,36,varchar(36),NO,,,utf8mb3,utf8mb3_general_ci
+bannedUUID,varchar,36,varchar(36),NO,,,utf8mb3,utf8mb3_general_ci
+bannedIp,varchar,16,varchar(16),NO,,,utf8mb3,utf8mb3_general_ci
+bannedIpHostMask,varchar,16,varchar(16),NO,,,utf8mb3,utf8mb3_general_ci
+CHARSET,utf8mb3

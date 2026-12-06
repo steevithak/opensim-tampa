@@ -1,0 +1,11 @@
+#STRUCT,column_name,data_type,character_maximum_length,numeric_precision,numeric_scale,is_nullable,column_default,column_key,character_set_name,collation_name
+PrincipalID,uuid,,,,NO,,PRIMARY KEY,,
+AccessPrefs,character,2,,,NO,'M'::bpchar,NONE,,
+HoverHeight,double precision,,53,,NO,0,NONE,,
+Language,character,5,,,NO,'en-us'::bpchar,NONE,,
+LanguageIsPublic,boolean,,,,NO,true,NONE,,
+PermEveryone,integer,,32,0,NO,0,NONE,,
+PermGroup,integer,,32,0,NO,0,NONE,,
+PermNextOwner,integer,,32,0,NO,532480,NONE,,
+INDEX,0,agentprefs_pkey,PRIMARY,PrincipalID
+CHARSET,utf8

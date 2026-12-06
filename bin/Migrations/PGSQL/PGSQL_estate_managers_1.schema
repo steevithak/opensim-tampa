@@ -1,0 +1,5 @@
+#STRUCT,column_name,data_type,character_maximum_length,numeric_precision,numeric_scale,is_nullable,column_default,column_key,character_set_name,collation_name
+EstateID,integer,,32,0,NO,,NONE,,
+uuid,uuid,,,,NO,,NONE,,
+INDEX,1,ix_estate_managers,,EstateID
+CHARSET,utf8

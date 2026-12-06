@@ -1,0 +1,11 @@
+#STRUCT,column_name,data_type,character_maximum_length,column_type,is_nullable,column_default,column_key,character_set_name,collation_name
+id,char,36,char(36),NO,,PRI,utf8mb3,utf8mb3_general_ci
+Name,varchar,255,varchar(255),YES,NULL,,utf8mb3,utf8mb3_general_ci
+Description,varchar,255,varchar(255),YES,NULL,,utf8mb3,utf8mb3_general_ci
+type,int,,int(11),NO,,,,
+hash,char,80,char(80),NO,,,utf8mb3,utf8mb3_general_ci
+create_time,int,,int(11),NO,0,,,
+access_time,int,,int(11),NO,0,,,
+asset_flags,int,,int(11),NO,0,,,
+INDEX,0,PRIMARY,id
+CHARSET,utf8mb4

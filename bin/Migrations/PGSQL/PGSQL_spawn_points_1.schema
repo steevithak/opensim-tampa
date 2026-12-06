@@ -1,0 +1,7 @@
+#STRUCT,column_name,data_type,character_maximum_length,numeric_precision,numeric_scale,is_nullable,column_default,column_key,character_set_name,collation_name
+RegionUUID,uuid,,,,NO,,PRIMARY KEY,,
+Yaw,double precision,,53,,NO,,NONE,,
+Pitch,double precision,,53,,NO,,NONE,,
+Distance,double precision,,53,,NO,,NONE,,
+INDEX,0,spawn_points_pkey,PRIMARY,RegionUUID
+CHARSET,utf8

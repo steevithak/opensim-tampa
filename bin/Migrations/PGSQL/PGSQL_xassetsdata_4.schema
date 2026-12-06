@@ -1,0 +1,5 @@
+#STRUCT,column_name,data_type,character_maximum_length,numeric_precision,numeric_scale,is_nullable,column_default,column_key,character_set_name,collation_name
+hash,bytea,,,,NO,,PRIMARY KEY,,
+data,bytea,,,,NO,,NONE,,
+INDEX,0,xassetsdata_pkey,PRIMARY,hash
+CHARSET,utf8

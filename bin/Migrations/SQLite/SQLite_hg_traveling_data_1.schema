@@ -1,0 +1,10 @@
+#STRUCT,column_name,data_type,character_maximum_length,is_nullable,column_default,column_key
+SessionID,VARCHAR,36,NO,,PRI
+UserID,VARCHAR,36,NO,,
+GridExternalName,VARCHAR,255,NO,"",
+ServiceToken,VARCHAR,255,NO,"",
+ClientIPAddress,VARCHAR,16,NO,"",
+MyIPAddress,VARCHAR,16,NO,"",
+TMStamp,TIMESTAMP,,YES,CURRENT_TIMESTAMP,
+INDEX,0,PRIMARY,SessionID
+INDEX,0,sqlite_autoindex_hg_traveling_data_2,UserID

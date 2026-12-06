@@ -1,0 +1,107 @@
+CREATE TABLE Tmp_prims
+	(
+	"UUID" uuid NOT NULL,
+	"RegionUUID" uuid NULL,
+	"ParentID" int NULL,
+	"CreationDate" int NULL,
+	"Name" varchar(255) NULL,
+	"SceneGroupID" uuid NULL,
+	"Text" varchar(255) NULL,
+	"Description" varchar(255) NULL,
+	"SitName" varchar(255) NULL,
+	"TouchName" varchar(255) NULL,
+	"ObjectFlags" int NULL,
+	"CreatorID" uuid NULL,
+	"OwnerID" uuid NULL,
+	"GroupID" uuid NULL,
+	"LastOwnerID" uuid NULL,
+	"OwnerMask" int NULL,
+	"NextOwnerMask" int NULL,
+	"GroupMask" int NULL,
+	"EveryoneMask" int NULL,
+	"BaseMask" int NULL,
+	"PositionX" double precision NULL,
+	"PositionY" double precision NULL,
+	"PositionZ" double precision NULL,
+	"GroupPositionX" double precision NULL,
+	"GroupPositionY" double precision NULL,
+	"GroupPositionZ" double precision NULL,
+	"VelocityX" double precision NULL,
+	"VelocityY" double precision NULL,
+	"VelocityZ" double precision NULL,
+	"AngularVelocityX" double precision NULL,
+	"AngularVelocityY" double precision NULL,
+	"AngularVelocityZ" double precision NULL,
+	"AccelerationX" double precision NULL,
+	"AccelerationY" double precision NULL,
+	"AccelerationZ" double precision NULL,
+	"RotationX" double precision NULL,
+	"RotationY" double precision NULL,
+	"RotationZ" double precision NULL,
+	"RotationW" double precision NULL,
+	"SitTargetOffsetX" double precision NULL,
+	"SitTargetOffsetY" double precision NULL,
+	"SitTargetOffsetZ" double precision NULL,
+	"SitTargetOrientW" double precision NULL,
+	"SitTargetOrientX" double precision NULL,
+	"SitTargetOrientY" double precision NULL,
+	"SitTargetOrientZ" double precision NULL,
+	"PayPrice" int NOT NULL DEFAULT ((0)),
+	"PayButton1" int NOT NULL DEFAULT ((0)),
+	"PayButton2" int NOT NULL DEFAULT ((0)),
+	"PayButton3" int NOT NULL DEFAULT ((0)),
+	"PayButton4" int NOT NULL DEFAULT ((0)),
+	"LoopedSound" uuid NOT NULL DEFAULT ('00000000-0000-0000-0000-000000000000'),
+	"LoopedSoundGain" double precision NOT NULL DEFAULT ((0.0)),
+	"TextureAnimation" bytea NULL,
+	"OmegaX" double precision NOT NULL DEFAULT ((0.0)),
+	"OmegaY" double precision NOT NULL DEFAULT ((0.0)),
+	"OmegaZ" double precision NOT NULL DEFAULT ((0.0)),
+	"CameraEyeOffsetX" double precision NOT NULL DEFAULT ((0.0)),
+	"CameraEyeOffsetY" double precision NOT NULL DEFAULT ((0.0)),
+	"CameraEyeOffsetZ" double precision NOT NULL DEFAULT ((0.0)),
+	"CameraAtOffsetX" double precision NOT NULL DEFAULT ((0.0)),
+	"CameraAtOffsetY" double precision NOT NULL DEFAULT ((0.0)),
+	"CameraAtOffsetZ" double precision NOT NULL DEFAULT ((0.0)),
+	"ForceMouselook" smallint NOT NULL DEFAULT ((0)),
+	"ScriptAccessPin" int NOT NULL DEFAULT ((0)),
+	"AllowedDrop" smallint NOT NULL DEFAULT ((0)),
+	"DieAtEdge" smallint NOT NULL DEFAULT ((0)),
+	"SalePrice" int NOT NULL DEFAULT ((10)),
+	"SaleType" smallint NOT NULL DEFAULT ((0)),
+	"ColorR" int NOT NULL DEFAULT ((0)),
+	"ColorG" int NOT NULL DEFAULT ((0)),
+	"ColorB" int NOT NULL DEFAULT ((0)),
+	"ColorA" int NOT NULL DEFAULT ((0)),
+	"ParticleSystem" bytea NULL,
+	"ClickAction" smallint NOT NULL DEFAULT ((0)),
+	"Material" smallint NOT NULL DEFAULT ((3)),
+	"CollisionSound" uuid NOT NULL DEFAULT ('00000000-0000-0000-0000-000000000000'),
+	"CollisionSoundVolume" double precision NOT NULL DEFAULT ((0.0)),
+	"LinkNumber" int NOT NULL DEFAULT ((0))
+	);
+
+INSERT INTO Tmp_prims ("UUID", "RegionUUID", "ParentID", "CreationDate", "Name", "SceneGroupID", "Text", "Description", "SitName", "TouchName", "ObjectFlags", "CreatorID", "OwnerID", "GroupID", "LastOwnerID", "OwnerMask", "NextOwnerMask", "GroupMask", "EveryoneMask", "BaseMask", "PositionX", "PositionY", "PositionZ", "GroupPositionX", "GroupPositionY", "GroupPositionZ", "VelocityX", "VelocityY", "VelocityZ", "AngularVelocityX", "AngularVelocityY", "AngularVelocityZ", "AccelerationX", "AccelerationY", "AccelerationZ", "RotationX", "RotationY", "RotationZ", "RotationW", "SitTargetOffsetX", "SitTargetOffsetY", "SitTargetOffsetZ", "SitTargetOrientW", "SitTargetOrientX", "SitTargetOrientY", "SitTargetOrientZ", "PayPrice", "PayButton1", "PayButton2", "PayButton3", "PayButton4", "LoopedSound", "LoopedSoundGain", "TextureAnimation", "OmegaX", "OmegaY", "OmegaZ", "CameraEyeOffsetX", "CameraEyeOffsetY", "CameraEyeOffsetZ", "CameraAtOffsetX", "CameraAtOffsetY", "CameraAtOffsetZ", "ForceMouselook", "ScriptAccessPin", "AllowedDrop", "DieAtEdge", "SalePrice", "SaleType", "ColorR", "ColorG", "ColorB", "ColorA", "ParticleSystem", "ClickAction", "Material", "CollisionSound", "CollisionSoundVolume", "LinkNumber")
+	SELECT cast("UUID" as uuid), cast("RegionUUID" as uuid), "ParentID", "CreationDate", "Name", cast("SceneGroupID" as uuid), "Text", "Description", "SitName", "TouchName", "ObjectFlags", cast("CreatorID" as uuid), cast("OwnerID" as uuid), cast("GroupID" as uuid), cast("LastOwnerID" as uuid), "OwnerMask", "NextOwnerMask", "GroupMask", "EveryoneMask", "BaseMask", "PositionX", "PositionY", "PositionZ", "GroupPositionX", "GroupPositionY", "GroupPositionZ", "VelocityX", "VelocityY", "VelocityZ", "AngularVelocityX", "AngularVelocityY", "AngularVelocityZ", "AccelerationX", "AccelerationY", "AccelerationZ", "RotationX", "RotationY", "RotationZ", "RotationW", "SitTargetOffsetX", "SitTargetOffsetY", "SitTargetOffsetZ", "SitTargetOrientW", "SitTargetOrientX", "SitTargetOrientY", "SitTargetOrientZ", "PayPrice", "PayButton1", "PayButton2", "PayButton3", "PayButton4", cast("LoopedSound" as uuid), "LoopedSoundGain", "TextureAnimation", "OmegaX", "OmegaY", "OmegaZ", "CameraEyeOffsetX", "CameraEyeOffsetY", "CameraEyeOffsetZ", "CameraAtOffsetX", "CameraAtOffsetY", "CameraAtOffsetZ", "ForceMouselook", "ScriptAccessPin", "AllowedDrop", "DieAtEdge", "SalePrice", "SaleType", "ColorR", "ColorG", "ColorB", "ColorA", "ParticleSystem", "ClickAction", "Material", cast("CollisionSound" as uuid), "CollisionSoundVolume", "LinkNumber" 
+	 FROM prims ;
+
+DROP TABLE prims;
+
+alter table Tmp_prims rename to prims;
+
+ALTER TABLE prims ADD CONSTRAINT
+	PK__prims__10566F31 PRIMARY KEY 
+	(
+	"UUID"
+	);
+
+
+CREATE INDEX prims_regionuuid ON prims
+	(
+	"RegionUUID"
+	);
+
+CREATE INDEX prims_parentid ON prims
+	(
+	"ParentID"
+	);

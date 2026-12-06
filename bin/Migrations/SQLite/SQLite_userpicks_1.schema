@@ -1,0 +1,15 @@
+#STRUCT,column_name,data_type,character_maximum_length,is_nullable,column_default,column_key
+pickuuid,varchar,36,YES,,PRI
+creatoruuid,varchar,36,YES,,
+toppick,int,,YES,,
+parceluuid,varchar,36,YES,,
+name,varchar,255,YES,,
+description,text,,YES,,
+snapshotuuid,varchar,36,YES,,
+user,varchar,255,YES,,
+originalname,varchar,255,YES,,
+simname,varchar,255,YES,,
+posglobal,varchar,255,YES,,
+sortorder,int,2,YES,,
+enabled,int,,YES,,
+INDEX,0,PRIMARY,pickuuid

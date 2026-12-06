@@ -1,0 +1,13 @@
+#STRUCT,column_name,data_type,character_maximum_length,column_type,is_nullable,column_default,column_key,character_set_name,collation_name
+UserID,varchar,255,varchar(255),NO,,PRI,latin1,latin1_swedish_ci
+HomeRegionID,char,36,char(36),NO,'00000000-0000-0000-0000-000000000000',,latin1,latin1_swedish_ci
+HomePosition,char,64,char(64),NO,'<0,0,0>',,latin1,latin1_swedish_ci
+HomeLookAt,char,64,char(64),NO,'<0,0,0>',,latin1,latin1_swedish_ci
+LastRegionID,char,36,char(36),NO,'00000000-0000-0000-0000-000000000000',,latin1,latin1_swedish_ci
+LastPosition,char,64,char(64),NO,'<0,0,0>',,latin1,latin1_swedish_ci
+LastLookAt,char,64,char(64),NO,'<0,0,0>',,latin1,latin1_swedish_ci
+Online,char,5,char(5),NO,'false',,latin1,latin1_swedish_ci
+Login,char,16,char(16),NO,'0',,latin1,latin1_swedish_ci
+Logout,char,16,char(16),NO,'0',,latin1,latin1_swedish_ci
+INDEX,0,PRIMARY,UserID
+CHARSET,latin1

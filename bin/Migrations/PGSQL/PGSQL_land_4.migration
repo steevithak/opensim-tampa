@@ -1,0 +1,53 @@
+CREATE TABLE Tmp_land
+	(
+	"UUID" uuid NOT NULL,
+	"RegionUUID" uuid NULL,
+	"LocalLandID" int NULL,
+	"Bitmap" bytea NULL,
+	"Name" varchar(255) NULL,
+	"Description" varchar(255) NULL,
+	"OwnerUUID" uuid NULL,
+	"IsGroupOwned" boolean NULL,
+	"Area" int NULL,
+	"AuctionID" int NULL,
+	"Category" int NULL,
+	"ClaimDate" int NULL,
+	"ClaimPrice" int NULL,
+	"GroupUUID" uuid NULL,
+	"SalePrice" int NULL,
+	"LandStatus" int NULL,
+	"LandFlags" int NULL,
+	"LandingType" int NULL,
+	"MediaAutoScale" int NULL,
+	"MediaTextureUUID" uuid NULL,
+	"MediaURL" varchar(255) NULL,
+	"MusicURL" varchar(255) NULL,
+	"PassHours" double precision NULL,
+	"PassPrice" int NULL,
+	"SnapshotUUID" uuid NULL,
+	"UserLocationX" double precision NULL,
+	"UserLocationY" double precision NULL,
+	"UserLocationZ" double precision NULL,
+	"UserLookAtX" double precision NULL,
+	"UserLookAtY" double precision NULL,
+	"UserLookAtZ" double precision NULL,
+	"AuthbuyerID" uuid NOT NULL DEFAULT ('00000000-0000-0000-0000-000000000000'),
+	"OtherCleanTime" int NOT NULL DEFAULT ((0)),
+	"Dwell" int NOT NULL DEFAULT ((0))
+	);
+	
+INSERT INTO Tmp_land ("UUID", "RegionUUID", "LocalLandID", "Bitmap", "Name", "Description", "OwnerUUID", "IsGroupOwned", "Area", "AuctionID", "Category", "ClaimDate", "ClaimPrice", "GroupUUID", "SalePrice", "LandStatus", "LandFlags", "LandingType", "MediaAutoScale", "MediaTextureUUID", "MediaURL", "MusicURL", "PassHours", "PassPrice", "SnapshotUUID", "UserLocationX", "UserLocationY", "UserLocationZ", "UserLookAtX", "UserLookAtY", "UserLookAtZ", "AuthbuyerID", "OtherCleanTime", "Dwell")
+	SELECT cast("UUID" as uuid), cast("RegionUUID" as uuid), "LocalLandID", "Bitmap", "Name", "Description", cast("OwnerUUID" as uuid), "IsGroupOwned", "Area", "AuctionID", "Category", "ClaimDate", "ClaimPrice", cast("GroupUUID" as uuid), "SalePrice", "LandStatus", "LandFlags", "LandingType", "MediaAutoScale", cast("MediaTextureUUID" as uuid), "MediaURL", "MusicURL", "PassHours", "PassPrice", cast("SnapshotUUID" as uuid), "UserLocationX", "UserLocationY", "UserLocationZ", "UserLookAtX", "UserLookAtY", "UserLookAtZ", cast("AuthbuyerID" as uuid), "OtherCleanTime", "Dwell" 
+	FROM land ;
+
+DROP TABLE land;
+
+alter table Tmp_land rename to land;
+
+ALTER TABLE land ADD CONSTRAINT
+	PK__land__65A475E71BFD2C07 PRIMARY KEY 
+	(
+	"UUID"
+	);
+
+Create index on land (lower("Name"));

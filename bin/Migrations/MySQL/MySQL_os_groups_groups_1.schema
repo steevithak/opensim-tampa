@@ -1,0 +1,17 @@
+#STRUCT,column_name,data_type,character_maximum_length,column_type,is_nullable,column_default,column_key,character_set_name,collation_name
+GroupID,char,36,char(36),NO,'',PRI,latin1,latin1_swedish_ci
+Location,varchar,255,varchar(255),NO,'',,latin1,latin1_swedish_ci
+Name,varchar,255,varchar(255),NO,'',UNI,utf8mb3,utf8mb3_general_ci
+Charter,text,65535,text,NO,,,utf8mb3,utf8mb3_general_ci
+InsigniaID,char,36,char(36),NO,'',,latin1,latin1_swedish_ci
+FounderID,char,36,char(36),NO,'',,latin1,latin1_swedish_ci
+MembershipFee,int,,int(11),NO,0,,,
+OpenEnrollment,varchar,255,varchar(255),NO,'',,latin1,latin1_swedish_ci
+ShowInList,int,,int(4),NO,0,,,
+AllowPublish,int,,int(4),NO,0,,,
+MaturePublish,int,,int(4),NO,0,,,
+OwnerRoleID,char,36,char(36),NO,'',,latin1,latin1_swedish_ci
+INDEX,0,PRIMARY,GroupID
+INDEX,0,Name,Name
+INDEX,1,Name_2,Name
+CHARSET,latin1

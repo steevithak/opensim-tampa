@@ -1,0 +1,11 @@
+#STRUCT,column_name,data_type,character_maximum_length,is_nullable,column_default,column_key
+UUID,,,YES,,PRI
+Name,,,YES,,
+Description,,,YES,,
+Type,,,YES,,
+Local,,,YES,,
+Temporary,,,YES,,
+asset_flags,INTEGER,,YES,0,
+CreatorID,varchar,128,YES,'',
+Data,,,YES,,
+INDEX,0,PRIMARY,UUID

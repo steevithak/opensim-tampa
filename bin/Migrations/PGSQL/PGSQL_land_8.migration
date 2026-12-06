@@ -1,0 +1,1 @@
+ALTER TABLE "land" ADD COLUMN "environment" varchar default NULL;

@@ -1,0 +1,11 @@
+#STRUCT,column_name,data_type,character_maximum_length,column_type,is_nullable,column_default,column_key,character_set_name,collation_name
+ID,mediumint,,mediumint(9),NO,,PRI,,
+PrincipalID,char,36,char(36),NO,'',MUL,utf8mb3,utf8mb3_general_ci
+FromID,char,36,char(36),NO,'',MUL,utf8mb3,utf8mb3_general_ci
+Message,text,65535,text,NO,,,utf8mb3,utf8mb3_general_ci
+TMStamp,timestamp,,timestamp,NO,current_timestamp(),,,
+INDEX,0,PRIMARY,ID
+INDEX,1,PrincipalID,PrincipalID
+INDEX,1,FromID,FromID
+CHARSET,utf8mb3
+EXTRA,AUTO_INCREMENT,ID,mediumint,9,,

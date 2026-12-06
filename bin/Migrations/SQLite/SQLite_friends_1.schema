@@ -1,0 +1,6 @@
+#STRUCT,column_name,data_type,character_maximum_length,is_nullable,column_default,column_key
+PrincipalID,CHAR,36,YES,,PRI
+Friend,VARCHAR,255,YES,,
+Flags,VARCHAR,16,YES,0,
+Offered,VARCHAR,32,YES,0,
+INDEX,0,PRIMARY,PrincipalID|Friend

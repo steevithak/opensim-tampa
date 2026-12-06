@@ -1,0 +1,3 @@
+ALTER TABLE primitems rename column "creatorID" to "creatorIDOld";
+ALTER TABLE primitems ADD "creatorID" varchar(255);
+UPDATE primitems SET "creatorID" = cast("creatorIDOld" as varchar(255));

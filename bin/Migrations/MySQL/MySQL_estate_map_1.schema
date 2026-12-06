@@ -1,0 +1,6 @@
+#STRUCT,column_name,data_type,character_maximum_length,column_type,is_nullable,column_default,column_key,character_set_name,collation_name
+RegionID,char,36,char(36),NO,'00000000-0000-0000-0000-000000000000',PRI,utf8mb3,utf8mb3_general_ci
+EstateID,int,,int(11),NO,,MUL,,
+INDEX,0,PRIMARY,RegionID
+INDEX,1,EstateID,EstateID
+CHARSET,utf8mb3

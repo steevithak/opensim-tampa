@@ -1,0 +1,3 @@
+ALTER TABLE prims RENAME COLUMN "CreatorID" to "CreatorIDOld";
+ALTER TABLE prims ADD "CreatorID" varchar(255);
+UPDATE prims SET "CreatorID" = cast("CreatorIDOld" as varchar(255));

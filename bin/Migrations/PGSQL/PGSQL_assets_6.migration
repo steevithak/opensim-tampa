@@ -1,0 +1,1 @@
+ALTER TABLE assets ADD "creatorid" varchar(36) NOT NULL DEFAULT '';

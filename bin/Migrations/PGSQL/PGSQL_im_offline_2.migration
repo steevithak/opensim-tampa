@@ -1,0 +1,1 @@
+ALTER TABLE "im_offline" ADD COLUMN "Delivered" integer NOT NULL DEFAULT 0;

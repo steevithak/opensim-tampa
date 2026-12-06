@@ -1,0 +1,6 @@
+#STRUCT,column_name,data_type,character_maximum_length,column_type,is_nullable,column_default,column_key,character_set_name,collation_name
+useruuid,varchar,36,varchar(36),NO,,PRI,latin1,latin1_swedish_ci
+targetuuid,varchar,36,varchar(36),NO,,PRI,latin1,latin1_swedish_ci
+notes,text,65535,text,NO,,,latin1,latin1_swedish_ci
+INDEX,0,useruuid,useruuid|targetuuid
+CHARSET,latin1

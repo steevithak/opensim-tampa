@@ -1,0 +1,14 @@
+#STRUCT,column_name,data_type,character_maximum_length,numeric_precision,numeric_scale,is_nullable,column_default,column_key,character_set_name,collation_name
+GroupID,uuid,,,,NO,,NONE,,
+NoticeID,uuid,,,,NO,,PRIMARY KEY,,
+TMStamp,integer,,32,0,NO,0,NONE,,
+FromName,character varying,255,,,NO,''::character varying,NONE,,
+Subject,character varying,255,,,NO,''::character varying,NONE,,
+Message,text,,,,NO,,NONE,,
+HasAttachment,integer,,32,0,NO,0,NONE,,
+AttachmentType,integer,,32,0,NO,0,NONE,,
+AttachmentName,character varying,128,,,NO,''::character varying,NONE,,
+AttachmentItemID,uuid,,,,NO,'00000000-0000-0000-0000-000000000000'::uuid,NONE,,
+AttachmentOwnerID,character varying,255,,,NO,''::character varying,NONE,,
+INDEX,0,os_groupsnoticespk,PRIMARY,NoticeID
+CHARSET,utf8

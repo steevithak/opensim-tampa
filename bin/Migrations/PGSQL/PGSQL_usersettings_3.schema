@@ -1,0 +1,7 @@
+#STRUCT,column_name,data_type,character_maximum_length,numeric_precision,numeric_scale,is_nullable,column_default,column_key,character_set_name,collation_name
+useruuid,uuid,,,,NO,,PRIMARY KEY,,
+imviaemail,boolean,,,,NO,,NONE,,
+visible,boolean,,,,NO,,NONE,,
+email,character varying,254,,,NO,,NONE,,
+INDEX,0,usersettings_pkey,PRIMARY,useruuid
+CHARSET,utf8

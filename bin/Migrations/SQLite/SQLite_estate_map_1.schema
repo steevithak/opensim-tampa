@@ -1,0 +1,5 @@
+#STRUCT,column_name,data_type,character_maximum_length,is_nullable,column_default,column_key
+RegionID,char,36,YES,'00000000-0000-0000-0000-000000000000',
+EstateID,int,11,YES,,
+INDEX,0,estate_map_region_id,RegionID
+INDEX,1,estate_map_estate_id,EstateID

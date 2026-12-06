@@ -1,0 +1,5 @@
+#STRUCT,column_name,data_type,character_maximum_length,is_nullable,column_default,column_key
+PrincipalID,CHAR,36,YES,,PRI
+Name,VARCHAR,32,YES,,
+Value,VARCHAR,255,YES,'',
+INDEX,0,PRIMARY,PrincipalID|Name

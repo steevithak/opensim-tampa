@@ -1,0 +1,45 @@
+#STRUCT,column_name,data_type,character_maximum_length,column_type,is_nullable,column_default,column_key,character_set_name,collation_name
+uuid,varchar,36,varchar(36),NO,,PRI,utf8mb3,utf8mb3_general_ci
+regionHandle,bigint,,bigint(20) unsigned,NO,,MUL,,
+regionName,varchar,128,varchar(128),YES,NULL,MUL,utf8mb3,utf8mb3_general_ci
+regionRecvKey,varchar,128,varchar(128),YES,NULL,,utf8mb3,utf8mb3_general_ci
+regionSendKey,varchar,128,varchar(128),YES,NULL,,utf8mb3,utf8mb3_general_ci
+regionSecret,varchar,128,varchar(128),YES,NULL,,utf8mb3,utf8mb3_general_ci
+regionDataURI,varchar,255,varchar(255),YES,NULL,,utf8mb3,utf8mb3_general_ci
+serverIP,varchar,64,varchar(64),YES,NULL,,utf8mb3,utf8mb3_general_ci
+serverPort,int,,int(10) unsigned,YES,NULL,,,
+serverURI,varchar,255,varchar(255),YES,NULL,,utf8mb3,utf8mb3_general_ci
+locX,int,,int(10) unsigned,YES,NULL,,,
+locY,int,,int(10) unsigned,YES,NULL,,,
+locZ,int,,int(10) unsigned,YES,NULL,,,
+eastOverrideHandle,bigint,,bigint(20) unsigned,YES,NULL,MUL,,
+westOverrideHandle,bigint,,bigint(20) unsigned,YES,NULL,,,
+southOverrideHandle,bigint,,bigint(20) unsigned,YES,NULL,,,
+northOverrideHandle,bigint,,bigint(20) unsigned,YES,NULL,,,
+regionAssetURI,varchar,255,varchar(255),YES,NULL,,utf8mb3,utf8mb3_general_ci
+regionAssetRecvKey,varchar,128,varchar(128),YES,NULL,,utf8mb3,utf8mb3_general_ci
+regionAssetSendKey,varchar,128,varchar(128),YES,NULL,,utf8mb3,utf8mb3_general_ci
+regionUserURI,varchar,255,varchar(255),YES,NULL,,utf8mb3,utf8mb3_general_ci
+regionUserRecvKey,varchar,128,varchar(128),YES,NULL,,utf8mb3,utf8mb3_general_ci
+regionUserSendKey,varchar,128,varchar(128),YES,NULL,,utf8mb3,utf8mb3_general_ci
+regionMapTexture,varchar,36,varchar(36),YES,NULL,,utf8mb3,utf8mb3_general_ci
+serverHttpPort,int,,int(10),YES,NULL,,,
+serverRemotingPort,int,,int(10),YES,NULL,,,
+owner_uuid,varchar,36,varchar(36),NO,'00000000-0000-0000-0000-000000000000',,utf8mb3,utf8mb3_general_ci
+originUUID,varchar,36,varchar(36),YES,NULL,,utf8mb3,utf8mb3_general_ci
+access,int,,int(10) unsigned,YES,1,,,
+ScopeID,char,36,char(36),NO,'00000000-0000-0000-0000-000000000000',MUL,utf8mb3,utf8mb3_general_ci
+sizeX,int,,int(11),NO,0,,,
+sizeY,int,,int(11),NO,0,,,
+flags,int,,int(11),NO,0,MUL,,
+last_seen,int,,int(11),NO,0,,,
+PrincipalID,char,36,char(36),NO,'00000000-0000-0000-0000-000000000000',,utf8mb3,utf8mb3_general_ci
+Token,varchar,255,varchar(255),NO,,,utf8mb3,utf8mb3_general_ci
+parcelMapTexture,varchar,36,varchar(36),YES,NULL,,utf8mb3,utf8mb3_general_ci
+INDEX,0,PRIMARY,uuid
+INDEX,1,regionName,regionName
+INDEX,1,regionHandle,regionHandle
+INDEX,1,overrideHandles,eastOverrideHandle|westOverrideHandle|southOverrideHandle|northOverrideHandle
+INDEX,1,ScopeID,ScopeID
+INDEX,1,flags,flags
+CHARSET,utf8mb3

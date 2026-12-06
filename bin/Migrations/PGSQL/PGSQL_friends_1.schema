@@ -1,0 +1,6 @@
+#STRUCT,column_name,data_type,character_maximum_length,numeric_precision,numeric_scale,is_nullable,column_default,column_key,character_set_name,collation_name
+PrincipalID,uuid,,,,NO,,NONE,,
+Friend,character varying,255,,,NO,,NONE,,
+Flags,character,16,,,NO,'0'::bpchar,NONE,,
+Offered,character varying,32,,,NO,0,NONE,,
+CHARSET,utf8

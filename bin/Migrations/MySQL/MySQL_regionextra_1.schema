@@ -1,0 +1,6 @@
+#STRUCT,column_name,data_type,character_maximum_length,column_type,is_nullable,column_default,column_key,character_set_name,collation_name
+RegionID,char,36,char(36),NO,,PRI,utf8mb3,utf8mb3_general_ci
+Name,varchar,32,varchar(32),NO,,PRI,utf8mb3,utf8mb3_general_ci
+value,text,65535,text,YES,NULL,,utf8mb3,utf8mb3_general_ci
+INDEX,0,PRIMARY,RegionID|Name
+CHARSET,utf8mb3

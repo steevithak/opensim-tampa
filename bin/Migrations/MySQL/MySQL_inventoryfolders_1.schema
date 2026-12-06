@@ -1,0 +1,11 @@
+#STRUCT,column_name,data_type,character_maximum_length,column_type,is_nullable,column_default,column_key,character_set_name,collation_name
+folderName,varchar,64,varchar(64),YES,NULL,,utf8mb3,utf8mb3_general_ci
+type,smallint,,smallint(6),NO,0,,,
+version,int,,int(11),NO,0,,,
+folderID,char,36,char(36),NO,'00000000-0000-0000-0000-000000000000',PRI,utf8mb3,utf8mb3_general_ci
+agentID,char,36,char(36),YES,NULL,MUL,utf8mb3,utf8mb3_general_ci
+parentFolderID,char,36,char(36),YES,NULL,MUL,utf8mb3,utf8mb3_general_ci
+INDEX,0,PRIMARY,folderID
+INDEX,1,inventoryfolders_agentid,agentID
+INDEX,1,inventoryfolders_parentFolderid,parentFolderID
+CHARSET,utf8mb3

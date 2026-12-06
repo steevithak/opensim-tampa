@@ -1,0 +1,9 @@
+#STRUCT,column_name,data_type,character_maximum_length,column_type,is_nullable,column_default,column_key,character_set_name,collation_name
+InviteID,char,36,char(36),NO,'',PRI,latin1,latin1_swedish_ci
+GroupID,char,36,char(36),NO,'',MUL,latin1,latin1_swedish_ci
+RoleID,char,36,char(36),NO,'',,latin1,latin1_swedish_ci
+PrincipalID,varchar,255,varchar(255),NO,'',,latin1,latin1_swedish_ci
+TMStamp,timestamp,,timestamp,NO,,,,
+INDEX,0,PRIMARY,InviteID
+INDEX,0,PrincipalGroup,GroupID|PrincipalID
+CHARSET,latin1

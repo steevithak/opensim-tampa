@@ -1,0 +1,1 @@
+ALTER TABLE prims ADD "DynAttrs" TEXT;

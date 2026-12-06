@@ -1,0 +1,6 @@
+#STRUCT,column_name,data_type,character_maximum_length,column_type,is_nullable,column_default,column_key,character_set_name,collation_name
+RegionUUID,varchar,36,varchar(36),NO,,,utf8mb4,utf8mb4_general_ci
+Revision,int,,int(11),YES,NULL,,,
+Heightfield,longblob,4294967295,longblob,YES,NULL,,,
+INDEX,0,PRIMARY,RegionUUID
+CHARSET,utf8mb4

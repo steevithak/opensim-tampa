@@ -1,0 +1,32 @@
+#STRUCT,column_name,data_type,character_maximum_length,column_type,is_nullable,column_default,column_key,character_set_name,collation_name
+EstateID,int,,int(10) unsigned,NO,,PRI,,
+EstateName,varchar,64,varchar(64),YES,NULL,,utf8mb4,utf8mb4_general_ci
+AbuseEmailToEstateOwner,tinyint,,tinyint(4),NO,,,,
+DenyAnonymous,tinyint,,tinyint(4),NO,,,,
+ResetHomeOnTeleport,tinyint,,tinyint(4),NO,,,,
+FixedSun,tinyint,,tinyint(4),NO,,,,
+DenyTransacted,tinyint,,tinyint(4),NO,,,,
+BlockDwell,tinyint,,tinyint(4),NO,,,,
+DenyIdentified,tinyint,,tinyint(4),NO,,,,
+AllowVoice,tinyint,,tinyint(4),NO,,,,
+UseGlobalTime,tinyint,,tinyint(4),NO,,,,
+PricePerMeter,int,,int(11),NO,,,,
+TaxFree,tinyint,,tinyint(4),NO,,,,
+AllowDirectTeleport,tinyint,,tinyint(4),NO,,,,
+RedirectGridX,int,,int(11),NO,,,,
+RedirectGridY,int,,int(11),NO,,,,
+ParentEstateID,int,,int(10) unsigned,NO,,,,
+SunPosition,double,,double,NO,,,,
+EstateSkipScripts,tinyint,,tinyint(4),NO,,,,
+BillableFactor,float,,float,NO,,,,
+PublicAccess,tinyint,,tinyint(4),NO,,,,
+AbuseEmail,varchar,255,varchar(255),NO,,,utf8mb4,utf8mb4_general_ci
+EstateOwner,varchar,36,varchar(36),NO,,,utf8mb4,utf8mb4_general_ci
+DenyMinors,tinyint,,tinyint(4),NO,,,,
+AllowLandmark,tinyint,,tinyint(4),NO,1,,,
+AllowParcelChanges,tinyint,,tinyint(4),NO,1,,,
+AllowSetHome,tinyint,,tinyint(4),NO,1,,,
+AllowEnviromentOverride,tinyint,,tinyint(4),NO,0,,,
+INDEX,0,PRIMARY,EstateID
+CHARSET,utf8mb4
+EXTRA,AUTO_INCREMENT,EstateID,int,10,unsigned,101

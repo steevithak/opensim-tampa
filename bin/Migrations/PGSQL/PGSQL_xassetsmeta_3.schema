@@ -1,0 +1,14 @@
+#STRUCT,column_name,data_type,character_maximum_length,numeric_precision,numeric_scale,is_nullable,column_default,column_key,character_set_name,collation_name
+id,character,36,,,NO,,PRIMARY KEY,,
+hash,character,66,,,NO,,NONE,,
+name,character varying,64,,,NO,,NONE,,
+description,character varying,64,,,NO,,NONE,,
+AssetType,smallint,,16,0,NO,,NONE,,
+local,boolean,,,,NO,,NONE,,
+temporary,boolean,,,,NO,,NONE,,
+create_time,integer,,32,0,NO,,NONE,,
+access_time,integer,,32,0,NO,,NONE,,
+asset_flags,integer,,32,0,NO,,NONE,,
+creatorid,character varying,128,,,NO,,NONE,,
+INDEX,0,xassetsmeta_pkey,PRIMARY,id
+CHARSET,utf8

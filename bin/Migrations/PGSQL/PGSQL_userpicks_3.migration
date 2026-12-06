@@ -1,0 +1,1 @@
+ALTER TABLE userpicks ADD "gatekeeper" varchar(255) COLLATE "default";

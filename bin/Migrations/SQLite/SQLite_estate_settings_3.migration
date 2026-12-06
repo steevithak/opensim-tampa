@@ -1,0 +1,1 @@
+ALTER TABLE `estate_settings` ADD COLUMN `forceAgeVerified` tinyint not null default 0;

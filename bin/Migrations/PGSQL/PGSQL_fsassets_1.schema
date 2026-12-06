@@ -1,0 +1,9 @@
+#STRUCT,column_name,data_type,character_maximum_length,numeric_precision,numeric_scale,is_nullable,column_default,column_key,character_set_name,collation_name
+id,uuid,,,,NO,,PRIMARY KEY,,
+type,integer,,32,0,NO,,NONE,,
+hash,character,64,,,NO,,NONE,,
+create_time,integer,,32,0,NO,0,NONE,,
+access_time,integer,,32,0,NO,0,NONE,,
+asset_flags,integer,,32,0,NO,0,NONE,,
+INDEX,0,fsassets_pkey,PRIMARY,id
+CHARSET,utf8

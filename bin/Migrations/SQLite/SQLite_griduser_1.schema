@@ -1,0 +1,12 @@
+#STRUCT,column_name,data_type,character_maximum_length,is_nullable,column_default,column_key
+UserID,VARCHAR,255,YES,,PRI
+HomeRegionID,CHAR,36,YES,'00000000-0000-0000-0000-000000000000',
+HomePosition,CHAR,64,YES,'<0,0,0>',
+HomeLookAt,CHAR,64,YES,'<0,0,0>',
+LastRegionID,CHAR,36,YES,'00000000-0000-0000-0000-000000000000',
+LastPosition,CHAR,64,YES,'<0,0,0>',
+LastLookAt,CHAR,64,YES,'<0,0,0>',
+Online,CHAR,5,YES,'false',
+Login,CHAR,16,YES,'0',
+Logout,CHAR,16,YES,'0',
+INDEX,0,PRIMARY,UserID

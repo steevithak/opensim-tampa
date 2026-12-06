@@ -1,0 +1,24 @@
+CREATE TABLE Tmp_assets
+	(
+	"id" uuid NOT NULL,
+	"name" varchar(64) NOT NULL,
+	"description" varchar(64) NOT NULL,
+	"assetType" smallint NOT NULL,
+	"local" boolean NOT NULL,
+	"temporary" boolean NOT NULL,
+	"data" bytea NOT NULL,
+	"create_time" int NULL,
+	"access_time" int NULL
+	)  ;
+	 
+
+INSERT INTO Tmp_assets ("id", "name", "description", "assetType", "local", "temporary", "data", "create_time", "access_time")
+		SELECT cast("id" as uuid), "name", "description", "assetType", "local", "temporary", "data", "create_time", "access_time" 
+		FROM assets ;
+
+DROP TABLE assets;
+
+Alter table Tmp_assets
+  rename to assets;
+
+ ALTER TABLE assets ADD PRIMARY KEY ("id");

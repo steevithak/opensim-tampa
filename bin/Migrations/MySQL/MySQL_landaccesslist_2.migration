@@ -1,0 +1,2 @@
+ALTER TABLE `landaccesslist` MODIFY `LandUUID` varchar(36) NOT NULL;
+ALTER TABLE `landaccesslist` MODIFY `AccessUUID` varchar(36) NOT NULL;

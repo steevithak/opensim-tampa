@@ -1,0 +1,8 @@
+#STRUCT,column_name,data_type,character_maximum_length,numeric_precision,numeric_scale,is_nullable,column_default,column_key,character_set_name,collation_name
+ID,integer,,32,0,NO,nextval('"im_offline_ID_seq"'::regclass),PRIMARY KEY,,
+PrincipalID,uuid,,,,NO,,PRIMARY KEY,,
+Message,text,,,,NO,,NONE,,
+TMStamp,timestamp without time zone,,,,NO,clock_timestamp(),NONE,,
+FromID,uuid,,,,NO,,PRIMARY KEY,,
+INDEX,0,im_offline_pkey,PRIMARY,ID|PrincipalID|FromID
+CHARSET,utf8
