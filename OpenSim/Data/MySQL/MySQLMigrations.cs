@@ -57,27 +57,5 @@ namespace OpenSim.Data.MySQL
             base(conn, assem, type)
         {
         }
-
-        protected override void ExecuteScript(DbConnection conn, string[] script)
-        {
-            if (!(conn is MySqlConnection))
-            {
-                base.ExecuteScript(conn, script);
-                return;
-            }
-
-            MySqlScript scr = new MySqlScript((MySqlConnection)conn);
-            {
-                foreach (string sql in script)
-                {
-                    scr.Query = sql;
-                    scr.Error += delegate(object sender, MySqlScriptErrorEventArgs args)
-                    {
-                        throw new Exception(sql);
-                    };
-                    scr.Execute();
-                }
-            }
-        }
     }
 }

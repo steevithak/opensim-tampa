@@ -165,6 +165,10 @@ namespace OpenSim.Data.MySQL
                             {
                                 m_FieldMap[name].SetValue(es, DBGuid.FromDB(r[name]));
                             }
+                            else if (m_FieldMap[name].FieldType == typeof(int))
+                            {
+                                m_FieldMap[name].SetValue(es, Convert.ToInt32(r[name]));
+                            }
                             else
                             {
                                 m_FieldMap[name].SetValue(es, r[name]);

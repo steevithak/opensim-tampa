@@ -44,57 +44,5 @@ namespace OpenSim.Data.PGSQL
             : base(conn, assem, subtype, type)
         {
         }
-
-        protected override int FindVersion(DbConnection conn, string type)
-        {
-            int version = 0;
-            NpgsqlConnection lcConn = (NpgsqlConnection)conn;
-
-            using (NpgsqlCommand cmd = lcConn.CreateCommand())
-            {
-                try
-                {
-                    cmd.CommandText = "SELECT \"version\" FROM \"migrations\" WHERE \"name\" = :type ORDER BY \"version\" DESC LIMIT 1";
-
-                    cmd.Parameters.AddWithValue("type", type);
-
-                    using NpgsqlDataReader reader = cmd.ExecuteReader();
-
-                    if (reader.Read())
-                        version = Convert.ToInt32(reader["version"]);
-                    
-                    reader.Close();
-                }
-                catch
-                {
-                    // Return -1 to indicate table does not exist
-                    return -1;
-                }
-            }
-            return version;
-        }
-
-        protected override void ExecuteScript(DbConnection conn, string[] script)
-        {
-            if (!(conn is NpgsqlConnection))
-            {
-                base.ExecuteScript(conn, script);
-                return;
-            }
-
-            foreach (string sql in script)
-            {
-                try
-                {
-                    using NpgsqlCommand cmd = new(sql, (NpgsqlConnection)conn);
-                    cmd.ExecuteNonQuery();
-                }
-                catch (Exception)
-                {
-                    throw new Exception(sql);
-
-                }
-            }
-        }
     }
 }
