@@ -25,14 +25,14 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-using System;
-using System.Collections.Generic;
-using System.Reflection;
-using System.Runtime.CompilerServices;
 using log4net;
 using OpenMetaverse;
 using OpenSim.Framework;
 using OpenSim.Region.PhysicsModules.SharedBase;
+using System;
+using System.Collections.Generic;
+using System.Reflection;
+using System.Runtime.CompilerServices;
 
 namespace OpenSim.Region.PhysicsModule.ubOde
 {
@@ -55,6 +55,8 @@ namespace OpenSim.Region.PhysicsModule.ubOde
         private bool m_delaySelect;
         private bool m_lastdoneSelected;
         internal bool m_outbounds;
+        internal int m_activePrimIndex = -1; // index in scene active prims list
+        internal int m_activeGroupIndex = -1; // index in scene active groups list
 
         private byte m_angularlocks = 0;
 
@@ -1618,7 +1620,7 @@ namespace OpenSim.Region.PhysicsModule.ubOde
                 }
 
                 UpdatePrimBodyData();
-                m_parentScene.actor_name_map[m_prim_geom] = this;
+                m_parentScene.AddGeomActor(m_prim_geom, this);
 
                 /*
                 // debug
@@ -1778,7 +1780,7 @@ namespace OpenSim.Region.PhysicsModule.ubOde
         {
             if (m_prim_geom != IntPtr.Zero)
             {
-                m_parentScene.actor_name_map.Remove(m_prim_geom);
+                m_parentScene.RemoveGeomActor(m_prim_geom);
 
                 try
                 {
@@ -3705,10 +3707,7 @@ namespace OpenSim.Region.PhysicsModule.ubOde
                             break;
 
                         case PIDHoverType.GroundAndWater:
-                            if (groundHeight > m_parentScene.WaterLevel)
-                                m_targetHoverHeight = groundHeight + m_PIDHoverHeight;
-                            else
-                                m_targetHoverHeight = m_parentScene.WaterLevel + m_PIDHoverHeight;
+                            m_targetHoverHeight = Math.Max(groundHeight, m_parentScene.WaterHeightAt(lpos.X, lpos.Y)) + m_PIDHoverHeight;
                             break;
                     }     // end switch (m_PIDHoverType)
 

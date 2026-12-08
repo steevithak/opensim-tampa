@@ -120,7 +120,7 @@ namespace OpenSim.Region.ScriptEngine.Shared.Api
         protected double m_timer = Util.GetTimeStamp();
         protected bool m_waitingForScriptAnswer = false;
         protected bool m_automaticLinkPermission = false;
-        protected int m_notecardLineReadCharsMax = 255;
+        protected int m_notecardLineReadCharsMax = 1024;
         protected int m_scriptConsoleChannel = 0;
         protected bool m_scriptConsoleChannelEnabled = false;
         protected bool m_debuggerSafe = false;
@@ -172,7 +172,7 @@ namespace OpenSim.Region.ScriptEngine.Shared.Api
         protected int m_sleepMsOnXorBase64Strings = 300;
         protected int m_sleepMsOnSetParcelMusicURL = 2000;
         protected int m_sleepMsOnGetPrimMediaParams = 1000;
-        protected int m_sleepMsOnGetLinkMedia = 1000;
+        //protected int m_sleepMsOnGetLinkMedia = 1000;
         protected int m_sleepMsOnSetPrimMediaParams = 1000;
         protected int m_sleepMsOnSetLinkMedia = 1000;
         protected int m_sleepMsOnClearPrimMedia = 1000;
@@ -12037,14 +12037,14 @@ namespace OpenSim.Region.ScriptEngine.Shared.Api
                             res.Add(LSL_Integer.Zero);
                             res.Add(new LSL_Float(0f)); // ambiance
                             res.Add(new LSL_Float(0f)); // clip
-                            res.Add(new LSL_Float(0f)); // flags
+                            res.Add(new LSL_Integer(0)); // flags
                         }
                         else
                         {
                             res.Add(LSL_Integer.One);
                             res.Add(new LSL_Float(shape.ReflectionProbe.Ambiance)); // ambiance
                             res.Add(new LSL_Float(shape.ReflectionProbe.ClipDistance)); // clip
-                            res.Add(new LSL_Float(shape.ReflectionProbe.Flags)); // flags
+                            res.Add(new LSL_Integer(shape.ReflectionProbe.Flags)); // flags
                         }
                         break;
 
@@ -12284,7 +12284,7 @@ namespace OpenSim.Region.ScriptEngine.Shared.Api
 
         public LSL_List llGetLinkMedia(LSL_Integer link, LSL_Integer face, LSL_List rules)
         {
-            ScriptSleep(m_sleepMsOnGetLinkMedia);
+            //ScriptSleep(m_sleepMsOnGetLinkMedia); no delay as sl
             if (link == ScriptBaseClass.LINK_ROOT)
                 return GetPrimMediaParams(m_host.ParentGroup.RootPart, face, rules);
             else if (link == ScriptBaseClass.LINK_THIS)
@@ -15690,7 +15690,7 @@ namespace OpenSim.Region.ScriptEngine.Shared.Api
 
             if (NotecardCache.IsCached(assetID))
             {
-                return NotecardCache.GetllLine(assetID, line, 1024);
+                return NotecardCache.GetllLine(assetID, line, m_notecardLineReadCharsMax);
             }
             else
             {

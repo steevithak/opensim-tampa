@@ -189,7 +189,6 @@ namespace OpenSim.Region.PhysicsModule.PhysX
         private float m_waveStyle = 0.2f;
         private float m_waveDirection = 90f;
         private bool m_wavesFromEnvironment = true;
-        private ISimulatorFeaturesModule m_simFeatures;
 
         // [PhysX] WaveViewerWarning: on a waves region, a visitor whose viewer does not draw the waves gets a
         // popup with a download link, once per visit. A viewer draws them when its name holds one of
@@ -365,14 +364,19 @@ namespace OpenSim.Region.PhysicsModule.PhysX
             Initialise(m_frameWorkScene.PhysicsRequestAsset, heightMap, (float)info.RegionSettings.WaterHeight);
             UpdateWaveDirection();
 
-            m_simFeatures = m_frameWorkScene.RequestModuleInterface<ISimulatorFeaturesModule>();
-            if (m_simFeatures != null)
-                m_simFeatures.OnSimulatorFeaturesRequest += OnSimulatorFeaturesRequest;
-
-            if (m_waves != null && m_viewerWarning)
+            if(m_waves != null)
             {
-                m_frameWorkScene.EventManager.OnMakeRootAgent += OnMakeRootAgent;
-                m_frameWorkScene.EventManager.OnRemovePresence += OnRemovePresence;
+                ISimulatorFeaturesModule featuresModule = m_frameWorkScene.RequestModuleInterface<ISimulatorFeaturesModule>();
+                if (featuresModule != null)
+                {
+                    OSDMap physXWaves = new()
+                    {
+                        ["Height"] = m_waveHeight,
+                        ["Style"] = m_waveStyle,
+                        ["Direction"] = m_waveDirection
+                    };
+                    featuresModule.AddOpenSimExtraFeature("PhysXWaves", physXWaves);
+                }
             }
 
             m_frameWorkScene.PhysicsEnabled = true;
@@ -406,22 +410,6 @@ namespace OpenSim.Region.PhysicsModule.PhysX
         }
 
         /// <summary>
-        /// This region's waves for viewers, so a viewer with the sea-waves patch
-        /// draws the same surface the physics uses: { Height, Style, Direction },
-        /// the PhysXWaves constructor arguments. Null when the sea is flat.
-        /// </summary>
-        public OSDMap WaveFeatures()
-        {
-            if (m_waves == null)
-                return null;
-            OSDMap waves = new OSDMap();
-            waves["Height"] = OSD.FromReal(m_waveHeight);
-            waves["Style"] = OSD.FromReal(m_waveStyle);
-            waves["Direction"] = OSD.FromReal(m_waveDirection);
-            return waves;
-        }
-
-        /// <summary>
         /// True when the viewer string (e.g. "Firestorm-DreamStorm 7.2.5.81390") names a viewer that draws the
         /// waves. A blank string is unknown and gets the warning.
         /// </summary>
@@ -435,66 +423,6 @@ namespace OpenSim.Region.PhysicsModule.PhysX
                     return true;
             }
             return false;
-        }
-
-        // An avatar arrived (login, teleport or border crossing). Wait for the viewer to settle, then warn once.
-        private void OnMakeRootAgent(ScenePresence sp)
-        {
-            if (sp == null || sp.IsNPC || sp.IsChildAgent)
-                return;
-            UUID agentID = sp.UUID;
-            lock (m_viewerWarned)
-            {
-                if (!m_viewerWarned.Add(agentID))
-                    return;
-            }
-
-            AgentCircuitData circuit = m_frameWorkScene.AuthenticateHandler.GetAgentCircuitData(agentID);
-            string viewer = circuit?.Viewer ?? string.Empty;
-            if (ViewerDrawsWaves(viewer, m_viewerNames))
-                return;
-
-            System.Threading.Tasks.Task.Delay(ViewerWarningDelayMs).ContinueWith(_ =>
-            {
-                try
-                {
-                    ScenePresence still = m_frameWorkScene.GetScenePresence(agentID);
-                    if (still == null || still.IsChildAgent)
-                        return;
-                    IDialogModule dialog = m_frameWorkScene.RequestModuleInterface<IDialogModule>();
-                    if (dialog == null)
-                        return;
-                    dialog.SendUrlToUser(agentID, "DreamGrid OceanMotion", UUID.Zero, UUID.Zero, false,
-                        m_viewerMessage, m_viewerUrl);
-                    m_log.InfoFormat("[PHYSX] {0}: told {1} ({2}) to get the wave viewer",
-                        PhysicsSceneName, still.Name, viewer);
-                }
-                catch (Exception e)
-                {
-                    m_log.WarnFormat("[PHYSX] {0}: wave viewer warning failed: {1}", PhysicsSceneName, e.Message);
-                }
-            });
-        }
-
-        // Gone from this region: the next visit warns again.
-        private void OnRemovePresence(UUID agentID)
-        {
-            lock (m_viewerWarned)
-                m_viewerWarned.Remove(agentID);
-        }
-
-        // Sent to each viewer as SimulatorFeatures OpenSimExtras.PhysXWaves.
-        private void OnSimulatorFeaturesRequest(UUID agentID, ref OSDMap features)
-        {
-            OSDMap waves = WaveFeatures();
-            if (waves == null)
-                return;
-            if (!(features.TryGetValue("OpenSimExtras", out OSD extras) && extras is OSDMap))
-            {
-                extras = new OSDMap();
-                features["OpenSimExtras"] = extras;
-            }
-            ((OSDMap)extras)["PhysXWaves"] = waves;
         }
 
         #region PhysicsScene
@@ -695,16 +623,6 @@ namespace OpenSim.Region.PhysicsModule.PhysX
 
         public override void Dispose()
         {
-            if (m_simFeatures != null)
-            {
-                m_simFeatures.OnSimulatorFeaturesRequest -= OnSimulatorFeaturesRequest;
-                m_simFeatures = null;
-            }
-            if (m_frameWorkScene != null)
-            {
-                m_frameWorkScene.EventManager.OnMakeRootAgent -= OnMakeRootAgent;
-                m_frameWorkScene.EventManager.OnRemovePresence -= OnRemovePresence;
-            }
             lock (m_simLock)
             {
                 if (m_api != null)
